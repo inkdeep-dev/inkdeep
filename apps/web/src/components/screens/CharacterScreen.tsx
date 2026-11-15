@@ -1,0 +1,112 @@
+
+import React from 'react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useGame } from '../../contexts/GameContext';
+import { Dice1 } from 'lucide-react';
+
+export const CharacterScreen: React.FC = () => {
+  const { gameState, gameMode, selectCharacter, rerollCharacters } = useGame();
+
+  if (!gameState || !gameState.characters) {
+    return null;
+  }
+
+  const getModeClasses = () => {
+    if (gameMode === 'fantasy') {
+      return {
+        bg: 'bg-fantasy-gradient',
+        card: 'bg-fantasy-surface border-fantasy-accent',
+        text: 'text-fantasy-text',
+        textMuted: 'text-fantasy-textMuted',
+        font: 'fantasy-font',
+        button: 'bg-fantasy-primary hover:bg-fantasy-primary/80',
+        rerollButton: 'border-fantasy-accent text-fantasy-text hover:bg-fantasy-accent'
+      };
+    } else {
+      return {
+        bg: 'bg-fun-gradient',
+        card: 'bg-fun-surface border-fun-accent',
+        text: 'text-fun-text',
+        textMuted: 'text-fun-textMuted',
+        font: 'fun-font',
+        button: 'bg-fun-primary hover:bg-fun-primary/80',
+        rerollButton: 'border-fun-accent text-fun-text hover:bg-fun-accent'
+      };
+    }
+  };
+
+  const classes = getModeClasses();
+  const canReroll = gameState.currentRerolls < gameState.maxRerolls;
+  const rerollsLeft = gameState.maxRerolls - gameState.currentRerolls;
+
+  return (
+    <div className={`min-h-screen ${classes.bg} ${classes.font} p-4`}>
+      <div className="max-w-4xl mx-auto space-y-6">
+        {/* Header */}
+        <div className="text-center space-y-4 animate-fade-in">
+          <h1 className={`text-4xl font-bold ${classes.text}`}>
+            Choose Your Hero
+          </h1>
+          <p className={`text-lg ${classes.textMuted}`}>
+            Who will {gameState.heroName} become in this adventure?
+          </p>
+          
+          {/* Scenario Description */}
+          <Card className={`${classes.card} shadow-lg`}>
+            <CardContent className="p-6">
+              <h3 className={`text-lg font-semibold ${classes.text} mb-3`}>Your Chosen Scenario</h3>
+              <p className={`${classes.text} leading-relaxed`}>
+                {gameState.scenarioDescription}
+              </p>
+            </CardContent>
+          </Card>
+          
+          {/* Reroll Section */}
+          <div className="flex justify-center items-center space-x-4">
+            <Button
+              onClick={rerollCharacters}
+              disabled={!canReroll}
+              variant="outline"
+              className={`${classes.rerollButton} transition-all duration-300 disabled:opacity-50`}
+            >
+              <Dice1 className="w-4 h-4 mr-2" />
+              Reroll Characters
+            </Button>
+            <span className={`text-sm ${classes.textMuted}`}>
+              {rerollsLeft} reroll{rerollsLeft !== 1 ? 's' : ''} remaining
+            </span>
+          </div>
+        </div>
+
+        {/* Characters */}
+        <div className="grid gap-6 md:grid-cols-3">
+          {gameState.characters.map((character, index) => (
+            <Card
+              key={index}
+              className={`${classes.card} hover:scale-105 transition-all duration-300 cursor-pointer animate-fade-in shadow-lg`}
+              style={{ animationDelay: `${index * 0.2}s` }}
+            >
+              <CardHeader>
+                <CardTitle className={`${classes.text} text-lg`}>
+                  Hero Option {index + 1}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <p className={`${classes.text} leading-relaxed text-sm`}>
+                  {character}
+                </p>
+                <Button
+                  onClick={() => selectCharacter(index)}
+                  className={`w-full ${classes.button} text-white transition-all duration-300`}
+                >
+                  Become This Hero
+                </Button>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
