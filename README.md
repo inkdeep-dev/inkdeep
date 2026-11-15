@@ -44,7 +44,7 @@ This project is intentionally built with an AI-assisted, "vibe coding" workflow.
 Human-authored commits use Tim Adams as author. AI-generated commits are authored by the dedicated `inkdeep-agent` machine account, with Tim Adams as committer and `Signed-off-by` for human accountability:
 
 ```text
-Author: inkdeep-agent <inkdeep-agent@users.noreply.github.com>
+Author: inkdeep-agent <356970495+inkdeep-agent@users.noreply.github.com>
 Committer: Tim Adams <tim-adams@gmx.net>
 Signed-off-by: Tim Adams <tim-adams@gmx.net>
 Assisted-by: opencode
