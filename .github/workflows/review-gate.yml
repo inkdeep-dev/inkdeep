@@ -11,7 +11,7 @@ permissions:
 jobs:
   review-gate:
     name: review-gate
-    runs-on: [self-hosted, linux, x64, inkdeep]
+    runs-on: ubuntu-latest
     steps:
       - name: Require agent review for automated pull requests
         uses: actions/github-script@v7

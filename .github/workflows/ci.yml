@@ -15,7 +15,7 @@ concurrency:
 jobs:
   api:
     name: api
-    runs-on: [self-hosted, linux, x64, inkdeep]
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: apps/api
@@ -39,7 +39,7 @@ jobs:
 
   web:
     name: web
-    runs-on: [self-hosted, linux, x64, inkdeep]
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
