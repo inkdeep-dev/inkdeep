@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: apps/api
+        working-directory: api
     steps:
       - uses: actions/checkout@v4
 
@@ -58,7 +58,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Lint
-        run: pnpm --dir apps/web lint
+        run: pnpm --dir web lint
 
       - name: Build
-        run: pnpm --dir apps/web build
+        run: pnpm --dir web build

@@ -5,8 +5,8 @@ Inkdeep is an AI-driven text adventure. This repository contains the Phase 0 mon
 ## Layout
 
 ```text
-apps/api   Python/FastAPI backend prototype
-apps/web   React/Vite frontend prototype
+api   Python/FastAPI backend prototype
+web   React/Vite frontend prototype
 ```
 
 ## Quick start
@@ -14,7 +14,7 @@ apps/web   React/Vite frontend prototype
 ### API
 
 ```bash
-cd apps/api
+cd api
 uv sync
 uv run uvicorn api.main:app --reload --port 8000
 ```
@@ -23,7 +23,7 @@ uv run uvicorn api.main:app --reload --port 8000
 
 ```bash
 pnpm install
-pnpm --dir apps/web dev
+pnpm --dir web dev
 ```
 
 The web prototype currently uses mock data and does not require the API to render.
@@ -31,9 +31,9 @@ The web prototype currently uses mock data and does not require the API to rende
 ## Phase 0 status
 
 - The backend and frontend are imported as source snapshots. Application code has not been refactored.
-- `apps/api/pyproject.toml` is the active Python dependency definition.
-- `apps/api/requirements.txt` is preserved from the source snapshot. Its `generativeai` entry is legacy.
-- `apps/api/Dockerfile` is preserved from the source snapshot and is not used. Its `app.main:app` command is known to be broken.
+- `api/pyproject.toml` is the active Python dependency definition.
+- `api/requirements.txt` is preserved from the source snapshot. Its `generativeai` entry is legacy.
+- `api/Dockerfile` is preserved from the source snapshot and is not used. Its `app.main:app` command is known to be broken.
 - The frontend uses `pnpm`; the source lockfiles are not retained.
 
 ## AI-assisted development
