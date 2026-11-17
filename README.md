@@ -7,7 +7,6 @@ Inkdeep is an AI-driven text adventure. This repository contains the Phase 0 mon
 ```text
 apps/api   Python/FastAPI backend prototype
 apps/web   React/Vite frontend prototype
-docs/adr   Architecture decisions
 ```
 
 ## Quick start
@@ -39,7 +38,7 @@ The web prototype currently uses mock data and does not require the API to rende
 
 ## AI-assisted development
 
-This project is intentionally built with an AI-assisted, "vibe coding" workflow.
+This project is intentionally built with an AI-assisted, "vibe coding" workflow. The primary harness is `opencode`; work proceeds incrementally, using subagents for exploration or parallel tasks rather than a fixed multi-role pipeline.
 
 Human-authored commits use Tim Adams as author. AI-generated commits are authored by the dedicated `inkdeep-agent` machine account, with Tim Adams as committer and `Signed-off-by` for human accountability:
 
