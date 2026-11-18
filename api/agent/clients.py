@@ -1,6 +1,8 @@
 import json
 from abc import ABC, abstractmethod
+from ipaddress import ip_address
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 import google.generativeai as genai
@@ -90,6 +92,22 @@ class OpenAIClient(ModelClient):
     ) -> None:
         if not api_key:
             raise ModelConfigurationError("OpenAI API key is not configured")
+        try:
+            endpoint = urlsplit(base_url)
+            host = endpoint.hostname or ""
+            try:
+                local = ip_address(host).is_loopback
+            except ValueError:
+                local = host.lower() == "localhost"
+            valid = bool(host) and (
+                endpoint.scheme == "https" or (endpoint.scheme == "http" and local)
+            )
+        except ValueError:
+            valid = False
+        if not valid:
+            raise ModelConfigurationError(
+                "OpenAI base URL must use HTTPS, except for loopback HTTP endpoints"
+            )
         self.api_key = api_key
         self.base_url = base_url.rstrip("/")
         self.model = model
@@ -132,7 +150,10 @@ class OpenAIClient(ModelClient):
             with build_opener(_NoRedirects()).open(request, timeout=self.timeout) as response:
                 body = json.loads(response.read().decode("utf-8"))
         except HTTPError as exc:
-            exc.close()
+            try:
+                exc.close()
+            except OSError:
+                pass  # Cleanup must not mask the provider status.
             raise ModelClientError(
                 f"OpenAI request failed with status {exc.code}"
             ) from exc

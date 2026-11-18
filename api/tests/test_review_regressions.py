@@ -243,3 +243,85 @@ def test_stale_selection_rejected_after_reroll(game_service, kind):
         getattr(game_service, f"select_{kind}")(game.game_id, 0, displayed)
     assert game_service.snapshot(game) == current
     getattr(game_service, f"select_{kind}")(game.game_id, 0, current[key])
+
+
+def test_http_cleanup_error_preserves_status():
+    from unittest.mock import Mock
+    from urllib.error import HTTPError
+
+    body = Mock()
+    body.close.side_effect = OSError("close failed")
+    error = HTTPError("https://example.invalid", 503, "Unavailable", {}, body)
+    with patch("agent.clients.build_opener") as opener:
+        opener.return_value.open.side_effect = error
+        with pytest.raises(ModelClientError, match="status 503") as raised:
+            OpenAIClient("synthetic-key").get_response("hi")
+    assert raised.value.__cause__ is error
+    body.read.assert_not_called()
+    body.close.assert_called_once()
+
+
+@pytest.mark.parametrize("verdicts", ["false, true", "true, false", "true, true"])
+def test_duplicate_verdict_leaves_encounter_retryable(game_service, verdicts):
+    game = game_service.create_game("fantasy", "Mira")
+    game_service.select_scenario(
+        game.game_id, 0, game_service.snapshot(game)["scenarioOptionSetId"]
+    )
+    game_service.select_character(
+        game.game_id, 0, game_service.snapshot(game)["characterOptionSetId"]
+    )
+    first, second = verdicts.split(", ")
+    reply = f'{{"success": {first}, "success": {second}, "outcome": "Done"}}'
+    for response in (reply, f"```json\n{reply}\n```"):
+        with patch.object(game_service.dungeon_master.model, "get_response", return_value=response):
+            with pytest.raises(GameGenerationError, match="duplicate success"):
+                game_service.make_choice(game.game_id, "Run")
+        assert game.current_event.event_outcome is None
+        assert game.current_event.player_input is None
+        assert game.event_history == []
+    game_service.make_choice(game.game_id, "Run")
+    assert len(game.event_history) == 1
+
+
+@pytest.mark.parametrize(
+    "fields, expected",
+    [
+        ({"outcome": "  ", "description": " Opens. ", "narrative": "Later"}, "Opens."),
+        ({"outcome": 42, "description": "\t", "narrative": " Escaped. "}, "Escaped."),
+        ({"outcome": " First. ", "description": "Second"}, "First."),
+    ],
+)
+def test_resolution_uses_first_nonblank_string(fields, expected):
+    import json
+
+    assert parse_resolution(json.dumps({"success": True, **fields})) == (True, expected)
+
+
+def test_nested_duplicate_verdict_does_not_override_top_level():
+    assert parse_resolution(
+        '{"success": false, "outcome": "No", "nested": {"success": false, "success": true}}'
+    ) == (False, "No")
+
+
+def test_snapshot_pairs_option_ids_with_captured_descriptions(game_service):
+    from game.core import Character, Scenario
+    from game.service import _option_set_id
+
+    game = game_service.create_game("fantasy", "Mira")
+    game.character_options = [Character(character_description="Original hero")]
+    scenarios, characters = game.scenario_options, game.character_options
+    expected_scenarios = _option_set_id(scenarios)
+    expected_characters = _option_set_id(characters)
+
+    def replace_lists(options):
+        # Deterministically interleave replacement between hashing and rendering.
+        game.scenario_options = [Scenario(scenario_description="Replacement scenario")]
+        game.character_options = [Character(character_description="Replacement hero")]
+        return _option_set_id(options)
+
+    with patch("game.service._option_set_id", side_effect=replace_lists):
+        snapshot = game_service.snapshot(game)
+    assert snapshot["scenarioOptionSetId"] == expected_scenarios
+    assert snapshot["characterOptionSetId"] == expected_characters
+    assert snapshot["scenarios"] == [option.scenario_description for option in scenarios]
+    assert snapshot["characters"] == [option.character_description for option in characters]

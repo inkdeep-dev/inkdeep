@@ -310,6 +310,8 @@ class GameService:
 
     @staticmethod
     def snapshot(game: Game) -> dict:
+        scenario_options = game.scenario_options
+        character_options = game.character_options
         event = game.current_event
         is_complete = game.is_game_complete
         return {
@@ -326,15 +328,15 @@ class GameService:
             ),
             "maxRerolls": game.max_rerolls,
             "currentRerolls": game.current_rerolls,
-            "scenarioOptionSetId": _option_set_id(game.scenario_options),
-            "characterOptionSetId": _option_set_id(game.character_options),
+            "scenarioOptionSetId": _option_set_id(scenario_options),
+            "characterOptionSetId": _option_set_id(character_options),
             "scenarios": [
                 scenario.scenario_description or ""
-                for scenario in game.scenario_options
+                for scenario in scenario_options
             ],
             "characters": [
                 character.character_description or ""
-                for character in game.character_options
+                for character in character_options
             ],
             "currentFloor": game.current_floor,
             "maxFloors": game.max_floors,

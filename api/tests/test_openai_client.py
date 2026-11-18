@@ -80,3 +80,20 @@ def test_openai_client_rejects_empty_content(mock_urlopen: MagicMock) -> None:
 
     with pytest.raises(ModelClientError, match="empty response"):
         client.get_response("Describe a tower.")
+
+
+@pytest.mark.parametrize("url", [
+    "http://provider.example/v1", "http://192.0.2.1/v1", "ftp://localhost/v1",
+    "http://localhost.example/v1", "http://[::]/v1", "not-a-url",
+])
+def test_remote_insecure_endpoint_rejected(url):
+    with pytest.raises(ModelConfigurationError, match="HTTPS"):
+        OpenAIClient("synthetic-key", base_url=url)
+
+
+@pytest.mark.parametrize("url", [
+    "https://provider.example/v1", "http://localhost:8000/v1",
+    "http://127.0.0.1:8000/v1", "http://[::1]:8000/v1",
+])
+def test_secure_or_loopback_endpoint_allowed(url):
+    assert OpenAIClient("synthetic-key", base_url=url).base_url == url

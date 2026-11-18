@@ -104,16 +104,25 @@ def parse_event(text: str) -> tuple[str, str, list[str]]:
     return description.strip(), event_type, options
 
 
+class _ResolutionObject(dict):
+    def __init__(self, pairs):
+        super().__init__(pairs)
+        self.success_count = sum(key == "success" for key, _ in pairs)
+
+
 def parse_resolution(text: str) -> tuple[bool, str]:
     outcome = _strip_code_fences(text)
     verdict = re.match(r"^(true|false|success|failure)\s*[:.\-]\s*\S", outcome, re.IGNORECASE)
     if verdict:
         return verdict.group(1).lower() in {"true", "success"}, outcome
 
-    data = extract_json(text, allow_embedded=False)
+    data = json.loads(outcome, object_pairs_hook=_ResolutionObject)
+    if isinstance(data, _ResolutionObject) and data.success_count > 1:
+        raise ValueError("Resolution response contains duplicate success verdicts")
     if not isinstance(data, dict) or not isinstance(data.get("success"), bool):
         raise ValueError("Resolution response must contain a boolean success verdict")
-    outcome = data.get("outcome") or data.get("description") or data.get("narrative")
-    if not isinstance(outcome, str) or not outcome.strip():
-        raise ValueError("Model response did not contain an outcome")
-    return data["success"], outcome.strip()
+    for key in ("outcome", "description", "narrative"):
+        outcome = data.get(key)
+        if isinstance(outcome, str) and outcome.strip():
+            return data["success"], outcome.strip()
+    raise ValueError("Model response did not contain an outcome")
