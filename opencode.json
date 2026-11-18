@@ -1,0 +1,10 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "default_agent": "inkdeep",
+  "agent": {
+    "inkdeep": {
+      "description": "Default Inkdeep project engineer",
+      "mode": "primary"
+    }
+  }
+}

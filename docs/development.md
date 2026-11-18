@@ -1,0 +1,134 @@
+# Development
+
+## Prerequisites
+
+- Python 3.11 or 3.12.
+- [uv](https://docs.astral.sh/uv/) 0.13.7 or compatible.
+- Node.js 24 and [pnpm](https://pnpm.io/) 11.12.0. The repository pins pnpm in `package.json`.
+- A model provider key: `OPENAI_API_KEY` or `GOOGLE_API_KEY`.
+
+No system-level installs are required. Install tools for your user and avoid `sudo`.
+
+## First setup
+
+```bash
+git clone https://github.com/inkdeep-dev/inkdeep.git
+cd inkdeep
+
+cd api
+cp .env.example .env
+# Edit .env and set a provider key.
+uv sync
+```
+
+`api/.env` is local and must never be committed. `api/agent/settings.py` loads it automatically.
+
+For the frontend:
+
+```bash
+cd ..
+pnpm install
+```
+
+## Run the app
+
+Use two terminals from the repository root.
+
+Backend:
+
+```bash
+cd api
+uv run uvicorn api.main:app --reload --port 8000
+```
+
+Frontend:
+
+```bash
+pnpm dev
+```
+
+Open `http://localhost:8080`. Vite serves the SPA and proxies `/api` to `http://127.0.0.1:8000`. Interactive API docs are at `http://127.0.0.1:8000/docs`.
+
+If the uv-managed Python fails during startup with an SSL initialization error, prefix the command:
+
+```bash
+OPENSSL_CONF=/dev/null uv run uvicorn api.main:app --reload --port 8000
+```
+
+To call a different API directly from the browser, set `VITE_API_URL` when starting Vite and add that origin to `CORS_ORIGINS` on the API.
+
+## Configuration
+
+| Variable | Default | Notes |
+| --- | --- | --- |
+| `OPENAI_API_KEY` | unset | Preferred provider when present |
+| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Must be HTTPS, or HTTP on loopback only |
+| `OPENAI_MODEL` | `gpt-4o-mini` | Chat-completions model |
+| `OPENAI_TIMEOUT` | `120` | Seconds; supported by the client but not listed in `.env.example` |
+| `OPENAI_MAX_TOKENS` | `1200` | Supported by the client but not listed in `.env.example` |
+| `GOOGLE_API_KEY` | unset | Fallback when no OpenAI key is set |
+| `GEMINI_MODEL` | `gemini-2.5-flash-lite` | Gemini fallback model |
+| `MAX_FLOORS` | `10` | Floors per adventure |
+| `MAX_REROLLS` | `3` | Shared scenario/character reroll budget |
+| `CORS_ORIGINS` | `http://localhost:8080,http://127.0.0.1:8080` | Comma-separated browser origins |
+
+The API returns `503` when neither provider key is configured.
+
+## Checks
+
+These are the CI commands:
+
+```bash
+cd api
+uv sync --frozen
+uv run ruff check tests
+uv run pytest -q
+```
+
+```bash
+pnpm install --frozen-lockfile
+pnpm --dir web lint
+pnpm --dir web build
+```
+
+Run them before committing. The frontend has no browser test suite yet; `build` performs the TypeScript/Vite build check.
+
+## Tests
+
+- `api/tests/conftest.py` provides `FakeModel`, which returns deterministic JSON based on prompt fragments, and a `game_service` fixture with two floors and one reroll.
+- `test_api.py` exercises the HTTP routes with FastAPI's `TestClient`.
+- `test_game_service.py` covers the full loop, reroll limits, and invalid indices.
+- `test_openai_client.py`, `test_parsing.py`, and `test_review_regressions.py` cover provider and parser behavior.
+- Tests must not call real providers. Add cases to the fake model if a new prompt is introduced.
+- To override a FastAPI dependency in a test, use `app.dependency_overrides`.
+
+## Code conventions
+
+### Backend
+
+- Python 3.11+ syntax, type hints on public functions, and Ruff with a 100-character line length.
+- Request and response models live in `api/api/schemas.py`; domain logic belongs in `api/game/`; prompt text belongs in `api/agent/prompts.py`; parsing belongs in `api/agent/parsing.py`.
+- Keep error types meaningful: `GameNotFound` becomes `404`, `GameStateError` becomes `409`, and generation failures become `502`.
+- Preserve the camelCase response contract through the `ApiModel` alias configuration.
+
+### Frontend
+
+- TypeScript and functional React components.
+- Keep API access in `web/src/utils/api.ts` and shared state in `web/src/contexts/GameContext.tsx`.
+- Keep `web/src/types/game.ts` aligned with `GameStateResponse`.
+- Use existing shadcn/ui components and Tailwind classes; avoid one-off design systems.
+
+## Troubleshooting
+
+- `503 No model is configured`: set `OPENAI_API_KEY` or `GOOGLE_API_KEY` in `api/.env`, then restart the API.
+- `502 Could not generate ...`: the provider rejected or malformed a response. Check the API log; the original error is logged.
+- `409 ... changed; reload before selecting`: the option list is stale. Refresh the game state instead of reusing an old tab.
+- `409 Another action is in progress`: a duplicate request is still running. Wait for it to finish.
+- `404 Game ... was not found`: the in-memory store was cleared by an API restart. Start a new game.
+- CORS or network errors: confirm the API is on port 8000, the UI on 8080, and the origin is in `CORS_ORIGINS`.
+- `pnpm` lockfile mismatch: install the pinned pnpm version and run `pnpm install --frozen-lockfile`; do not regenerate the lockfile unless dependencies changed.
+- Port already in use: stop the old process or choose another port and update the proxy/client URL.
+
+## Documentation and contributions
+
+Follow `CONTRIBUTING.md` for branches, commits, and pull requests. When a change alters setup, the API contract, the game flow, or the workflow, update the matching file in `docs/` in the same change.

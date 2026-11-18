@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Contributor guide
+    url: https://github.com/inkdeep-dev/inkdeep/blob/main/CONTRIBUTING.md
+    about: Read the workflow, commit rules, and label definitions before opening an issue.
+  - name: Architecture
+    url: https://github.com/inkdeep-dev/inkdeep/blob/main/docs/architecture.md
+    about: Understand the game flow, API contract, and current limitations.
