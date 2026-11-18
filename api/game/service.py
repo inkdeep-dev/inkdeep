@@ -151,7 +151,9 @@ class GameService:
         return self._save(game)
 
     def get_game(self, game_id: UUID) -> Game:
-        return self._find(game_id)
+        game = self._find(game_id)
+        with game.mutation_lock:
+            return game
 
     @_serialize_mutation
     def reroll_scenarios(self, game_id: UUID) -> Game:

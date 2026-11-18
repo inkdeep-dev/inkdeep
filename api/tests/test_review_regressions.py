@@ -325,3 +325,49 @@ def test_snapshot_pairs_option_ids_with_captured_descriptions(game_service):
     assert snapshot["characterOptionSetId"] == expected_characters
     assert snapshot["scenarios"] == [option.scenario_description for option in scenarios]
     assert snapshot["characters"] == [option.character_description for option in characters]
+
+
+@pytest.mark.parametrize("fail", [False, True])
+def test_recovery_read_waits_for_choice_to_finish(game_service, fail):
+    game = game_service.create_game("fantasy", "Mira")
+    game_service.select_scenario(
+        game.game_id, 0, game_service.snapshot(game)["scenarioOptionSetId"]
+    )
+    game_service.select_character(
+        game.game_id, 0, game_service.snapshot(game)["characterOptionSetId"]
+    )
+    entered, release, read_started = Event(), Event(), Event()
+    original = game_service.dungeon_master.model.get_response
+
+    def delayed(prompt):
+        entered.set()
+        assert release.wait(5)
+        if fail:
+            raise ModelClientError("offline")
+        return original(prompt)
+
+    def read():
+        read_started.set()
+        return game_service.snapshot(game_service.get_game(game.game_id))
+
+    with patch.object(game_service.dungeon_master.model, "get_response", side_effect=delayed):
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            choice = pool.submit(game_service.make_choice, game.game_id, "Cross carefully")
+            try:
+                assert entered.wait(5)
+                recovery = pool.submit(read)
+                assert read_started.wait(5)
+                from concurrent.futures import TimeoutError
+
+                with pytest.raises(TimeoutError):
+                    recovery.result(timeout=0.05)
+            finally:
+                release.set()
+            if fail:
+                with pytest.raises(GameGenerationError):
+                    choice.result(timeout=5)
+            else:
+                choice.result(timeout=5)
+            snapshot = recovery.result(timeout=5)
+    assert snapshot["encounterResolved"] is not fail
+    assert bool(snapshot["lastOutcome"]) is not fail

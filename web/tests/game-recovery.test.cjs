@@ -54,13 +54,21 @@ for (const [operation, snapshot, screen] of [
 ]) {
   test(`${operation} recovers committed state (${JSON.stringify(snapshot)})`, async () => {
     const updated = { ...snapshot, uuid: initial.uuid };
-    let reloads = 0;
+    const calls = [];
     const { callbacks, states, notifications } = provider(initial, {
-      [operation]: async () => { throw new Error('Response lost'); },
-      getGame: async uuid => { assert.equal(uuid, initial.uuid); reloads++; return updated; },
+      [operation]: async (...args) => {
+        calls.push([operation, ...args]);
+        throw new Error('Response lost');
+      },
+      getGame: async (...args) => { calls.push(['getGame', ...args]); return updated; },
     });
-    await callbacks[operation](0);
-    assert.equal(reloads, 1);
+    const argument = operation === 'makeChoice' ? 'Cross carefully' : 0;
+    await callbacks[operation](argument);
+    const mutationArgs = operation === 'makeChoice' ? [initial.uuid, argument] :
+      operation === 'selectScenario' ? [initial.uuid, 0, initial.scenarioOptionSetId] :
+        operation === 'selectCharacter' ? [initial.uuid, 0, initial.characterOptionSetId] :
+          [initial.uuid];
+    assert.deepEqual(calls, [[operation, ...mutationArgs], ['getGame', initial.uuid, 5_000]]);
     assert.equal(states[0], updated);
     assert.equal(states[2], screen);
     if (['makeChoice', 'nextFloor'].includes(operation)) {
@@ -83,14 +91,18 @@ for (const [operation, screen] of [
 
 test('successful selection uses the returned snapshot without reloading', async () => {
   const updated = { uuid: initial.uuid, scenarioDescription: 'selected' };
+  let reloads = 0;
+  const calls = [];
   const { callbacks, states } = provider(initial, {
     selectScenario: async (...args) => {
-      assert.deepEqual(args, [initial.uuid, 0, initial.scenarioOptionSetId]);
+      calls.push(args);
       return updated;
     },
-    getGame: async () => { assert.fail('Unexpected reload'); },
+    getGame: async () => { reloads++; return updated; },
   });
   await callbacks.selectScenario(0);
+  assert.equal(reloads, 0);
+  assert.deepEqual(calls, [[initial.uuid, 0, initial.scenarioOptionSetId]]);
   assert.equal(states[0], updated);
   assert.equal(states[2], 'character');
 });

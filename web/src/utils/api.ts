@@ -2,9 +2,9 @@ import { GameOptions, GameState } from '../types/game';
 
 const API_BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function request<T>(path: string, init?: RequestInit, timeoutMs = 120_000): Promise<T> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 120_000);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(`${API_BASE}${path}`, {
       ...init,
@@ -46,8 +46,8 @@ export const gameApi = {
     return post<GameState>('/api/games', options);
   },
 
-  getGame(uuid: string): Promise<GameState> {
-    return request<GameState>(`/api/games/${uuid}`);
+  getGame(uuid: string, timeoutMs = 120_000): Promise<GameState> {
+    return request<GameState>(`/api/games/${uuid}`, undefined, timeoutMs);
   },
 
   rerollScenarios(uuid: string): Promise<GameState> {

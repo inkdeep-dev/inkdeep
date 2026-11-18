@@ -21,7 +21,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const recoverGame = useCallback(async (uuid: string, fallback: GameContextType['currentScreen']) => {
     try {
-      const updatedState = await gameApi.getGame(uuid);
+      const updatedState = await gameApi.getGame(uuid, 5_000);
       setGameState(updatedState);
       setCurrentScreen(
         updatedState.characterDescription ? 'adventure' :
