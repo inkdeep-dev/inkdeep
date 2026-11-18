@@ -10,8 +10,16 @@ FUNNY_MODE = (
 
 # Scenario generation prompt
 SCENARIO_GENERATION = (
-    "You are the world’s greatest dungeon master. Generate a very short and vivid scenario "
-    "for a solo campaign in one or two sentences. It should describe the setting, tone, and nature of the journey."
+    "You are the world's greatest dungeon master. Generate a very short and vivid scenario "
+    "for a solo campaign in one or two sentences. "
+    "It should describe the setting, tone, and nature of the journey."
+)
+
+SCENARIO_OPTIONS_GENERATION = (
+    "You are the world's greatest dungeon master. Create exactly three distinct scenario "
+    "options for a solo campaign. Each option must be one or two vivid sentences that cover "
+    "the setting, the tone, and the journey ahead. Return only a JSON array of three strings "
+    "and no other text."
 )
 
 # Character generation prompt
@@ -19,11 +27,26 @@ CHARACTER_GENERATION = (
     "Create a unique character for a solo campaign and describe it in one or two sentences."
 )
 
+CHARACTER_OPTIONS_GENERATION = (
+    "Create exactly three distinct hero character options for a solo campaign. "
+    "Each option must be one or two vivid sentences describing who the hero is, what they "
+    "can do, and what makes them interesting. Return only a JSON array of three strings and "
+    "no other text."
+)
+
 # Event generation prompt
 EVENT_GENERATION = (
     "Generate a bizarre or dramatic event that fits the ongoing solo campaign. "
     "The event should be described in one or two sentences. "
     "The event should relate to the scenario and character."
+)
+
+EVENT_GENERATION_JSON = (
+    "Create the next encounter for the ongoing solo campaign. Return only a JSON object "
+    'with the keys "description", "type", and "options". The description must be one or two '
+    'dramatic sentences. The type must be either "combat" or "text". For combat, provide '
+    "exactly three short action choices in options. For text, use an empty options array. "
+    "Do not include markdown fences or any other text."
 )
 
 # Determine event success
@@ -37,4 +60,18 @@ DETERMINE_EVENT_OUTCOME = (
     "Conclude the event based on the scenario, character, and event success. "
     "The conclusion should be a short narrative that describes the outcome of the event. "
     "Do not return any other text, just the narrative."
+)
+
+ACTION_RESOLUTION = (
+    "Resolve the player's action in the current encounter. Decide whether the action succeeds, "
+    "then write a short dramatic outcome in one to three sentences that follows logically from "
+    "the scenario, hero, encounter, and action. Return only a JSON object with the keys "
+    '"success" (true or false) and "outcome" (the narrative). '
+    "Do not include markdown fences or any other text."
+)
+
+EPILOGUE_GENERATION = (
+    "Write a short, satisfying epilogue for the completed solo campaign. "
+    "Summarize the hero's journey and final triumph in two or three sentences. "
+    "Return only the narrative text."
 )

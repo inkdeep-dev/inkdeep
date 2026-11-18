@@ -1,7 +1,7 @@
 
 import React, { createContext, useContext, useState, useCallback } from 'react';
 import { GameContextType, GameMode, GameOptions, GameState } from '../types/game';
-import { mockApi } from '../utils/mockApi';
+import { gameApi } from '../utils/api';
 import { toast } from '@/hooks/use-toast';
 
 const GameContext = createContext<GameContextType | undefined>(undefined);
@@ -24,7 +24,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setCurrentScreen('loading');
     
     try {
-      const newGameState = await mockApi.createGame(options);
+      const newGameState = await gameApi.createGame(options);
       setGameState(newGameState);
       setCurrentScreen('scenario');
       toast({
@@ -47,7 +47,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     
     setCurrentScreen('loading');
     try {
-      const updatedState = await mockApi.rerollScenarios(gameState.uuid);
+      const updatedState = await gameApi.rerollScenarios(gameState.uuid);
       setGameState(updatedState);
       setCurrentScreen('scenario');
       toast({
@@ -65,7 +65,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     
     setCurrentScreen('loading');
     try {
-      const updatedState = await mockApi.rerollCharacters(gameState.uuid);
+      const updatedState = await gameApi.rerollCharacters(gameState.uuid);
       setGameState(updatedState);
       setCurrentScreen('character');
       toast({
@@ -83,7 +83,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     
     setCurrentScreen('loading');
     try {
-      const updatedState = await mockApi.selectScenario(gameState.uuid, index);
+      const updatedState = await gameApi.selectScenario(gameState.uuid, index);
       setGameState(updatedState);
       setCurrentScreen('character');
     } catch (error) {
@@ -97,7 +97,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     
     setCurrentScreen('loading');
     try {
-      const updatedState = await mockApi.selectCharacter(gameState.uuid, index);
+      const updatedState = await gameApi.selectCharacter(gameState.uuid, index);
       setGameState(updatedState);
       setCurrentScreen('adventure');
     } catch (error) {
@@ -110,17 +110,15 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!gameState) return;
     
     try {
-      const updatedState = await mockApi.makeChoice(gameState.uuid, choice);
+      const updatedState = await gameApi.makeChoice(gameState.uuid, choice);
       setGameState(updatedState);
-      
-      if (updatedState.isGameComplete) {
-        toast({
-          title: "Adventure Complete!",
-          description: "Congratulations on completing all 10 floors!"
-        });
-      }
     } catch (error) {
       console.error('Failed to make choice:', error);
+      toast({
+        title: "Action Failed",
+        description: error instanceof Error ? error.message : "Could not resolve your action.",
+        variant: "destructive"
+      });
     }
   }, [gameState]);
 
@@ -128,10 +126,22 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!gameState) return;
     
     try {
-      const updatedState = await mockApi.nextFloor(gameState.uuid);
+      const updatedState = await gameApi.nextFloor(gameState.uuid);
       setGameState(updatedState);
+
+      if (updatedState.isGameComplete) {
+        toast({
+          title: "Adventure Complete!",
+          description: `Congratulations on completing all ${updatedState.maxFloors} floors!`
+        });
+      }
     } catch (error) {
       console.error('Failed to advance to next floor:', error);
+      toast({
+        title: "Could Not Continue",
+        description: error instanceof Error ? error.message : "Could not load the next encounter.",
+        variant: "destructive"
+      });
     }
   }, [gameState]);
 

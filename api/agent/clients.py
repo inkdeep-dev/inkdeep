@@ -1,5 +1,20 @@
+import json
 from abc import ABC, abstractmethod
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
 import google.generativeai as genai
+
+from agent.settings import DEFAULT_OPENAI_BASE_URL, DEFAULT_OPENAI_MODEL
+
+
+class ModelClientError(RuntimeError):
+    """Raised when a model request fails."""
+
+
+class ModelConfigurationError(ModelClientError):
+    """Raised when no usable model configuration is available."""
+
 
 class ModelClient(ABC):
     """
@@ -47,3 +62,92 @@ class GeminiModelClient(ModelClient):
             return response.text
         except Exception as e:
             return f"[Error communicating with Gemini model: {e}]"
+
+
+class OpenAIClient(ModelClient):
+    """
+    Client for the OpenAI chat completions API.
+    """
+
+    DEFAULT_SYSTEM_PROMPT = (
+        "You are a creative dungeon master for a solo text adventure. "
+        "Follow the requested output format exactly."
+    )
+
+    def __init__(
+        self,
+        api_key: str,
+        base_url: str = DEFAULT_OPENAI_BASE_URL,
+        model: str = DEFAULT_OPENAI_MODEL,
+        timeout: float = 120.0,
+        temperature: float = 0.8,
+        max_tokens: int = 1200,
+    ) -> None:
+        if not api_key:
+            raise ModelConfigurationError("OpenAI API key is not configured")
+        self.api_key = api_key
+        self.base_url = base_url.rstrip("/")
+        self.model = model
+        self.timeout = timeout
+        self.temperature = temperature
+        self.max_tokens = max_tokens
+
+    def get_response(
+        self,
+        prompt: str,
+        *,
+        system_prompt: str | None = None,
+        temperature: float | None = None,
+        max_tokens: int | None = None,
+    ) -> str:
+        payload = {
+            "model": self.model,
+            "messages": [
+                {
+                    "role": "system",
+                    "content": system_prompt or self.DEFAULT_SYSTEM_PROMPT,
+                },
+                {"role": "user", "content": prompt},
+            ],
+            "temperature": self.temperature if temperature is None else temperature,
+            "max_tokens": self.max_tokens if max_tokens is None else max_tokens,
+        }
+        request = Request(
+            f"{self.base_url}/chat/completions",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={
+                "Authorization": f"Bearer {self.api_key}",
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+            },
+            method="POST",
+        )
+
+        try:
+            with urlopen(request, timeout=self.timeout) as response:
+                body = json.loads(response.read().decode("utf-8"))
+        except HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="replace")[:500]
+            raise ModelClientError(
+                f"OpenAI request failed with status {exc.code}: {detail}"
+            ) from exc
+        except (URLError, TimeoutError, OSError) as exc:
+            raise ModelClientError(f"OpenAI request failed: {exc}") from exc
+        except json.JSONDecodeError as exc:
+            raise ModelClientError("OpenAI returned an invalid JSON response") from exc
+
+        try:
+            content = body["choices"][0]["message"]["content"]
+        except (KeyError, IndexError, TypeError) as exc:
+            raise ModelClientError("OpenAI response did not contain message content") from exc
+
+        if isinstance(content, list):
+            content = "".join(
+                part.get("text", "")
+                for part in content
+                if isinstance(part, dict)
+            )
+        if not isinstance(content, str) or not content.strip():
+            raise ModelClientError("OpenAI returned an empty response")
+
+        return content.strip()
