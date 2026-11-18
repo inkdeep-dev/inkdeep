@@ -26,13 +26,15 @@ def test_adventure_api_flow(client: TestClient) -> None:
     assert len(body["scenarios"]) == 3
     game_id = body["uuid"]
 
-    response = client.post(f"/api/games/{game_id}/select-scenario", json={"index": 0})
+    response = client.post(f"/api/games/{game_id}/select-scenario",
+        json={"index": 0, "optionSetId": body["scenarioOptionSetId"]},)
     assert response.status_code == 200
     body = response.json()
     assert body["scenarioDescription"]
     assert len(body["characters"]) == 3
 
-    response = client.post(f"/api/games/{game_id}/select-character", json={"index": 0})
+    response = client.post(f"/api/games/{game_id}/select-character",
+        json={"index": 0, "optionSetId": body["characterOptionSetId"]},)
     assert response.status_code == 200
     body = response.json()
     assert body["adventureText"] == "A rusted bridge groans above a bottomless chasm."
@@ -77,3 +79,26 @@ def test_invalid_action_returns_409(client: TestClient) -> None:
 def test_invalid_request_returns_422(client: TestClient) -> None:
     response = client.post("/api/games", json={"heroName": "   "})
     assert response.status_code == 422
+
+
+@pytest.mark.parametrize("kind", ["scenario", "character"])
+def test_api_rejects_stale_option_set(client: TestClient, kind: str) -> None:
+    body = client.post("/api/games", json={"heroName": "Mira"}).json()
+    game_id = body["uuid"]
+    if kind == "character":
+        body = client.post(
+            f"/api/games/{game_id}/select-scenario",
+            json={"index": 0, "optionSetId": body["scenarioOptionSetId"]},
+        ).json()
+    displayed = body[f"{kind}OptionSetId"]
+    rerolled = client.post(f"/api/games/{game_id}/reroll-{kind}s")
+    assert rerolled.status_code == 200
+    response = client.post(
+        f"/api/games/{game_id}/select-{kind}",
+        json={"index": 0, "optionSetId": displayed},
+    )
+    assert response.status_code == 409
+    assert client.get(f"/api/games/{game_id}").json() == rerolled.json()
+    assert client.post(
+        f"/api/games/{game_id}/select-{kind}", json={"index": 0}
+    ).status_code == 422

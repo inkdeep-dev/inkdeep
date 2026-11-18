@@ -88,7 +88,7 @@ def select_scenario(
 ) -> GameStateResponse:
     return _respond(
         service,
-        lambda: service.select_scenario(game_id, request.index),
+        lambda: service.select_scenario(game_id, request.index, request.option_set_id),
     )
 
 
@@ -103,7 +103,7 @@ def select_character(
 ) -> GameStateResponse:
     return _respond(
         service,
-        lambda: service.select_character(game_id, request.index),
+        lambda: service.select_character(game_id, request.index, request.option_set_id),
     )
 
 

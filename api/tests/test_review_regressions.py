@@ -44,6 +44,7 @@ def test_gemini_failure_is_an_exception():
 
 
 def test_provider_selection(monkeypatch):
+    monkeypatch.setattr("agent.settings._load_dotenv", lambda _: None)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.setenv("GOOGLE_API_KEY", "synthetic-key")
     monkeypatch.setenv("GEMINI_MODEL", "custom-model")
@@ -72,9 +73,13 @@ def test_repository_is_shared():
 def test_overlapping_mutation_is_rejected_and_failure_allows_retry(game_service, operation):
     game = game_service.create_game("fantasy", "Mira")
     if operation != "reroll_scenarios":
-        game_service.select_scenario(game.game_id, 0)
+        game_service.select_scenario(
+            game.game_id, 0, game_service.snapshot(game)["scenarioOptionSetId"]
+        )
     if operation == "make_choice":
-        game_service.select_character(game.game_id, 0)
+        game_service.select_character(
+            game.game_id, 0, game_service.snapshot(game)["characterOptionSetId"]
+        )
     # A second request has its own service, but shares the process repository.
     other = GameService(game_service.repository, game_service.dungeon_master)
     entered, release = Event(), Event()
@@ -107,8 +112,12 @@ def test_overlapping_mutation_is_rejected_and_failure_allows_retry(game_service,
 
 def test_invalid_resolution_does_not_mutate_event(game_service):
     game = game_service.create_game("fantasy", "Mira")
-    game_service.select_scenario(game.game_id, 0)
-    game_service.select_character(game.game_id, 0)
+    game_service.select_scenario(
+        game.game_id, 0, game_service.snapshot(game)["scenarioOptionSetId"]
+    )
+    game_service.select_character(
+        game.game_id, 0, game_service.snapshot(game)["characterOptionSetId"]
+    )
     with patch.object(game_service.dungeon_master.model, "get_response", return_value="Maybe."):
         with pytest.raises(GameGenerationError):
             game_service.make_choice(game.game_id, "Run")
@@ -152,8 +161,12 @@ def test_redirect_is_not_followed():
 
 def test_failed_epilogue_leaves_adventure_retryable(game_service):
     game = game_service.create_game("fantasy", "Mira")
-    game_service.select_scenario(game.game_id, 0)
-    game_service.select_character(game.game_id, 0)
+    game_service.select_scenario(
+        game.game_id, 0, game_service.snapshot(game)["scenarioOptionSetId"]
+    )
+    game_service.select_character(
+        game.game_id, 0, game_service.snapshot(game)["characterOptionSetId"]
+    )
     game_service.make_choice(game.game_id, "Cross")
     game.current_floor = game.max_floors
     with patch.object(
@@ -166,3 +179,67 @@ def test_failed_epilogue_leaves_adventure_retryable(game_service):
     assert game.current_event is not None
     game_service.next_floor(game.game_id)
     assert game.is_game_complete is True
+
+
+@pytest.mark.parametrize(
+    "narrative", ['[door opens]', '{"success": false}', '[{"success": false}]']
+)
+def test_plain_verdict_precedes_narrative_json(narrative):
+    reply = f"Success: You escape. {narrative}"
+    assert parse_resolution(reply) == (True, reply)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        '{"success": false, "nested": {"success": true, "outcome": "Done"}',
+        '{"nested": {"success": true, "outcome": "Done"}}',
+        '[{"success": true, "outcome": "Done"}]',
+        '{"success": true, "outcome": "Done"} trailing',
+        'null',
+        '{"success": false, "outcome": "Done",}',
+    ],
+)
+def test_resolution_requires_complete_top_level_object(reply):
+    for response in (reply, f"```json\n{reply}\n```"):
+        with pytest.raises(ValueError):
+            parse_resolution(response)
+
+
+def test_fenced_resolution_preserves_top_level_verdict():
+    assert parse_resolution(
+        '```json\n{"success": false, "outcome": "No", "nested": {"success": true}}\n```'
+    ) == (False, "No")
+
+
+def test_http_error_closes_without_reading_body():
+    from io import BytesIO
+    from unittest.mock import Mock
+    from urllib.error import HTTPError
+
+    body = Mock(wraps=BytesIO())
+    body.read.side_effect = TimeoutError("body stalled")
+    error = HTTPError("https://example.invalid", 503, "Unavailable", {}, body)
+    with patch("agent.clients.build_opener") as opener:
+        opener.return_value.open.side_effect = error
+        with pytest.raises(ModelClientError, match="status 503"):
+            OpenAIClient("synthetic-key").get_response("hi")
+    body.read.assert_not_called()
+    body.close.assert_called_once()
+
+
+@pytest.mark.parametrize("kind", ["scenario", "character"])
+def test_stale_selection_rejected_after_reroll(game_service, kind):
+    game = game_service.create_game("fantasy", "Mira")
+    if kind == "character":
+        game_service.select_scenario(
+            game.game_id, 0, game_service.snapshot(game)["scenarioOptionSetId"]
+        )
+    key = f"{kind}OptionSetId"
+    displayed = game_service.snapshot(game)[key]
+    getattr(game_service, f"reroll_{kind}s")(game.game_id)
+    current = game_service.snapshot(game)
+    with pytest.raises(GameStateError, match="options have changed"):
+        getattr(game_service, f"select_{kind}")(game.game_id, 0, displayed)
+    assert game_service.snapshot(game) == current
+    getattr(game_service, f"select_{kind}")(game.game_id, 0, current[key])

@@ -11,12 +11,13 @@ def _strip_code_fences(text: str) -> str:
     return cleaned.strip()
 
 
-def extract_json(text: str) -> Any:
+def extract_json(text: str, *, allow_embedded: bool = True) -> Any:
     cleaned = _strip_code_fences(text)
     try:
         return json.loads(cleaned)
     except json.JSONDecodeError:
-        pass
+        if not allow_embedded:
+            raise ValueError("Model response did not contain a complete JSON document") from None
 
     decoder = json.JSONDecoder()
     for index, character in enumerate(cleaned):
@@ -104,21 +105,15 @@ def parse_event(text: str) -> tuple[str, str, list[str]]:
 
 
 def parse_resolution(text: str) -> tuple[bool, str]:
-    try:
-        data = extract_json(text)
-    except ValueError:
-        data = None
-
-    if data is not None:
-        if not isinstance(data, dict) or not isinstance(data.get("success"), bool):
-            raise ValueError("Resolution response must contain a boolean success verdict")
-        outcome = data.get("outcome") or data.get("description") or data.get("narrative")
-        if not isinstance(outcome, str) or not outcome.strip():
-            raise ValueError("Model response did not contain an outcome")
-        return data["success"], outcome.strip()
-
     outcome = _strip_code_fences(text)
     verdict = re.match(r"^(true|false|success|failure)\s*[:.\-]\s*\S", outcome, re.IGNORECASE)
-    if not verdict:
-        raise ValueError("Model response did not contain an explicit verdict")
-    return verdict.group(1).lower() in {"true", "success"}, outcome
+    if verdict:
+        return verdict.group(1).lower() in {"true", "success"}, outcome
+
+    data = extract_json(text, allow_embedded=False)
+    if not isinstance(data, dict) or not isinstance(data.get("success"), bool):
+        raise ValueError("Resolution response must contain a boolean success verdict")
+    outcome = data.get("outcome") or data.get("description") or data.get("narrative")
+    if not isinstance(outcome, str) or not outcome.strip():
+        raise ValueError("Model response did not contain an outcome")
+    return data["success"], outcome.strip()

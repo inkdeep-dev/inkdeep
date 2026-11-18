@@ -9,12 +9,16 @@ def test_game_service_completes_full_adventure(game_service: GameService) -> Non
     assert len(game.scenario_options) == 3
     assert game.current_floor == 1
 
-    game = game_service.select_scenario(game.game_id, 0)
+    game = game_service.select_scenario(
+        game.game_id, 0, game_service.snapshot(game)["scenarioOptionSetId"]
+    )
     assert game.scenario is not None
     assert game.scenario.scenario_description == "A silent monastery above the clouds."
     assert len(game.character_options) == 3
 
-    game = game_service.select_character(game.game_id, 1)
+    game = game_service.select_character(
+        game.game_id, 1, game_service.snapshot(game)["characterOptionSetId"]
+    )
     assert game.player.player_character is not None
     assert game.current_event is not None
     assert game.current_event.event_type == "combat"
@@ -63,4 +67,6 @@ def test_game_service_rejects_invalid_indices(game_service: GameService) -> None
     game = game_service.create_game("fantasy", "Mira")
 
     with pytest.raises(GameStateError, match="out of range"):
-        game_service.select_scenario(game.game_id, 9)
+        game_service.select_scenario(
+            game.game_id, 9, game_service.snapshot(game)["scenarioOptionSetId"]
+        )

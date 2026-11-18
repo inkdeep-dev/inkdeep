@@ -27,6 +27,7 @@ class CreateGameRequest(ApiModel):
 
 class SelectIndexRequest(ApiModel):
     index: int = Field(ge=0)
+    option_set_id: str = Field(min_length=1)
 
 
 class ChoiceRequest(ApiModel):
@@ -49,6 +50,8 @@ class GameStateResponse(ApiModel):
     character_description: str = ""
     max_rerolls: int
     current_rerolls: int
+    scenario_option_set_id: str
+    character_option_set_id: str
     scenarios: list[str] = Field(default_factory=list)
     characters: list[str] = Field(default_factory=list)
     current_floor: int

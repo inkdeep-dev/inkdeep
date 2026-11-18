@@ -132,9 +132,9 @@ class OpenAIClient(ModelClient):
             with build_opener(_NoRedirects()).open(request, timeout=self.timeout) as response:
                 body = json.loads(response.read().decode("utf-8"))
         except HTTPError as exc:
-            detail = exc.read().decode("utf-8", errors="replace")[:500]
+            exc.close()
             raise ModelClientError(
-                f"OpenAI request failed with status {exc.code}: {detail}"
+                f"OpenAI request failed with status {exc.code}"
             ) from exc
         except (URLError, TimeoutError, OSError) as exc:
             raise ModelClientError(f"OpenAI request failed: {exc}") from exc

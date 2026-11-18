@@ -58,12 +58,12 @@ export const gameApi = {
     return post<GameState>(`/api/games/${uuid}/reroll-characters`);
   },
 
-  selectScenario(uuid: string, index: number): Promise<GameState> {
-    return post<GameState>(`/api/games/${uuid}/select-scenario`, { index });
+  selectScenario(uuid: string, index: number, optionSetId: string): Promise<GameState> {
+    return post<GameState>(`/api/games/${uuid}/select-scenario`, { index, optionSetId });
   },
 
-  selectCharacter(uuid: string, index: number): Promise<GameState> {
-    return post<GameState>(`/api/games/${uuid}/select-character`, { index });
+  selectCharacter(uuid: string, index: number, optionSetId: string): Promise<GameState> {
+    return post<GameState>(`/api/games/${uuid}/select-character`, { index, optionSetId });
   },
 
   makeChoice(uuid: string, choice: string): Promise<GameState> {

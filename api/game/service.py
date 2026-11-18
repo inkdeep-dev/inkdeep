@@ -1,3 +1,5 @@
+import hashlib
+import json
 import logging
 from functools import wraps
 from typing import Callable, TypeVar
@@ -26,6 +28,14 @@ class GameStateError(GameServiceError):
 
 class GameGenerationError(GameServiceError):
     pass
+
+
+def _option_set_id(options: list[Scenario] | list[Character]) -> str:
+    identities = [
+        str(option.scenario_id if isinstance(option, Scenario) else option.character_id)
+        for option in options
+    ]
+    return hashlib.sha256(json.dumps(identities).encode()).hexdigest()
 
 
 def _serialize_mutation(operation):
@@ -164,8 +174,10 @@ class GameService:
         return self._save(game)
 
     @_serialize_mutation
-    def select_scenario(self, game_id: UUID, index: int) -> Game:
+    def select_scenario(self, game_id: UUID, index: int, option_set_id: str) -> Game:
         game = self._find(game_id)
+        if option_set_id != _option_set_id(game.scenario_options):
+            raise GameStateError("Scenario options have changed; reload before selecting")
         if index < 0 or index >= len(game.scenario_options):
             raise GameStateError("Scenario index is out of range")
 
@@ -208,8 +220,10 @@ class GameService:
         return self._save(game)
 
     @_serialize_mutation
-    def select_character(self, game_id: UUID, index: int) -> Game:
+    def select_character(self, game_id: UUID, index: int, option_set_id: str) -> Game:
         game = self._find(game_id)
+        if option_set_id != _option_set_id(game.character_options):
+            raise GameStateError("Character options have changed; reload before selecting")
         if index < 0 or index >= len(game.character_options):
             raise GameStateError("Character index is out of range")
 
@@ -312,6 +326,8 @@ class GameService:
             ),
             "maxRerolls": game.max_rerolls,
             "currentRerolls": game.current_rerolls,
+            "scenarioOptionSetId": _option_set_id(game.scenario_options),
+            "characterOptionSetId": _option_set_id(game.character_options),
             "scenarios": [
                 scenario.scenario_description or ""
                 for scenario in game.scenario_options

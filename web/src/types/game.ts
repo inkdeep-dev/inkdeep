@@ -14,6 +14,8 @@ export interface GameState {
   characterDescription: string;
   maxRerolls: number;
   currentRerolls: number;
+  scenarioOptionSetId: string;
+  characterOptionSetId: string;
   scenarios?: string[];
   characters?: string[];
   currentFloor: number;

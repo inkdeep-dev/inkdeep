@@ -83,7 +83,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     
     setCurrentScreen('loading');
     try {
-      const updatedState = await gameApi.selectScenario(gameState.uuid, index);
+      const updatedState = await gameApi.selectScenario(
+        gameState.uuid, index, gameState.scenarioOptionSetId
+      );
       setGameState(updatedState);
       setCurrentScreen('character');
     } catch (error) {
@@ -97,7 +99,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     
     setCurrentScreen('loading');
     try {
-      const updatedState = await gameApi.selectCharacter(gameState.uuid, index);
+      const updatedState = await gameApi.selectCharacter(
+        gameState.uuid, index, gameState.characterOptionSetId
+      );
       setGameState(updatedState);
       setCurrentScreen('adventure');
     } catch (error) {
