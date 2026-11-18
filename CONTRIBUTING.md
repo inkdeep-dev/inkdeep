@@ -46,10 +46,22 @@ Only commit, push, or open a pull request when the work is ready and you have pe
 
 1. Rebase or merge `main` as needed, resolve conflicts, and re-run the checks.
 2. Fill in the pull request template.
-3. Keep the description short: one sentence about the change, then the issue reference. Use `Closes #N` only when the pull request fully resolves the issue; otherwise use `Related to #N` and state the gap.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:2f954c88319a1e9f3ed1f4b60c4ec8229769abc68938c1a3838748212ac96191 -->
+
+3. Keep the description short: one sentence about the change, then the issue reference when applicable. Use `Closes #N` only when the pull request fully resolves an existing issue; otherwise use `Related to #N` and state the gap. For small fixes without a related issue, write “No related issue.”
+
+<!-- /coderabbit-ai-generated:v1 -->
 4. Include UI screenshots or a short recording for visible frontend changes.
 5. Note any check you could not run and why.
-6. Link the issue, not just the branch name.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:7bf097e98f96718a84355652e7002fcdeaefd53a47f0f1b10fbd7c15e72e4a29 -->
+
+6. When there is a related issue, link it, not just the branch name.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 A pull request is ready when CI is green, the change is scoped, tests cover the behavior, and the docs are updated when setup, API, or workflow changed.
 
@@ -87,8 +99,20 @@ Use the issue templates where possible. Maintainers apply the final labels.
 
 ## Definition of done
 
-- The behavior matches the issue's acceptance criteria.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:0d368469dbac713b08fa56a5047b79610b0ad9238fe13b07816b8d8b5fb8687c -->
+
+- The behavior matches the issue's acceptance criteria, or the stated scope for a small fix without an issue.
+
+<!-- /coderabbit-ai-generated:v1 -->
 - Relevant tests are added or updated, and the CI commands in `docs/development.md` pass.
 - No secrets, generated artifacts, or unrelated edits are included.
 - The API contract and documentation are updated if they changed.
-- The pull request references the issue and explains any remaining risk.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:99f4f255a56c274673ea5a1bc9bb2e2cb3b2b9023bdfa9519fa09c38909d8201 -->
+
+- The pull request references the issue when applicable, or states “No related issue,” and explains any remaining risk.
+
+<!-- /coderabbit-ai-generated:v1 -->

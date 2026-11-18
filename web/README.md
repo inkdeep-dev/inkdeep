@@ -19,7 +19,13 @@ pnpm dev
 
 The app runs at `http://localhost:8080`. Vite proxies `/api` to `http://127.0.0.1:8000`, so start the API first.
 
-To use another API origin, set `VITE_API_URL` when starting Vite and add that origin to the API's `CORS_ORIGINS`.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:33211fa1bc4b6941cd31d90d03b3ed36bed32f852029ffa43163904a11fc0fcc -->
+
+To use another API origin, set `VITE_API_URL` to the API URL when starting Vite. Add the browser UI’s origin (for example, `https://ui.example`) to the API's `CORS_ORIGINS`.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## Layout
 

@@ -55,7 +55,13 @@ If the uv-managed Python fails during startup with an SSL initialization error, 
 OPENSSL_CONF=/dev/null uv run uvicorn api.main:app --reload --port 8000
 ```
 
-To call a different API directly from the browser, set `VITE_API_URL` when starting Vite and add that origin to `CORS_ORIGINS` on the API.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:50c376f7b951ed88400e9fa81e8f5f1e01ac267b0351ae8da74ca53522761528 -->
+
+To call a different API directly from the browser, set `VITE_API_URL` to the API URL when starting Vite. Add the browser UI’s origin (for example, `https://ui.example`) to `CORS_ORIGINS` on the API.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## Configuration
 
@@ -76,20 +82,35 @@ The API returns `503` when neither provider key is configured.
 
 ## Checks
 
-These are the CI commands:
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:cd23cf9c05ed2bc49d7c44c47882d6aecc54dc10dd2c58ca29c6aab1e4711a6f -->
+
+These are the CI commands. Start the API checks from the repository root:
 
 ```bash
 cd api
+
 uv sync --frozen
 uv run ruff check tests
 uv run pytest -q
 ```
+<!-- /coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:cae4c4f1cf51c5793cd945d8222c38d62d2614399686e0801ec7944f1559d2ea -->
+
+Return to the repository root after the API checks, then run the frontend checks:
 
 ```bash
+cd ..
 pnpm install --frozen-lockfile
+
 pnpm --dir web lint
 pnpm --dir web build
 ```
+<!-- /coderabbit-ai-generated:v1 -->
 
 Run them before committing. The frontend has no browser test suite yet; `build` performs the TypeScript/Vite build check.
 

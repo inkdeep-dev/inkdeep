@@ -4,7 +4,13 @@ One sentence describing the change.
 
 ## Related issue
 
-Closes #
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:33418b5d7c04a641f0cf5875f381cdf9af10983e493ba0d083d77a16ce62d723 -->
+
+Use `Closes #N` when fully resolving an existing issue, `Related to #N` for partial work, or “No related issue” for a small fix without an issue.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## Verification
 

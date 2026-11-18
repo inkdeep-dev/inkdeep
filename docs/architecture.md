@@ -104,11 +104,23 @@ Important response fields:
 - `adventureText`, `encounterType`, `options`, `encounterResolved`.
 - `lastChoice`, `lastOutcome`, `lastOutcomeSuccess`, `isGameComplete`.
 
-Error responses use `{"detail": "..."}`:
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:cfacdfcea4c28733059fe079e97c06fce23d66374b06868a9acad6a474ae81f9 -->
+
+Error responses use a JSON object with a `detail` field:
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 - `404` — unknown game.
 - `409` — illegal state transition, stale option set, or an action already in progress.
-- `422` — request validation failure.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:de8e2232217fe7347e4a6f067c38c339e436b2ee47caad9e95c78b42001ccb2f -->
+
+- `422` — request validation failure. `detail` is an array of validation error objects, each with `loc`, `msg`, and `type`.
+
+<!-- /coderabbit-ai-generated:v1 -->
 - `502` — model request or generation failure.
 - `503` — no model credentials configured.
 

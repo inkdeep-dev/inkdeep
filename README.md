@@ -54,13 +54,21 @@ If the uv-managed Python fails with an SSL initialization error, prefix the API 
 - [Contributing](CONTRIBUTING.md)
 - [Agent guide](AGENTS.md)
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:a381f772fe13277a411b3ad82b51ab80bdcd8e4a191e1b166f8f7b680d7eb15c -->
+
 ## Checks
 
+Run from the repository root. The API checks use a subshell so the web checks run from the root too.
+
 ```bash
-cd api && uv run ruff check tests && uv run pytest -q
+(cd api && uv run ruff check tests && uv run pytest -q)
+
 pnpm --dir web lint
 pnpm --dir web build
 ```
+<!-- /coderabbit-ai-generated:v1 -->
 
 ## Status and limitations
 

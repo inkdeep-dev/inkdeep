@@ -25,22 +25,39 @@ Inkdeep is an AI-driven solo text adventure. The FastAPI backend generates scena
 
 ## Commands
 
-Run from the repository root unless noted.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:fe831e985bccba39a58affd9b65ed550b4a8383cba6c7c03e29f7317caaca6d4 -->
+
+Start the API from the repository root in a dedicated terminal; Uvicorn keeps running:
 
 ```bash
-# API
 cd api
 uv sync
 uv run uvicorn api.main:app --reload --port 8000
-uv run ruff check tests
-uv run pytest -q
+```
 
-# Web
+Run API checks from the repository root in a separate terminal:
+
+```bash
+(cd api && uv run ruff check tests && uv run pytest -q)
+```
+
+Start the web app from the repository root in another terminal:
+
+```bash
 pnpm install
 pnpm --dir web dev
+```
+
+Run web checks from the repository root in a separate terminal:
+
+```bash
 pnpm --dir web lint
 pnpm --dir web build
 ```
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 The web app runs at `http://localhost:8080` and proxies `/api` to `http://127.0.0.1:8000`. If the uv-managed Python fails with an SSL initialization error, prefix the command with `OPENSSL_CONF=/dev/null`.
 
