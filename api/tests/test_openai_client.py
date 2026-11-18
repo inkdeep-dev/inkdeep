@@ -15,9 +15,9 @@ def _response(body: dict) -> MagicMock:
     return response
 
 
-@patch("agent.clients.urlopen")
+@patch("agent.clients.build_opener")
 def test_openai_client_sends_chat_completion(mock_urlopen: MagicMock) -> None:
-    mock_urlopen.return_value = _response(
+    mock_urlopen.return_value.open.return_value = _response(
         {"choices": [{"message": {"content": "A dark tower."}}]}
     )
     client = OpenAIClient(
@@ -29,7 +29,8 @@ def test_openai_client_sends_chat_completion(mock_urlopen: MagicMock) -> None:
     result = client.get_response("Describe a tower.")
 
     assert result == "A dark tower."
-    request = mock_urlopen.call_args.args[0]
+    assert mock_urlopen.return_value.open.call_args.kwargs["timeout"] == 120.0
+    request = mock_urlopen.return_value.open.call_args.args[0]
     assert request.full_url == "https://example.test/v1/chat/completions"
     assert request.get_header("Authorization") == "Bearer secret"
     payload = json.loads(request.data)
@@ -46,9 +47,9 @@ def test_openai_client_requires_api_key() -> None:
         OpenAIClient(api_key="")
 
 
-@patch("agent.clients.urlopen")
+@patch("agent.clients.build_opener")
 def test_openai_client_reports_http_errors(mock_urlopen: MagicMock) -> None:
-    mock_urlopen.side_effect = HTTPError(
+    mock_urlopen.return_value.open.side_effect = HTTPError(
         "https://example.test/v1/chat/completions",
         500,
         "Server error",
@@ -61,18 +62,20 @@ def test_openai_client_reports_http_errors(mock_urlopen: MagicMock) -> None:
         client.get_response("Describe a tower.")
 
 
-@patch("agent.clients.urlopen")
+@patch("agent.clients.build_opener")
 def test_openai_client_reports_network_errors(mock_urlopen: MagicMock) -> None:
-    mock_urlopen.side_effect = URLError("connection refused")
+    mock_urlopen.return_value.open.side_effect = URLError("connection refused")
     client = OpenAIClient(api_key="secret")
 
     with pytest.raises(ModelClientError, match="connection refused"):
         client.get_response("Describe a tower.")
 
 
-@patch("agent.clients.urlopen")
+@patch("agent.clients.build_opener")
 def test_openai_client_rejects_empty_content(mock_urlopen: MagicMock) -> None:
-    mock_urlopen.return_value = _response({"choices": [{"message": {"content": " "}}]})
+    mock_urlopen.return_value.open.return_value = _response(
+        {"choices": [{"message": {"content": " "}}]}
+    )
     client = OpenAIClient(api_key="secret")
 
     with pytest.raises(ModelClientError, match="empty response"):

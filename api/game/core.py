@@ -1,6 +1,7 @@
 import uuid
 from abc import ABC
 from dataclasses import dataclass, field
+from threading import Lock
 
 
 @dataclass
@@ -71,6 +72,7 @@ class Game:
     is_game_complete: bool = False
     epilogue: str | None = None
     game_id: uuid.UUID = field(default_factory=uuid.uuid4)
+    mutation_lock: Lock = field(default_factory=Lock, init=False, repr=False, compare=False)
 
     @property
     def n_rerolls(self) -> int:

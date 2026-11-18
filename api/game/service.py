@@ -1,4 +1,5 @@
 import logging
+from functools import wraps
 from typing import Callable, TypeVar
 from uuid import UUID
 
@@ -25,6 +26,20 @@ class GameStateError(GameServiceError):
 
 class GameGenerationError(GameServiceError):
     pass
+
+
+def _serialize_mutation(operation):
+    @wraps(operation)
+    def guarded(self, game_id, *args, **kwargs):
+        game = self._find(game_id)
+        if not game.mutation_lock.acquire(blocking=False):
+            raise GameStateError("Another action is in progress for this game")
+        try:
+            return operation(self, game_id, *args, **kwargs)
+        finally:
+            game.mutation_lock.release()
+
+    return guarded
 
 
 class GameService:
@@ -128,6 +143,7 @@ class GameService:
     def get_game(self, game_id: UUID) -> Game:
         return self._find(game_id)
 
+    @_serialize_mutation
     def reroll_scenarios(self, game_id: UUID) -> Game:
         game = self._find(game_id)
         self._reroll_allowed(game)
@@ -147,6 +163,7 @@ class GameService:
         game.current_rerolls += 1
         return self._save(game)
 
+    @_serialize_mutation
     def select_scenario(self, game_id: UUID, index: int) -> Game:
         game = self._find(game_id)
         if index < 0 or index >= len(game.scenario_options):
@@ -171,6 +188,7 @@ class GameService:
         game.epilogue = None
         return self._save(game)
 
+    @_serialize_mutation
     def reroll_characters(self, game_id: UUID) -> Game:
         game = self._find(game_id)
         self._reroll_allowed(game)
@@ -189,6 +207,7 @@ class GameService:
         game.current_rerolls += 1
         return self._save(game)
 
+    @_serialize_mutation
     def select_character(self, game_id: UUID, index: int) -> Game:
         game = self._find(game_id)
         if index < 0 or index >= len(game.character_options):
@@ -215,6 +234,7 @@ class GameService:
         game.epilogue = None
         return self._save(game)
 
+    @_serialize_mutation
     def make_choice(self, game_id: UUID, choice: str) -> Game:
         game = self._find(game_id)
         if game.is_game_complete:
@@ -243,6 +263,7 @@ class GameService:
         game.event_history.append(event)
         return self._save(game)
 
+    @_serialize_mutation
     def next_floor(self, game_id: UUID) -> Game:
         game = self._find(game_id)
         if game.is_game_complete:

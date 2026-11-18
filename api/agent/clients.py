@@ -1,11 +1,11 @@
 import json
 from abc import ABC, abstractmethod
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 import google.generativeai as genai
 
-from agent.settings import DEFAULT_OPENAI_BASE_URL, DEFAULT_OPENAI_MODEL
+from agent.settings import DEFAULT_GEMINI_MODEL, DEFAULT_OPENAI_BASE_URL, DEFAULT_OPENAI_MODEL
 
 
 class ModelClientError(RuntimeError):
@@ -14,6 +14,11 @@ class ModelClientError(RuntimeError):
 
 class ModelConfigurationError(ModelClientError):
     """Raised when no usable model configuration is available."""
+
+
+class _NoRedirects(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
 
 class ModelClient(ABC):
@@ -34,7 +39,7 @@ class GeminiModelClient(ModelClient):
     Class object for the Gemini model client.
     """
 
-    def __init__(self, api_key: str, model_name: str = "gemini-1.5-flash") -> None:
+    def __init__(self, api_key: str, model_name: str = DEFAULT_GEMINI_MODEL) -> None:
         """
         Initialize the Gemini model client.
 
@@ -61,7 +66,7 @@ class GeminiModelClient(ModelClient):
             response = self.model.generate_content(prompt)
             return response.text
         except Exception as e:
-            return f"[Error communicating with Gemini model: {e}]"
+            raise ModelClientError(f"Error communicating with Gemini model: {e}") from e
 
 
 class OpenAIClient(ModelClient):
@@ -124,7 +129,7 @@ class OpenAIClient(ModelClient):
         )
 
         try:
-            with urlopen(request, timeout=self.timeout) as response:
+            with build_opener(_NoRedirects()).open(request, timeout=self.timeout) as response:
                 body = json.loads(response.read().decode("utf-8"))
         except HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")[:500]

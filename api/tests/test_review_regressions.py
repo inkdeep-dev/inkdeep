@@ -1,0 +1,168 @@
+from concurrent.futures import ThreadPoolExecutor
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Event, Thread
+from unittest.mock import patch
+
+import pytest
+
+from agent.clients import GeminiModelClient, ModelClientError, OpenAIClient
+from agent.factory import create_model_client
+from agent.parsing import parse_resolution
+from agent.settings import DEFAULT_GEMINI_MODEL, get_settings
+from api.dependencies import get_repository
+from game.service import GameGenerationError, GameService, GameStateError
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        '{"outcome": "Done"}',
+        '{"success": "false", "outcome": "Done"}',
+        '{"success": 1, "outcome": "Done"}',
+        "Maybe you escaped.",
+        "A true friend comes to help.",
+        "[]",
+    ],
+)
+def test_ambiguous_resolution_rejected(reply):
+    with pytest.raises(ValueError):
+        parse_resolution(reply)
+
+
+@pytest.mark.parametrize(
+    "reply, expected", [("Success: You escape.", True), ("Failure: The door holds.", False)]
+)
+def test_explicit_plain_verdict(reply, expected):
+    assert parse_resolution(reply)[0] is expected
+
+
+def test_gemini_failure_is_an_exception():
+    with patch("agent.clients.genai") as genai:
+        genai.GenerativeModel.return_value.generate_content.side_effect = RuntimeError("offline")
+        with pytest.raises(ModelClientError, match="offline"):
+            GeminiModelClient("synthetic-key").get_response("hello")
+
+
+def test_provider_selection(monkeypatch):
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setenv("GOOGLE_API_KEY", "synthetic-key")
+    monkeypatch.setenv("GEMINI_MODEL", "custom-model")
+    get_settings.cache_clear()
+    try:
+        with patch("agent.factory.GeminiModelClient") as gemini:
+            create_model_client()
+            gemini.assert_called_once_with("synthetic-key", model_name="custom-model")
+        monkeypatch.setenv("OPENAI_API_KEY", "synthetic-openai")
+        get_settings.cache_clear()
+        with patch("agent.factory.OpenAIClient") as openai:
+            create_model_client()
+            openai.assert_called_once()
+    finally:
+        get_settings.cache_clear()
+    assert DEFAULT_GEMINI_MODEL != "gemini-1.5-flash"
+
+
+def test_repository_is_shared():
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        repositories = list(pool.map(lambda _: get_repository(), range(32)))
+    assert all(repository is get_repository() for repository in repositories)
+
+
+@pytest.mark.parametrize("operation", ["reroll_scenarios", "reroll_characters", "make_choice"])
+def test_overlapping_mutation_is_rejected_and_failure_allows_retry(game_service, operation):
+    game = game_service.create_game("fantasy", "Mira")
+    if operation != "reroll_scenarios":
+        game_service.select_scenario(game.game_id, 0)
+    if operation == "make_choice":
+        game_service.select_character(game.game_id, 0)
+    # A second request has its own service, but shares the process repository.
+    other = GameService(game_service.repository, game_service.dungeon_master)
+    entered, release = Event(), Event()
+    original = game_service.dungeon_master.model.get_response
+
+    def fail_model(prompt):
+        entered.set()
+        assert release.wait(5)
+        raise ModelClientError("offline")
+
+    args = (game.game_id, "Cross carefully") if operation == "make_choice" else (game.game_id,)
+    with patch.object(game_service.dungeon_master.model, "get_response", side_effect=fail_model):
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            first = pool.submit(getattr(game_service, operation), *args)
+            try:
+                assert entered.wait(5)
+                with pytest.raises(GameStateError, match="in progress"):
+                    getattr(other, operation)(*args)
+            finally:
+                release.set()
+            with pytest.raises(GameGenerationError):
+                first.result(timeout=5)
+    assert game.current_rerolls == 0
+    if game.current_event:
+        assert game.current_event.event_outcome is None
+        assert game.event_history == []
+    getattr(game_service, operation)(*args)
+    assert game_service.dungeon_master.model.get_response == original
+
+
+def test_invalid_resolution_does_not_mutate_event(game_service):
+    game = game_service.create_game("fantasy", "Mira")
+    game_service.select_scenario(game.game_id, 0)
+    game_service.select_character(game.game_id, 0)
+    with patch.object(game_service.dungeon_master.model, "get_response", return_value="Maybe."):
+        with pytest.raises(GameGenerationError):
+            game_service.make_choice(game.game_id, "Run")
+    assert game.current_event.player_input is None
+    assert game.current_event.event_outcome is None
+    assert game.event_history == []
+
+
+def test_redirect_is_not_followed():
+    requests = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            requests.append(self.path)
+            self.send_response(302)
+            self.send_header("Location", f"http://127.0.0.1:{self.server.server_port}/leak")
+            self.end_headers()
+
+        def do_GET(self):
+            requests.append(self.path)
+            self.send_response(200)
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = Thread(target=server.serve_forever)
+    thread.start()
+    try:
+        with pytest.raises(ModelClientError, match="status 302"):
+            OpenAIClient(
+                "synthetic-key", base_url=f"http://127.0.0.1:{server.server_port}"
+            ).get_response("hi")
+        assert requests == ["/chat/completions"]
+    finally:
+        server.shutdown()
+        thread.join()
+        server.server_close()
+
+
+def test_failed_epilogue_leaves_adventure_retryable(game_service):
+    game = game_service.create_game("fantasy", "Mira")
+    game_service.select_scenario(game.game_id, 0)
+    game_service.select_character(game.game_id, 0)
+    game_service.make_choice(game.game_id, "Cross")
+    game.current_floor = game.max_floors
+    with patch.object(
+        game_service.dungeon_master.model, "get_response", side_effect=ModelClientError("offline")
+    ):
+        with pytest.raises(GameGenerationError):
+            game_service.next_floor(game.game_id)
+    assert game.is_game_complete is False
+    assert game.epilogue is None
+    assert game.current_event is not None
+    game_service.next_floor(game.game_id)
+    assert game.is_game_complete is True

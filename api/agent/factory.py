@@ -18,7 +18,7 @@ def create_model_client(settings: Settings | None = None) -> ModelClient:
             max_tokens=settings.openai_max_tokens,
         )
     if settings.google_api_key:
-        return GeminiModelClient(settings.google_api_key)
+        return GeminiModelClient(settings.google_api_key, model_name=settings.gemini_model)
     raise ModelConfigurationError(
         "No model is configured. Set OPENAI_API_KEY or GOOGLE_API_KEY."
     )

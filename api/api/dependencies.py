@@ -1,5 +1,3 @@
-from functools import lru_cache
-
 from fastapi import HTTPException
 
 from agent.clients import ModelConfigurationError
@@ -8,10 +6,11 @@ from agent.factory import create_model_client
 from db.repository import GameRepository, InMemoryRepository
 from game.service import GameService
 
+_repository = InMemoryRepository()
 
-@lru_cache
+
 def get_repository() -> GameRepository:
-    return InMemoryRepository()
+    return _repository
 
 
 def get_game_service() -> GameService:

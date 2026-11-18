@@ -109,22 +109,16 @@ def parse_resolution(text: str) -> tuple[bool, str]:
     except ValueError:
         data = None
 
-    if isinstance(data, dict):
-        raw_success = data.get("success")
+    if data is not None:
+        if not isinstance(data, dict) or not isinstance(data.get("success"), bool):
+            raise ValueError("Resolution response must contain a boolean success verdict")
         outcome = data.get("outcome") or data.get("description") or data.get("narrative")
-        if isinstance(raw_success, str):
-            success = raw_success.strip().lower() == "true"
-        else:
-            success = bool(raw_success)
-        if isinstance(outcome, str) and outcome.strip():
-            return success, outcome.strip()
+        if not isinstance(outcome, str) or not outcome.strip():
+            raise ValueError("Model response did not contain an outcome")
+        return data["success"], outcome.strip()
 
-    lowered = text.lower()
-    if re.search(r"\bfalse\b", lowered) and not re.search(r"\btrue\b", lowered):
-        success = False
-    else:
-        success = True
     outcome = _strip_code_fences(text)
-    if not outcome:
-        raise ValueError("Model response did not contain an outcome")
-    return success, outcome
+    verdict = re.match(r"^(true|false|success|failure)\s*[:.\-]\s*\S", outcome, re.IGNORECASE)
+    if not verdict:
+        raise ValueError("Model response did not contain an explicit verdict")
+    return verdict.group(1).lower() in {"true", "success"}, outcome

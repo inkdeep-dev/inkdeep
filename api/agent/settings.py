@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
+DEFAULT_GEMINI_MODEL = "gemini-2.5-flash-lite"
 DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1"
 DEFAULT_OPENAI_MODEL = "gpt-4o-mini"
 DEFAULT_CORS_ORIGINS = (
@@ -44,6 +45,7 @@ class Settings:
     cors_origins: list[str]
     max_floors: int
     max_rerolls: int
+    gemini_model: str = DEFAULT_GEMINI_MODEL
 
 
 @lru_cache
@@ -65,6 +67,7 @@ def get_settings() -> Settings:
         openai_timeout=float(_env("OPENAI_TIMEOUT", default="120") or "120"),
         openai_max_tokens=int(_env("OPENAI_MAX_TOKENS", default="1200") or "1200"),
         google_api_key=_env("GOOGLE_API_KEY"),
+        gemini_model=_env("GEMINI_MODEL", default=DEFAULT_GEMINI_MODEL) or DEFAULT_GEMINI_MODEL,
         cors_origins=[
             origin.strip()
             for origin in (origins.split(",") if origins else DEFAULT_CORS_ORIGINS)

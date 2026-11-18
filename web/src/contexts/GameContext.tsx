@@ -114,6 +114,12 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setGameState(updatedState);
     } catch (error) {
       console.error('Failed to make choice:', error);
+      try {
+        const updatedState = await gameApi.getGame(gameState.uuid);
+        setGameState(updatedState);
+      } catch (reloadError) {
+        console.error('Failed to reload game:', reloadError);
+      }
       toast({
         title: "Action Failed",
         description: error instanceof Error ? error.message : "Could not resolve your action.",

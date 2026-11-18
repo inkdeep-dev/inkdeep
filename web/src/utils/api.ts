@@ -3,28 +3,35 @@ import { GameOptions, GameState } from '../types/game';
 const API_BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...init?.headers,
-    },
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 120_000);
+  try {
+    const response = await fetch(`${API_BASE}${path}`, {
+      ...init,
+      signal: controller.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        ...init?.headers,
+      },
+    });
 
-  if (!response.ok) {
-    let detail = `Request failed with status ${response.status}`;
-    try {
-      const body = await response.json();
-      if (typeof body?.detail === 'string') {
-        detail = body.detail;
+    if (!response.ok) {
+      let detail = `Request failed with status ${response.status}`;
+      try {
+        const body = await response.json();
+        if (typeof body?.detail === 'string') {
+          detail = body.detail;
+        }
+      } catch {
+        // Keep the status-based message when the response is not JSON.
       }
-    } catch {
-      // Keep the status-based message when the response is not JSON.
+      throw new Error(detail);
     }
-    throw new Error(detail);
-  }
 
-  return response.json() as Promise<T>;
+    return await response.json() as T;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function post<T>(path: string, body?: unknown): Promise<T> {
