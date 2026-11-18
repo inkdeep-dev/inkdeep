@@ -1,73 +1,65 @@
-# Welcome to your Lovable project
+# Inkdeep Web
 
-## Project info
+React frontend for Inkdeep. It presents the screen flow and delegates all game rules to the API.
 
-**URL**: https://lovable.dev/projects/3225720d-55b1-40cb-a5e1-bc575e66dea3
+## Stack
 
-## How can I edit this code?
+- React 18, TypeScript, Vite.
+- Tailwind CSS and shadcn/ui components.
+- pnpm for dependency management.
 
-There are several ways of editing your application.
+## Setup
 
-**Use Lovable**
+From the repository root:
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/3225720d-55b1-40cb-a5e1-bc575e66dea3) and start prompting.
-
-Changes made via Lovable will be committed automatically to this repo.
-
-**Use your preferred IDE**
-
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
-
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
-
-Follow these steps:
-
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
-
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
-
-# Step 3: Install the necessary dependencies.
-npm i
-
-# Step 4: Start the development server with auto-reloading and an instant preview.
-npm run dev
+```bash
+pnpm install
+pnpm dev
 ```
 
-**Edit a file directly in GitHub**
+The app runs at `http://localhost:8080`. Vite proxies `/api` to `http://127.0.0.1:8000`, so start the API first.
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+<!-- coderabbit-ai-generated:v1 -->
 
-**Use GitHub Codespaces**
+<!-- coderabbit-ai-generated-section:v1:33211fa1bc4b6941cd31d90d03b3ed36bed32f852029ffa43163904a11fc0fcc -->
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
+To use another API origin, set `VITE_API_URL` to the API URL when starting Vite. Add the browser UI’s origin (for example, `https://ui.example`) to the API's `CORS_ORIGINS`.
 
-## What technologies are used for this project?
+<!-- /coderabbit-ai-generated:v1 -->
 
-This project is built with:
+## Layout
 
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
+| Path | Contents |
+| --- | --- |
+| `src/pages/Index.tsx` | Page entry point |
+| `src/contexts/GameContext.tsx` | Game state, API orchestration, screen transitions |
+| `src/components/GameContainer.tsx` | Screen switch |
+| `src/components/screens/` | Landing, setup, loading, scenario, character, and adventure screens |
+| `src/components/ui/` | Reusable shadcn/ui primitives |
+| `src/utils/api.ts` | Typed API client with a 120-second request timeout |
+| `src/types/game.ts` | JSON contract shared with the backend |
 
-## How can I deploy this project?
+## Screen flow
 
-Simply open [Lovable](https://lovable.dev/projects/3225720d-55b1-40cb-a5e1-bc575e66dea3) and click on Share -> Publish.
+```text
+landing -> setup -> loading -> scenario -> character -> adventure -> complete
+```
 
-## Can I connect a custom domain to my Lovable project?
+The context owns `gameState` and `currentScreen`. A successful API response replaces the state; errors are surfaced to the current screen.
 
-Yes, you can!
+## Checks
 
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
+```bash
+pnpm --dir web lint
+pnpm --dir web build
+```
 
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/tips-tricks/custom-domain#step-by-step-guide)
+There is no browser test suite yet. `build` is the TypeScript/Vite verification step.
+
+## API contract
+
+Keep `src/types/game.ts` aligned with `../api/api/schemas.py` and `../docs/architecture.md`. In particular, do not rename camelCase fields or drop `scenarioOptionSetId` / `characterOptionSetId`; stale selections are rejected with `409`.
+
+## Notes
+
+The frontend was originally generated from a Lovable/shadcn template. Unused UI primitives may remain; avoid adding a second component system or a new state library.
