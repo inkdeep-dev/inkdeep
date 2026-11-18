@@ -1,7 +1,7 @@
 
 import React, { createContext, useContext, useState, useCallback } from 'react';
 import { GameContextType, GameMode, GameOptions, GameState } from '../types/game';
-import { mockApi } from '../utils/mockApi';
+import { gameApi } from '../utils/api';
 import { toast } from '@/hooks/use-toast';
 
 const GameContext = createContext<GameContextType | undefined>(undefined);
@@ -19,12 +19,26 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [gameMode, setGameMode] = useState<GameMode>('fantasy');
   const [currentScreen, setCurrentScreen] = useState<GameContextType['currentScreen']>('landing');
 
+  const recoverGame = useCallback(async (uuid: string, fallback: GameContextType['currentScreen']) => {
+    try {
+      const updatedState = await gameApi.getGame(uuid, 5_000);
+      setGameState(updatedState);
+      setCurrentScreen(
+        updatedState.characterDescription ? 'adventure' :
+          updatedState.scenarioDescription ? 'character' : 'scenario'
+      );
+    } catch (reloadError) {
+      console.error('Failed to reload game:', reloadError);
+      setCurrentScreen(fallback);
+    }
+  }, []);
+
   const startGame = useCallback(async (options: GameOptions) => {
     setGameMode(options.mode);
     setCurrentScreen('loading');
     
     try {
-      const newGameState = await mockApi.createGame(options);
+      const newGameState = await gameApi.createGame(options);
       setGameState(newGameState);
       setCurrentScreen('scenario');
       toast({
@@ -47,7 +61,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     
     setCurrentScreen('loading');
     try {
-      const updatedState = await mockApi.rerollScenarios(gameState.uuid);
+      const updatedState = await gameApi.rerollScenarios(gameState.uuid);
       setGameState(updatedState);
       setCurrentScreen('scenario');
       toast({
@@ -56,16 +70,16 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
     } catch (error) {
       console.error('Failed to reroll scenarios:', error);
-      setCurrentScreen('scenario');
+      await recoverGame(gameState.uuid, 'scenario');
     }
-  }, [gameState]);
+  }, [gameState, recoverGame]);
 
   const rerollCharacters = useCallback(async () => {
     if (!gameState || gameState.currentRerolls >= gameState.maxRerolls) return;
     
     setCurrentScreen('loading');
     try {
-      const updatedState = await mockApi.rerollCharacters(gameState.uuid);
+      const updatedState = await gameApi.rerollCharacters(gameState.uuid);
       setGameState(updatedState);
       setCurrentScreen('character');
       toast({
@@ -74,66 +88,82 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
     } catch (error) {
       console.error('Failed to reroll characters:', error);
-      setCurrentScreen('character');
+      await recoverGame(gameState.uuid, 'character');
     }
-  }, [gameState]);
+  }, [gameState, recoverGame]);
 
   const selectScenario = useCallback(async (index: number) => {
     if (!gameState || !gameState.scenarios) return;
     
     setCurrentScreen('loading');
     try {
-      const updatedState = await mockApi.selectScenario(gameState.uuid, index);
+      const updatedState = await gameApi.selectScenario(
+        gameState.uuid, index, gameState.scenarioOptionSetId
+      );
       setGameState(updatedState);
       setCurrentScreen('character');
     } catch (error) {
       console.error('Failed to select scenario:', error);
-      setCurrentScreen('scenario');
+      await recoverGame(gameState.uuid, 'scenario');
     }
-  }, [gameState]);
+  }, [gameState, recoverGame]);
 
   const selectCharacter = useCallback(async (index: number) => {
     if (!gameState || !gameState.characters) return;
     
     setCurrentScreen('loading');
     try {
-      const updatedState = await mockApi.selectCharacter(gameState.uuid, index);
+      const updatedState = await gameApi.selectCharacter(
+        gameState.uuid, index, gameState.characterOptionSetId
+      );
       setGameState(updatedState);
       setCurrentScreen('adventure');
     } catch (error) {
       console.error('Failed to select character:', error);
-      setCurrentScreen('character');
+      await recoverGame(gameState.uuid, 'character');
     }
-  }, [gameState]);
+  }, [gameState, recoverGame]);
 
   const makeChoice = useCallback(async (choice: string) => {
     if (!gameState) return;
     
     try {
-      const updatedState = await mockApi.makeChoice(gameState.uuid, choice);
+      const updatedState = await gameApi.makeChoice(gameState.uuid, choice);
       setGameState(updatedState);
-      
-      if (updatedState.isGameComplete) {
-        toast({
-          title: "Adventure Complete!",
-          description: "Congratulations on completing all 10 floors!"
-        });
-      }
     } catch (error) {
       console.error('Failed to make choice:', error);
+      await recoverGame(gameState.uuid, 'adventure');
+      toast({
+        title: "Action Failed",
+        description: error instanceof Error ? error.message : "Could not resolve your action.",
+        variant: "destructive"
+      });
     }
-  }, [gameState]);
+  }, [gameState, recoverGame]);
 
   const nextFloor = useCallback(async () => {
     if (!gameState) return;
     
     try {
-      const updatedState = await mockApi.nextFloor(gameState.uuid);
+      const updatedState = await gameApi.nextFloor(gameState.uuid);
       setGameState(updatedState);
+
+      if (updatedState.isGameComplete) {
+        toast({
+          title: "Adventure Complete!",
+          description: `Congratulations on completing all ${updatedState.maxFloors} floors!`
+        });
+      }
     } catch (error) {
       console.error('Failed to advance to next floor:', error);
+      await recoverGame(gameState.uuid, 'adventure');
+      toast({
+        title: "Could Not Continue",
+        description: error instanceof Error ? error.message : "Could not load the next encounter.",
+        variant: "destructive"
+      });
     }
-  }, [gameState]);
+  }, [gameState, recoverGame]);
 
   const value: GameContextType = {
     gameState,

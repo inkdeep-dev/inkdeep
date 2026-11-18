@@ -9,6 +9,7 @@ import { useGame } from '../../contexts/GameContext';
 export const AdventureScreen: React.FC = () => {
   const { gameState, gameMode, makeChoice, nextFloor } = useGame();
   const [textInput, setTextInput] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!gameState) {
     return null;
@@ -40,25 +41,39 @@ export const AdventureScreen: React.FC = () => {
 
   const classes = getModeClasses();
   const progressPercentage = (gameState.currentFloor / gameState.maxFloors) * 100;
+  const isLastFloor = gameState.currentFloor >= gameState.maxFloors;
+  const hasOptions = Boolean(gameState.options?.length);
+
+  const submitChoice = async (choice: string) => {
+    const trimmed = choice.trim();
+    if (!trimmed || isSubmitting || gameState.encounterResolved) return;
+
+    setIsSubmitting(true);
+    try {
+      await makeChoice(trimmed);
+      setTextInput('');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   const handleTextSubmit = () => {
-    if (!textInput.trim()) return;
-    makeChoice(textInput.trim());
-    setTextInput('');
+    void submitChoice(textInput);
   };
 
-  const handleOptionClick = (option: string) => {
-    makeChoice(option);
-  };
-
-  const handleNextFloor = () => {
-    nextFloor();
+  const handleNextFloor = async () => {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      await nextFloor();
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
     <div className={`min-h-screen ${classes.bg} ${classes.font} p-4`}>
       <div className="max-w-4xl mx-auto space-y-6">
-        {/* Header with Progress */}
         <div className="text-center space-y-4 animate-fade-in">
           <div className="flex items-center justify-between">
             <h1 className={`text-2xl font-bold ${classes.text}`}>
@@ -68,28 +83,28 @@ export const AdventureScreen: React.FC = () => {
               <p className={`text-sm ${classes.textMuted}`}>
                 Floor {gameState.currentFloor} of {gameState.maxFloors}
               </p>
-              <Progress 
-                value={progressPercentage} 
-                className="w-32"
-              />
+              <Progress value={progressPercentage} className="w-32" />
             </div>
           </div>
-          
-          {/* Character Info */}
+
           <Card className={`${classes.card} shadow-lg`}>
             <CardContent className="p-4">
               <p className={`${classes.text} text-sm leading-relaxed`}>
-                <span className="font-semibold">Your Hero:</span> {gameState.characterDescription}
+                <span className="font-semibold">Your Hero:</span>{' '}
+                {gameState.characterDescription}
               </p>
             </CardContent>
           </Card>
         </div>
 
-        {/* Adventure Text */}
         <Card className={`${classes.card} shadow-lg animate-fade-in`}>
           <CardHeader>
             <CardTitle className={`${classes.text} text-xl`}>
-              {gameState.encounterType === 'combat' ? '⚔️ Combat Encounter' : '📖 Story Encounter'}
+              {gameState.isGameComplete
+                ? 'Epilogue'
+                : gameState.encounterType === 'combat'
+                  ? 'Combat Encounter'
+                  : 'Story Encounter'}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -99,13 +114,12 @@ export const AdventureScreen: React.FC = () => {
           </CardContent>
         </Card>
 
-        {/* Action Area */}
         <Card className={`${classes.card} shadow-lg animate-fade-in`}>
           <CardContent className="p-6 space-y-4">
             {gameState.isGameComplete ? (
               <div className="text-center space-y-4">
                 <h3 className={`text-2xl font-bold ${classes.text}`}>
-                  🎉 Adventure Complete! 🎉
+                  Adventure Complete!
                 </h3>
                 <Button
                   onClick={() => window.location.reload()}
@@ -114,61 +128,87 @@ export const AdventureScreen: React.FC = () => {
                   Begin New Adventure
                 </Button>
               </div>
-            ) : gameState.encounterType === 'text' ? (
+            ) : gameState.encounterResolved ? (
               <div className="space-y-4">
-                <h3 className={`text-lg font-semibold ${classes.text}`}>
-                  What do you do?
-                </h3>
-                <div className="flex space-x-2">
-                  <Input
-                    type="text"
-                    placeholder="Describe your action..."
-                    value={textInput}
-                    onChange={(e) => setTextInput(e.target.value)}
-                    onKeyPress={(e) => e.key === 'Enter' && handleTextSubmit()}
-                    className={`flex-1 ${classes.card} ${classes.text}`}
-                  />
-                  <Button
-                    onClick={handleTextSubmit}
-                    disabled={!textInput.trim()}
-                    className={`${classes.button} text-white`}
-                  >
-                    Act
-                  </Button>
+                <div
+                  className={`rounded-lg border p-4 ${
+                    gameState.lastOutcomeSuccess
+                      ? 'border-emerald-500/40 bg-emerald-500/10'
+                      : 'border-amber-500/40 bg-amber-500/10'
+                  }`}
+                >
+                  <h3 className={`text-lg font-semibold ${classes.text}`}>
+                    {gameState.lastOutcomeSuccess ? 'Success' : 'Setback'}
+                  </h3>
+                  <p className={`${classes.text} leading-relaxed mt-2`}>
+                    {gameState.lastOutcome}
+                  </p>
                 </div>
                 <div className="text-center">
                   <Button
                     onClick={handleNextFloor}
-                    variant="outline"
-                    className={`${classes.inputButton} mt-4`}
+                    disabled={isSubmitting}
+                    className={`${classes.button} text-white px-8`}
                   >
-                    Continue to Next Floor
+                    {isSubmitting
+                      ? 'Loading...'
+                      : isLastFloor
+                        ? 'Finish Adventure'
+                        : 'Continue to Next Floor'}
                   </Button>
                 </div>
               </div>
             ) : (
               <div className="space-y-4">
+                {hasOptions && (
+                  <>
+                    <h3 className={`text-lg font-semibold ${classes.text}`}>
+                      Suggested actions:
+                    </h3>
+                    <div className="grid gap-3 md:grid-cols-2">
+                      {gameState.options?.map((option, index) => (
+                        <Button
+                          key={index}
+                          onClick={() => void submitChoice(option)}
+                          disabled={isSubmitting}
+                          className={`${classes.button} text-white p-4 h-auto text-left transition-all duration-300 hover:scale-105`}
+                        >
+                          {option}
+                        </Button>
+                      ))}
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <div className="h-px flex-1 bg-current opacity-20" />
+                      <span className={`text-xs uppercase tracking-wide ${classes.textMuted}`}>
+                        or
+                      </span>
+                      <div className="h-px flex-1 bg-current opacity-20" />
+                    </div>
+                  </>
+                )}
                 <h3 className={`text-lg font-semibold ${classes.text}`}>
-                  Choose your action:
+                  {hasOptions ? 'Describe your own action:' : 'What do you do?'}
                 </h3>
-                <div className="grid gap-3 md:grid-cols-2">
-                  {gameState.options?.map((option, index) => (
-                    <Button
-                      key={index}
-                      onClick={() => handleOptionClick(option)}
-                      className={`${classes.button} text-white p-4 h-auto text-left transition-all duration-300 hover:scale-105`}
-                    >
-                      {option}
-                    </Button>
-                  ))}
-                </div>
-                <div className="text-center pt-4">
+                <div className="flex space-x-2">
+                  <Input
+                    type="text"
+                    placeholder={
+                      hasOptions
+                        ? 'Describe something else you want to try...'
+                        : 'Describe your action...'
+                    }
+                    value={textInput}
+                    onChange={(e) => setTextInput(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && handleTextSubmit()}
+                    disabled={isSubmitting}
+                    className={`flex-1 ${classes.card} ${classes.text}`}
+                  />
                   <Button
-                    onClick={handleNextFloor}
-                    variant="outline"
-                    className={`${classes.inputButton}`}
+                    onClick={handleTextSubmit}
+                    disabled={!textInput.trim() || isSubmitting}
+                    className={`${classes.button} text-white`}
                   >
-                    Continue to Next Floor
+                    {isSubmitting ? 'Resolving...' : 'Act'}
                   </Button>
                 </div>
               </div>

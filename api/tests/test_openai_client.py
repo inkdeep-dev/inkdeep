@@ -1,0 +1,99 @@
+import io
+import json
+from unittest.mock import MagicMock, patch
+from urllib.error import HTTPError, URLError
+
+import pytest
+
+from agent.clients import ModelClientError, ModelConfigurationError, OpenAIClient
+
+
+def _response(body: dict) -> MagicMock:
+    response = MagicMock()
+    response.read.return_value = json.dumps(body).encode("utf-8")
+    response.__enter__.return_value = response
+    return response
+
+
+@patch("agent.clients.build_opener")
+def test_openai_client_sends_chat_completion(mock_urlopen: MagicMock) -> None:
+    mock_urlopen.return_value.open.return_value = _response(
+        {"choices": [{"message": {"content": "A dark tower."}}]}
+    )
+    client = OpenAIClient(
+        api_key="secret",
+        base_url="https://example.test/v1/",
+        model="test-model",
+    )
+
+    result = client.get_response("Describe a tower.")
+
+    assert result == "A dark tower."
+    assert mock_urlopen.return_value.open.call_args.kwargs["timeout"] == 120.0
+    request = mock_urlopen.return_value.open.call_args.args[0]
+    assert request.full_url == "https://example.test/v1/chat/completions"
+    assert request.get_header("Authorization") == "Bearer secret"
+    payload = json.loads(request.data)
+    assert payload["model"] == "test-model"
+    assert payload["messages"][0]["role"] == "system"
+    assert payload["messages"][1] == {
+        "role": "user",
+        "content": "Describe a tower.",
+    }
+
+
+def test_openai_client_requires_api_key() -> None:
+    with pytest.raises(ModelConfigurationError):
+        OpenAIClient(api_key="")
+
+
+@patch("agent.clients.build_opener")
+def test_openai_client_reports_http_errors(mock_urlopen: MagicMock) -> None:
+    mock_urlopen.return_value.open.side_effect = HTTPError(
+        "https://example.test/v1/chat/completions",
+        500,
+        "Server error",
+        None,
+        io.BytesIO(b'{"detail": "model overloaded"}'),
+    )
+    client = OpenAIClient(api_key="secret")
+
+    with pytest.raises(ModelClientError, match="status 500"):
+        client.get_response("Describe a tower.")
+
+
+@patch("agent.clients.build_opener")
+def test_openai_client_reports_network_errors(mock_urlopen: MagicMock) -> None:
+    mock_urlopen.return_value.open.side_effect = URLError("connection refused")
+    client = OpenAIClient(api_key="secret")
+
+    with pytest.raises(ModelClientError, match="connection refused"):
+        client.get_response("Describe a tower.")
+
+
+@patch("agent.clients.build_opener")
+def test_openai_client_rejects_empty_content(mock_urlopen: MagicMock) -> None:
+    mock_urlopen.return_value.open.return_value = _response(
+        {"choices": [{"message": {"content": " "}}]}
+    )
+    client = OpenAIClient(api_key="secret")
+
+    with pytest.raises(ModelClientError, match="empty response"):
+        client.get_response("Describe a tower.")
+
+
+@pytest.mark.parametrize("url", [
+    "http://provider.example/v1", "http://192.0.2.1/v1", "ftp://localhost/v1",
+    "http://localhost.example/v1", "http://[::]/v1", "not-a-url",
+])
+def test_remote_insecure_endpoint_rejected(url):
+    with pytest.raises(ModelConfigurationError, match="HTTPS"):
+        OpenAIClient("synthetic-key", base_url=url)
+
+
+@pytest.mark.parametrize("url", [
+    "https://provider.example/v1", "http://localhost:8000/v1",
+    "http://127.0.0.1:8000/v1", "http://[::1]:8000/v1",
+])
+def test_secure_or_loopback_endpoint_allowed(url):
+    assert OpenAIClient("synthetic-key", base_url=url).base_url == url
