@@ -1,0 +1,63 @@
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+def to_camel(value: str) -> str:
+    first, *rest = value.split("_")
+    return first + "".join(word.capitalize() for word in rest)
+
+
+class ApiModel(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
+
+
+class CreateGameRequest(ApiModel):
+    mode: Literal["fantasy", "fun"] = "fantasy"
+    hero_name: str = Field(min_length=1, max_length=80)
+
+    @field_validator("hero_name")
+    @classmethod
+    def strip_hero_name(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("Hero name is required")
+        return stripped
+
+
+class SelectIndexRequest(ApiModel):
+    index: int = Field(ge=0)
+
+
+class ChoiceRequest(ApiModel):
+    choice: str = Field(min_length=1, max_length=500)
+
+    @field_validator("choice")
+    @classmethod
+    def strip_choice(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("A choice is required")
+        return stripped
+
+
+class GameStateResponse(ApiModel):
+    uuid: str
+    mode: Literal["fantasy", "fun"]
+    hero_name: str
+    scenario_description: str = ""
+    character_description: str = ""
+    max_rerolls: int
+    current_rerolls: int
+    scenarios: list[str] = Field(default_factory=list)
+    characters: list[str] = Field(default_factory=list)
+    current_floor: int
+    max_floors: int
+    adventure_text: str | None = None
+    encounter_type: Literal["text", "combat"] | None = None
+    options: list[str] = Field(default_factory=list)
+    is_game_complete: bool = False
+    last_outcome: str | None = None
+    last_choice: str | None = None
+    last_outcome_success: bool | None = None
+    encounter_resolved: bool = False

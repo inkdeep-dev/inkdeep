@@ -1,0 +1,316 @@
+import logging
+from typing import Callable, TypeVar
+from uuid import UUID
+
+from agent.clients import ModelClientError
+from agent.dungeon_master import DungeonMaster
+from agent.settings import get_settings
+from db.repository import GameNotFoundError, GameRepository
+from game.core import Character, Event, Game, Player, Scenario
+
+T = TypeVar("T")
+
+
+class GameServiceError(Exception):
+    pass
+
+
+class GameNotFound(GameServiceError):
+    pass
+
+
+class GameStateError(GameServiceError):
+    pass
+
+
+class GameGenerationError(GameServiceError):
+    pass
+
+
+class GameService:
+    logger = logging.getLogger(__name__)
+
+    def __init__(
+        self,
+        repository: GameRepository,
+        dungeon_master: DungeonMaster,
+        max_floors: int = 10,
+        max_rerolls: int = 3,
+    ) -> None:
+        self.repository = repository
+        self.dungeon_master = dungeon_master
+        self.max_floors = max_floors
+        self.max_rerolls = max_rerolls
+
+    @classmethod
+    def build(
+        cls,
+        repository: GameRepository,
+        dungeon_master: DungeonMaster,
+    ) -> "GameService":
+        settings = get_settings()
+        return cls(
+            repository=repository,
+            dungeon_master=dungeon_master,
+            max_floors=settings.max_floors,
+            max_rerolls=settings.max_rerolls,
+        )
+
+    def _generate(self, operation: Callable[[], T], label: str) -> T:
+        try:
+            return operation()
+        except (ModelClientError, ValueError) as exc:
+            self.logger.exception("Generation failed during %s", label)
+            raise GameGenerationError(f"Could not generate {label}: {exc}") from exc
+
+    def _find(self, game_id: UUID) -> Game:
+        try:
+            return self.repository.find_game(game_id)
+        except GameNotFoundError as exc:
+            raise GameNotFound(str(exc)) from exc
+
+    def _save(self, game: Game) -> Game:
+        self.repository.save_game(game)
+        return game
+
+    def _require_scenario(self, game: Game) -> Scenario:
+        scenario = game.scenario
+        if scenario is None or not scenario.scenario_description:
+            raise GameStateError("Select a scenario before continuing")
+        return scenario
+
+    def _require_character(self, game: Game) -> Character:
+        character = game.player.player_character
+        if character is None or not character.character_description:
+            raise GameStateError("Select a character before continuing")
+        return character
+
+    def _reroll_allowed(self, game: Game) -> None:
+        if game.current_rerolls >= game.max_rerolls:
+            raise GameStateError("No rerolls remaining")
+
+    def _generate_event(self, game: Game, floor: int | None = None) -> Event:
+        scenario = self._require_scenario(game)
+        character = self._require_character(game)
+        return self._generate(
+            lambda: self.dungeon_master.create_event(
+                scenario=scenario,
+                character=character,
+                floor=game.current_floor if floor is None else floor,
+                max_floors=game.max_floors,
+                history=game.event_history,
+            ),
+            "the next encounter",
+        )
+
+    def create_game(self, mode: str, hero_name: str) -> Game:
+        if mode not in {"fantasy", "fun"}:
+            raise GameStateError("Mode must be either 'fantasy' or 'fun'")
+        hero_name = hero_name.strip()
+        if not hero_name:
+            raise GameStateError("Hero name is required")
+
+        scenarios = self._generate(
+            lambda: self.dungeon_master.create_scenario_options(
+                funny_mode=mode == "fun",
+            ),
+            "scenario options",
+        )
+        game = Game(
+            mode=mode,
+            player=Player(player_name=hero_name),
+            max_floors=self.max_floors,
+            max_rerolls=self.max_rerolls,
+            scenario_options=scenarios,
+        )
+        return self._save(game)
+
+    def get_game(self, game_id: UUID) -> Game:
+        return self._find(game_id)
+
+    def reroll_scenarios(self, game_id: UUID) -> Game:
+        game = self._find(game_id)
+        self._reroll_allowed(game)
+        if game.current_event is not None or game.current_floor > 1:
+            raise GameStateError("Scenarios can no longer be rerolled")
+
+        scenarios = self._generate(
+            lambda: self.dungeon_master.create_scenario_options(
+                funny_mode=game.mode == "fun",
+            ),
+            "scenario options",
+        )
+        game.scenario_options = scenarios
+        game.scenario = None
+        game.player.player_character = None
+        game.character_options = []
+        game.current_rerolls += 1
+        return self._save(game)
+
+    def select_scenario(self, game_id: UUID, index: int) -> Game:
+        game = self._find(game_id)
+        if index < 0 or index >= len(game.scenario_options):
+            raise GameStateError("Scenario index is out of range")
+
+        scenario = game.scenario_options[index]
+        characters = self._generate(
+            lambda: self.dungeon_master.create_character_options(
+                scenario=scenario,
+                hero_name=game.player.player_name,
+            ),
+            "character options",
+        )
+        game.scenario = scenario
+        game.scenario_options = []
+        game.player.player_character = None
+        game.character_options = characters
+        game.current_floor = 1
+        game.current_event = None
+        game.event_history = []
+        game.is_game_complete = False
+        game.epilogue = None
+        return self._save(game)
+
+    def reroll_characters(self, game_id: UUID) -> Game:
+        game = self._find(game_id)
+        self._reroll_allowed(game)
+        if game.current_event is not None or game.player.player_character is not None:
+            raise GameStateError("Characters can no longer be rerolled")
+
+        scenario = self._require_scenario(game)
+        characters = self._generate(
+            lambda: self.dungeon_master.create_character_options(
+                scenario=scenario,
+                hero_name=game.player.player_name,
+            ),
+            "character options",
+        )
+        game.character_options = characters
+        game.current_rerolls += 1
+        return self._save(game)
+
+    def select_character(self, game_id: UUID, index: int) -> Game:
+        game = self._find(game_id)
+        if index < 0 or index >= len(game.character_options):
+            raise GameStateError("Character index is out of range")
+
+        scenario = self._require_scenario(game)
+        character = game.character_options[index]
+        event = self._generate(
+            lambda: self.dungeon_master.create_event(
+                scenario=scenario,
+                character=character,
+                floor=1,
+                max_floors=game.max_floors,
+                history=[],
+            ),
+            "the first encounter",
+        )
+        game.player.player_character = character
+        game.character_options = []
+        game.current_floor = 1
+        game.current_event = event
+        game.event_history = []
+        game.is_game_complete = False
+        game.epilogue = None
+        return self._save(game)
+
+    def make_choice(self, game_id: UUID, choice: str) -> Game:
+        game = self._find(game_id)
+        if game.is_game_complete:
+            raise GameStateError("The adventure is already complete")
+        if game.current_event is None:
+            raise GameStateError("There is no active encounter")
+        if game.current_event.event_outcome is not None:
+            raise GameStateError("This encounter has already been resolved")
+
+        player_choice = choice.strip()
+        if not player_choice:
+            raise GameStateError("A choice is required")
+
+        scenario = self._require_scenario(game)
+        character = self._require_character(game)
+        event = self._generate(
+            lambda: self.dungeon_master.resolve_action(
+                scenario=scenario,
+                character=character,
+                event=game.current_event,
+                player_prompt=player_choice,
+            ),
+            "the action outcome",
+        )
+        game.current_event = event
+        game.event_history.append(event)
+        return self._save(game)
+
+    def next_floor(self, game_id: UUID) -> Game:
+        game = self._find(game_id)
+        if game.is_game_complete:
+            raise GameStateError("The adventure is already complete")
+        if game.current_event is None:
+            raise GameStateError("There is no active encounter")
+        if game.current_event.event_outcome is None:
+            raise GameStateError("Resolve the current encounter before continuing")
+
+        if game.current_floor >= game.max_floors:
+            scenario = self._require_scenario(game)
+            character = self._require_character(game)
+            game.epilogue = self._generate(
+                lambda: self.dungeon_master.create_epilogue(
+                    scenario=scenario,
+                    character=character,
+                    history=game.event_history,
+                ),
+                "the epilogue",
+            )
+            game.is_game_complete = True
+            game.current_event = None
+            return self._save(game)
+
+        next_floor = game.current_floor + 1
+        event = self._generate_event(game, floor=next_floor)
+        game.current_floor = next_floor
+        game.current_event = event
+        return self._save(game)
+
+    @staticmethod
+    def snapshot(game: Game) -> dict:
+        event = game.current_event
+        is_complete = game.is_game_complete
+        return {
+            "uuid": str(game.game_id),
+            "mode": game.mode,
+            "heroName": game.player.player_name,
+            "scenarioDescription": (
+                game.scenario.scenario_description if game.scenario else ""
+            ),
+            "characterDescription": (
+                game.player.player_character.character_description
+                if game.player.player_character
+                else ""
+            ),
+            "maxRerolls": game.max_rerolls,
+            "currentRerolls": game.current_rerolls,
+            "scenarios": [
+                scenario.scenario_description or ""
+                for scenario in game.scenario_options
+            ],
+            "characters": [
+                character.character_description or ""
+                for character in game.character_options
+            ],
+            "currentFloor": game.current_floor,
+            "maxFloors": game.max_floors,
+            "adventureText": game.epilogue
+            if is_complete
+            else (event.event_description if event else None),
+            "encounterType": None if is_complete else (event.event_type if event else None),
+            "options": [] if is_complete else (event.options if event else []),
+            "isGameComplete": is_complete,
+            "lastOutcome": None if is_complete else (event.event_outcome if event else None),
+            "lastChoice": None if is_complete else (event.player_input if event else None),
+            "lastOutcomeSuccess": None
+            if is_complete
+            else (event.event_success if event else None),
+            "encounterResolved": bool(is_complete or (event and event.event_outcome)),
+        }

@@ -22,6 +22,10 @@ export interface GameState {
   encounterType?: 'text' | 'combat';
   options?: string[];
   isGameComplete?: boolean;
+  lastOutcome?: string;
+  lastChoice?: string;
+  lastOutcomeSuccess?: boolean;
+  encounterResolved?: boolean;
 }
 
 export interface GameContextType {
@@ -30,12 +34,12 @@ export interface GameContextType {
   currentScreen: 'landing' | 'setup' | 'loading' | 'scenario' | 'character' | 'adventure';
   setGameMode: (mode: GameMode) => void;
   setCurrentScreen: (screen: GameContextType['currentScreen']) => void;
-  startGame: (options: GameOptions) => void;
+  startGame: (options: GameOptions) => Promise<void>;
   setGameState: (state: GameState) => void;
-  rerollScenarios: () => void;
-  rerollCharacters: () => void;
-  selectScenario: (index: number) => void;
-  selectCharacter: (index: number) => void;
-  makeChoice: (choice: string) => void;
-  nextFloor: () => void;
+  rerollScenarios: () => Promise<void>;
+  rerollCharacters: () => Promise<void>;
+  selectScenario: (index: number) => Promise<void>;
+  selectCharacter: (index: number) => Promise<void>;
+  makeChoice: (choice: string) => Promise<void>;
+  nextFloor: () => Promise<void>;
 }
