@@ -171,7 +171,7 @@ export const AdventureScreen: React.FC = () => {
                           key={index}
                           onClick={() => void submitChoice(option)}
                           disabled={isSubmitting}
-                          className={`${classes.button} text-white p-4 h-auto w-full whitespace-normal break-words text-left leading-relaxed transition-all duration-300 hover:scale-105`}
+                          className={`${classes.button} text-white p-4 h-auto w-full whitespace-normal [overflow-wrap:anywhere] text-left leading-relaxed transition-all duration-300 hover:scale-105`}
                         >
                           {option}
                         </Button>

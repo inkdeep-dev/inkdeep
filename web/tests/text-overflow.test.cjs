@@ -119,7 +119,7 @@ test('suggested actions wrap instead of inheriting nowrap button text', () => {
     isGameComplete: false,
   });
   assert.match(markup, new RegExp(longText));
-  assert.match(markup, /class="[^"]*whitespace-normal[^"]*break-words[^"]*"/);
+  assert.match(markup, /<button class="[^"]*whitespace-normal[^"]*\[overflow-wrap:anywhere\][^"]*"/);
   assert.match(markup, /class="[^"]*min-w-0[^"]*"/);
   assert.match(markup, /<p class="[^"]*break-words[^"]*">/);
 });
