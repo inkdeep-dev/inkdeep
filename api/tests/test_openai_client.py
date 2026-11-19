@@ -5,7 +5,13 @@ from urllib.error import HTTPError, URLError
 
 import pytest
 
-from agent.clients import ModelClientError, ModelConfigurationError, OpenAIClient
+from agent.clients import (
+    ModelAuthenticationError,
+    ModelConfigurationError,
+    ModelProviderError,
+    ModelTransportError,
+    OpenAIClient,
+)
 
 
 def _response(body: dict) -> MagicMock:
@@ -58,7 +64,22 @@ def test_openai_client_reports_http_errors(mock_urlopen: MagicMock) -> None:
     )
     client = OpenAIClient(api_key="secret")
 
-    with pytest.raises(ModelClientError, match="status 500"):
+    with pytest.raises(ModelProviderError, match="status 500"):
+        client.get_response("Describe a tower.")
+
+
+@patch("agent.clients.build_opener")
+def test_openai_client_reports_authentication_errors(mock_urlopen: MagicMock) -> None:
+    mock_urlopen.return_value.open.side_effect = HTTPError(
+        "https://example.test/v1/chat/completions",
+        401,
+        "Unauthorized",
+        None,
+        io.BytesIO(b'{"detail": "bad key"}'),
+    )
+    client = OpenAIClient(api_key="secret")
+
+    with pytest.raises(ModelAuthenticationError, match="status 401"):
         client.get_response("Describe a tower.")
 
 
@@ -67,7 +88,7 @@ def test_openai_client_reports_network_errors(mock_urlopen: MagicMock) -> None:
     mock_urlopen.return_value.open.side_effect = URLError("connection refused")
     client = OpenAIClient(api_key="secret")
 
-    with pytest.raises(ModelClientError, match="connection refused"):
+    with pytest.raises(ModelTransportError, match="connection refused"):
         client.get_response("Describe a tower.")
 
 
@@ -78,7 +99,7 @@ def test_openai_client_rejects_empty_content(mock_urlopen: MagicMock) -> None:
     )
     client = OpenAIClient(api_key="secret")
 
-    with pytest.raises(ModelClientError, match="empty response"):
+    with pytest.raises(ModelProviderError, match="empty response"):
         client.get_response("Describe a tower.")
 
 
@@ -97,3 +118,23 @@ def test_remote_insecure_endpoint_rejected(url):
 ])
 def test_secure_or_loopback_endpoint_allowed(url):
     assert OpenAIClient("synthetic-key", base_url=url).base_url == url
+
+
+@patch("agent.clients.build_opener")
+def test_openai_calls_share_remaining_generation_budget(mock_opener):
+    from agent.request_context import GenerationBudget, generation_budget
+
+    mock_opener.return_value.open.return_value = _response(
+        {"choices": [{"message": {"content": "result"}}]}
+    )
+    client = OpenAIClient(api_key="synthetic")
+    token = generation_budget.set(GenerationBudget(deadline=110))
+    try:
+        with patch("agent.request_context.monotonic", side_effect=[10, 100]):
+            client.get_response("initial")
+            client.get_response("repair")
+    finally:
+        generation_budget.reset(token)
+    assert [call.kwargs["timeout"] for call in mock_opener.return_value.open.call_args_list] == [
+        100, 10
+    ]

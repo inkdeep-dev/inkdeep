@@ -65,7 +65,9 @@ def parse_string_list(
     if values is None:
         values = _fallback_lines(text)
 
-    strings = [str(value).strip() for value in values if str(value).strip()]
+    if any(not isinstance(value, str) for value in values):
+        raise ValueError("Option entries must be strings")
+    strings = [value.strip() for value in values if value.strip()]
     if len(strings) < expected:
         raise ValueError(
             f"Expected at least {expected} options, received {len(strings)}"
@@ -93,10 +95,12 @@ def parse_event(text: str) -> tuple[str, str, list[str]]:
     if event_type not in {"text", "combat"}:
         event_type = "combat" if data.get("options") else "text"
 
-    raw_options = data.get("options") or []
+    raw_options = data.get("options", [])
     if not isinstance(raw_options, list):
-        raw_options = []
-    options = [str(option).strip() for option in raw_options if str(option).strip()]
+        raise ValueError("Event options must be a list")
+    if any(not isinstance(option, str) for option in raw_options):
+        raise ValueError("Event options must be strings")
+    options = list(raw_options)
 
     if event_type == "combat" and not options:
         options = ["Attack", "Defend", "Try something clever"]

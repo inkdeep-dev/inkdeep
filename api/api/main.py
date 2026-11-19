@@ -1,13 +1,16 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from uuid import uuid4
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from agent.clients import ModelClientError
+from agent.request_context import request_id
 from agent.settings import get_settings
 from api.dependencies import get_repository
+from api.request_budget import RequestBudgetMiddleware
 from api.routes import router
 
 settings = get_settings()
@@ -33,6 +36,18 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def request_id_context(request: Request, call_next):
+    token = request_id.set(str(uuid4()))
+    try:
+        return await call_next(request)
+    finally:
+        request_id.reset(token)
+
+
+app.add_middleware(RequestBudgetMiddleware)
 
 app.include_router(router)
 

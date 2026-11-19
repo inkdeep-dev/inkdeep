@@ -146,7 +146,15 @@ Run them before committing. The frontend has no browser test suite yet; `build` 
 ## Troubleshooting
 
 - `503 No model is configured`: set `OPENAI_API_KEY` or `GOOGLE_API_KEY` in `api/.env`, then restart the API.
-- `502 Could not generate ...`: the provider rejected or malformed a response. Check the API log; the original error is logged.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:d06ad44f4d163bb9c6467e74554a9194c5af9c83815b0a96c5a07d02370aa4b8 -->
+
+- `502 Could not generate ...`: the provider rejected a response or malformed output persisted after one repair attempt. Check the model failure log for the request ID, phase, attempt, and error class. A server-generated UUID identifies each HTTP request and is shared by its initial and repair calls; model failure records exclude prompts and response values.
+
+
+<!-- /coderabbit-ai-generated:v1 -->
+
 - `409 ... changed; reload before selecting`: the option list is stale. Refresh the game state instead of reusing an old tab.
 - `409 Another action is in progress`: a duplicate request is still running. Wait for it to finish.
 <!-- coderabbit-ai-generated:v1 -->

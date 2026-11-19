@@ -8,6 +8,7 @@ from uuid import UUID
 
 from agent.clients import ModelClientError
 from agent.dungeon_master import DungeonMaster
+from agent.request_context import check_generation_budget
 from agent.settings import get_settings
 from db.repository import GameNotFoundError, GameRepository
 from game.core import Character, Event, Game, Player, Scenario
@@ -106,6 +107,10 @@ class GameService:
             raise GameNotFound(str(exc)) from exc
 
     def _save(self, game: Game) -> Game:
+        try:
+            check_generation_budget()
+        except ModelClientError as exc:
+            raise GameGenerationError(str(exc)) from exc
         self.repository.save_game(game)
         return game
 

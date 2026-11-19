@@ -137,6 +137,7 @@ Error responses use a JSON object with a `detail` field:
 - Action resolution is requested as `{success: boolean, outcome: string}`. The parser also accepts a leading `true`/`false`/`success`/`failure` verdict and rejects duplicate `success` keys.
 - The epilogue is plain narrative text.
 - Event prompts include the scenario, hero, floor, and the last three resolved events for continuity.
+- Parse and schema failures get one repair call containing the invalid output and expected schema. Transport, provider, authentication, and configuration errors are not repaired. A failed repair returns `502` before any game state changes.
 
 ## Prompt and input safety
 
