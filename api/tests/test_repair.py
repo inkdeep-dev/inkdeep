@@ -1,6 +1,9 @@
 import json
 import logging
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from unittest.mock import patch
+from uuid import UUID
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,6 +17,7 @@ from agent.clients import (
 )
 from agent.dungeon_master import DungeonMaster
 from agent.prompts import EVENT_SCHEMA, REPAIR_INSTRUCTION
+from agent.request_context import request_id
 from api.dependencies import get_game_service
 from api.main import app
 from game.core import Character, Event, Scenario
@@ -225,3 +229,83 @@ def test_repair_prompt_does_not_repeat_the_original_prompt():
     assert INVALID_RESOLUTION in repair_prompt
     assert '"success"' in repair_prompt
     assert '"outcome"' in repair_prompt
+
+
+@pytest.mark.parametrize("kind", ["scenario", "character"])
+def test_valid_option_strings_do_not_trigger_repair(kind):
+    model = ScriptedModel('["First", "Second", "Third"]')
+    dm = DungeonMaster(model)
+    if kind == "scenario":
+        options = dm.create_scenario_options()
+        descriptions = [option.scenario_description for option in options]
+    else:
+        options = dm.create_character_options(Scenario(), "Mira")
+        descriptions = [option.character_description for option in options]
+    assert descriptions == ["First", "Second", "Third"]
+    assert len(model.calls) == 1
+
+
+@pytest.mark.parametrize("kind", ["scenarios", "characters"])
+def test_non_string_repaired_options_return_502_without_state_change(game_service, kind):
+    game = game_service.create_game("fantasy", "Mira")
+    if kind == "characters":
+        game_service.select_scenario(
+            game.game_id, 0, game_service.snapshot(game)["scenarioOptionSetId"]
+        )
+    before = game_service.snapshot(game)
+    app.dependency_overrides[get_game_service] = lambda: game_service
+    try:
+        with TestClient(app) as client:
+            with patch.object(
+                game_service.dungeon_master.model,
+                "get_response",
+                side_effect=['["Only one"]', '[null, null, null]'],
+            ) as call:
+                response = client.post(f"/api/games/{game.game_id}/reroll-{kind}")
+            assert response.status_code == 502
+            assert call.call_count == 2
+            assert client.get(f"/api/games/{game.game_id}").json() == before
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize("provider_failure", [False, True])
+def test_concurrent_model_failures_have_isolated_request_ids(
+    game_service, caplog, provider_failure
+):
+    barrier = Barrier(2, timeout=10)
+
+    def fail_model(prompt):
+        barrier.wait()
+        if provider_failure:
+            raise ModelProviderError("private provider detail")
+        return '[null, null, null]'
+
+    app.dependency_overrides[get_game_service] = lambda: game_service
+    try:
+        with TestClient(app) as client, caplog.at_level(
+            logging.WARNING, logger="agent.dungeon_master"
+        ), patch.object(game_service.dungeon_master.model, "get_response", fail_model):
+            def make_request(_):
+                return client.post(
+                    "/api/games", json={"mode": "fantasy", "heroName": "Private hero"}
+                )
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                responses = list(pool.map(make_request, range(2)))
+        assert [response.status_code for response in responses] == [502, 502]
+    finally:
+        app.dependency_overrides.clear()
+
+    records = [r for r in caplog.records if r.name == "agent.dungeon_master"]
+    ids = {record.request_id for record in records}
+    assert len(ids) == 2
+    for identifier in ids:
+        assert str(UUID(identifier)) == identifier
+        attempts = [record.attempt for record in records if record.request_id == identifier]
+        assert attempts == ([1] if provider_failure else [1, 2])
+    assert request_id.get() is None
+    model_logs = "\n".join(record.getMessage() for record in records)
+    assert "Private hero" not in model_logs
+    assert "private provider detail" not in model_logs
+    assert "null" not in model_logs

@@ -20,6 +20,7 @@ from agent.prompts import (
     build_repair_prompt,
     option_list_schema,
 )
+from agent.request_context import request_id
 from game.core import Character, Event, Scenario
 
 T = TypeVar("T")
@@ -42,6 +43,7 @@ class DungeonMaster:
             self.logger.error(
                 "Model request failed",
                 extra={
+                    "request_id": request_id.get(),
                     "phase": phase,
                     "attempt": attempt,
                     "error_class": type(exc).__name__,
@@ -63,7 +65,12 @@ class DungeonMaster:
         except ValueError as exc:
             self.logger.warning(
                 "Model response failed validation",
-                extra={"phase": phase, "attempt": 1, "error_class": type(exc).__name__},
+                extra={
+                    "request_id": request_id.get(),
+                    "phase": phase,
+                    "attempt": 1,
+                    "error_class": type(exc).__name__,
+                },
             )
 
         repaired = self._call_model(
@@ -76,7 +83,12 @@ class DungeonMaster:
         except ValueError as exc:
             self.logger.error(
                 "Model response failed validation after repair",
-                extra={"phase": phase, "attempt": 2, "error_class": type(exc).__name__},
+                extra={
+                    "request_id": request_id.get(),
+                    "phase": phase,
+                    "attempt": 2,
+                    "error_class": type(exc).__name__,
+                },
             )
             raise ModelResponseError(
                 f"Could not parse the model response for {phase} after repair: {exc}"

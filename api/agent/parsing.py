@@ -65,7 +65,9 @@ def parse_string_list(
     if values is None:
         values = _fallback_lines(text)
 
-    strings = [str(value).strip() for value in values if str(value).strip()]
+    if any(not isinstance(value, str) for value in values):
+        raise ValueError("Option entries must be strings")
+    strings = [value.strip() for value in values if value.strip()]
     if len(strings) < expected:
         raise ValueError(
             f"Expected at least {expected} options, received {len(strings)}"
