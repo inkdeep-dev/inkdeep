@@ -77,8 +77,12 @@ To call a different API directly from the browser, set `VITE_API_URL` to the API
 | `MAX_FLOORS` | `10` | Floors per adventure |
 | `MAX_REROLLS` | `3` | Shared scenario/character reroll budget |
 | `CORS_ORIGINS` | `http://localhost:8080,http://127.0.0.1:8080` | Comma-separated browser origins |
+| `INK_DEEP_STORAGE` | `memory` | `memory` or `sqlite` |
+| `INK_DEEP_SQLITE_PATH` | `api/inkdeep.db` | SQLite file used when storage is `sqlite` |
 
 The API returns `503` when neither provider key is configured.
+
+Games are held in memory by default. Set `INK_DEEP_STORAGE=sqlite` to persist them in `api/inkdeep.db` (or `INK_DEEP_SQLITE_PATH`) so they survive an API restart. SQLite is intended for local, single-instance use; run one Uvicorn worker.
 
 ## Checks
 
