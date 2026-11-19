@@ -1,5 +1,5 @@
 
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import { GameContextType, GameMode, GameOptions, GameState } from '../types/game';
 import { gameApi } from '../utils/api';
 import { toast } from '@/hooks/use-toast';
@@ -78,7 +78,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [gameMode, setGameMode] = useState<GameMode>('fantasy');
   const [currentScreen, setCurrentScreen] = useState<GameContextType['currentScreen']>('landing');
 
+  const gameGeneration = useRef(0);
+
   useEffect(() => {
+    const generation = gameGeneration.current;
     const storedId = readStoredGameId();
     if (storedId === null) return;
 
@@ -96,13 +99,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     void (async () => {
       try {
         const restoredState = await gameApi.getGame(storedId, 5_000);
-        if (cancelled) return;
+        if (cancelled || generation !== gameGeneration.current) return;
         setGameState(restoredState);
         setGameMode(restoredState.mode);
         setCurrentScreen(screenForGameState(restoredState));
         saveGameId(restoredState.uuid);
       } catch (restoreError) {
-        if (cancelled) return;
+        if (cancelled || generation !== gameGeneration.current) return;
         console.error('Failed to restore saved game:', restoreError);
         const missing = isNotFound(restoreError);
         if (missing) clearStoredGameId();
@@ -121,13 +124,16 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, []);
 
-  const recoverGame = useCallback(async (uuid: string, fallback: GameContextType['currentScreen']) => {
+  const recoverGame = useCallback(async (uuid: string, fallback: GameContextType['currentScreen'], generation: number) => {
+    if (generation !== gameGeneration.current) return;
     try {
       const updatedState = await gameApi.getGame(uuid, 5_000);
+      if (generation !== gameGeneration.current) return;
       setGameState(updatedState);
       setCurrentScreen(screenForGameState(updatedState));
       saveGameId(updatedState.uuid);
     } catch (reloadError) {
+      if (generation !== gameGeneration.current) return;
       console.error('Failed to reload game:', reloadError);
       if (isNotFound(reloadError)) {
         clearStoredGameId();
@@ -143,11 +149,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const startGame = useCallback(async (options: GameOptions) => {
+    const generation = ++gameGeneration.current;
     setGameMode(options.mode);
     setCurrentScreen('loading');
     
     try {
       const newGameState = await gameApi.createGame(options);
+      if (generation !== gameGeneration.current) return;
       setGameState(newGameState);
       saveGameId(newGameState.uuid);
       setCurrentScreen('scenario');
@@ -156,6 +164,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         description: `Welcome to Inkdeep, ${options.heroName}!`
       });
     } catch (error) {
+      if (generation !== gameGeneration.current) return;
       console.error('Failed to create game:', error);
       toast({
         title: "Error",
@@ -169,9 +178,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const rerollScenarios = useCallback(async () => {
     if (!gameState || gameState.currentRerolls >= gameState.maxRerolls) return;
     
+    const generation = gameGeneration.current;
     setCurrentScreen('loading');
     try {
       const updatedState = await gameApi.rerollScenarios(gameState.uuid);
+      if (generation !== gameGeneration.current) return;
       setGameState(updatedState);
       setCurrentScreen('scenario');
       toast({
@@ -179,17 +190,20 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         description: `${gameState.maxRerolls - gameState.currentRerolls - 1} rerolls remaining.`
       });
     } catch (error) {
+      if (generation !== gameGeneration.current) return;
       console.error('Failed to reroll scenarios:', error);
-      await recoverGame(gameState.uuid, 'scenario');
+      await recoverGame(gameState.uuid, 'scenario', generation);
     }
   }, [gameState, recoverGame]);
 
   const rerollCharacters = useCallback(async () => {
     if (!gameState || gameState.currentRerolls >= gameState.maxRerolls) return;
     
+    const generation = gameGeneration.current;
     setCurrentScreen('loading');
     try {
       const updatedState = await gameApi.rerollCharacters(gameState.uuid);
+      if (generation !== gameGeneration.current) return;
       setGameState(updatedState);
       setCurrentScreen('character');
       toast({
@@ -197,52 +211,63 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         description: `${gameState.maxRerolls - gameState.currentRerolls - 1} rerolls remaining.`
       });
     } catch (error) {
+      if (generation !== gameGeneration.current) return;
       console.error('Failed to reroll characters:', error);
-      await recoverGame(gameState.uuid, 'character');
+      await recoverGame(gameState.uuid, 'character', generation);
     }
   }, [gameState, recoverGame]);
 
   const selectScenario = useCallback(async (index: number) => {
     if (!gameState || !gameState.scenarios) return;
     
+    const generation = gameGeneration.current;
     setCurrentScreen('loading');
     try {
       const updatedState = await gameApi.selectScenario(
         gameState.uuid, index, gameState.scenarioOptionSetId
       );
+      if (generation !== gameGeneration.current) return;
       setGameState(updatedState);
       setCurrentScreen('character');
     } catch (error) {
+      if (generation !== gameGeneration.current) return;
       console.error('Failed to select scenario:', error);
-      await recoverGame(gameState.uuid, 'scenario');
+      await recoverGame(gameState.uuid, 'scenario', generation);
     }
   }, [gameState, recoverGame]);
 
   const selectCharacter = useCallback(async (index: number) => {
     if (!gameState || !gameState.characters) return;
     
+    const generation = gameGeneration.current;
     setCurrentScreen('loading');
     try {
       const updatedState = await gameApi.selectCharacter(
         gameState.uuid, index, gameState.characterOptionSetId
       );
+      if (generation !== gameGeneration.current) return;
       setGameState(updatedState);
       setCurrentScreen('adventure');
     } catch (error) {
+      if (generation !== gameGeneration.current) return;
       console.error('Failed to select character:', error);
-      await recoverGame(gameState.uuid, 'character');
+      await recoverGame(gameState.uuid, 'character', generation);
     }
   }, [gameState, recoverGame]);
 
   const makeChoice = useCallback(async (choice: string) => {
     if (!gameState) return;
+    const generation = gameGeneration.current;
     
     try {
       const updatedState = await gameApi.makeChoice(gameState.uuid, choice);
+      if (generation !== gameGeneration.current) return;
       setGameState(updatedState);
     } catch (error) {
+      if (generation !== gameGeneration.current) return;
       console.error('Failed to make choice:', error);
-      await recoverGame(gameState.uuid, 'adventure');
+      await recoverGame(gameState.uuid, 'adventure', generation);
+      if (generation !== gameGeneration.current) return;
       toast({
         title: "Action Failed",
         description: error instanceof Error ? error.message : "Could not resolve your action.",
@@ -253,9 +278,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const nextFloor = useCallback(async () => {
     if (!gameState) return;
+    const generation = gameGeneration.current;
     
     try {
       const updatedState = await gameApi.nextFloor(gameState.uuid);
+      if (generation !== gameGeneration.current) return;
       setGameState(updatedState);
 
       if (updatedState.isGameComplete) {
@@ -265,8 +292,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         });
       }
     } catch (error) {
+      if (generation !== gameGeneration.current) return;
       console.error('Failed to advance to next floor:', error);
-      await recoverGame(gameState.uuid, 'adventure');
+      await recoverGame(gameState.uuid, 'adventure', generation);
+      if (generation !== gameGeneration.current) return;
       toast({
         title: "Could Not Continue",
         description: error instanceof Error ? error.message : "Could not load the next encounter.",
@@ -276,6 +305,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [gameState, recoverGame]);
 
   const startOver = useCallback(() => {
+    gameGeneration.current++;
     clearStoredGameId();
     setGameState(null);
     setCurrentScreen('landing');

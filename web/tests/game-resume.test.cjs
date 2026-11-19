@@ -35,6 +35,7 @@ function provider({ initial = null, api, storedId = null, initialScreen = 'landi
       const index = hook++;
       return [states[index], value => { states[index] = value; }];
     },
+    useRef: value => ({ current: value }),
     useCallback: callback => callback,
     useEffect: callback => { effects.push(callback); },
     createElement: (_type, props) => props.value,
@@ -173,3 +174,108 @@ test('start over clears the saved game and returns to landing', () => {
   assert.equal(harness.states[2], 'landing');
   assert.equal(harness.storage.getItem(STORAGE_KEY), null);
 });
+
+function deferred() {
+  let resolve, reject;
+  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+}
+
+const NEW_GAME = { uuid: '22222222-2222-4222-8222-222222222222', mode: 'fun' };
+const flush = () => new Promise(resolve => setImmediate(resolve));
+
+for (const action of ['startGame', 'startOver']) {
+  for (const outcome of ['success', 'missing', 'offline']) {
+    test(`${action} supersedes pending restore ${outcome}`, async () => {
+      const pending = deferred();
+      const harness = provider({ storedId: GAME_ID, api: {
+        getGame: () => pending.promise,
+        createGame: async () => NEW_GAME,
+      } });
+      harness.effects[0]();
+      if (action === 'startGame') {
+        await harness.callbacks.startGame({ mode: 'fun', heroName: 'Aria' });
+      } else {
+        harness.callbacks.startOver();
+      }
+      const notices = harness.notifications.length;
+      if (outcome === 'success') pending.resolve({ uuid: GAME_ID, mode: 'fantasy' });
+      else pending.reject(Object.assign(new Error(outcome), { status: outcome === 'missing' ? 404 : 503 }));
+      await flush();
+      assert.equal(harness.states[0], action === 'startGame' ? NEW_GAME : null);
+      assert.equal(harness.states[1], action === 'startGame' ? 'fun' : 'fantasy');
+      assert.equal(harness.states[2], action === 'startGame' ? 'scenario' : 'landing');
+      assert.equal(harness.storage.getItem(STORAGE_KEY), action === 'startGame' ? NEW_GAME.uuid : null);
+      assert.equal(harness.notifications.length, notices);
+    });
+  }
+}
+
+const activeGame = {
+  uuid: GAME_ID, mode: 'fantasy', characterDescription: 'A rogue',
+  scenarios: ['gate'], characters: ['rogue'], currentRerolls: 0, maxRerolls: 3,
+};
+for (const operation of ['makeChoice', 'nextFloor', 'selectScenario', 'selectCharacter', 'rerollScenarios', 'rerollCharacters']) {
+  for (const outcome of ['success', 'failure']) {
+    test(`reset invalidates pending ${operation} ${outcome}`, async () => {
+      const pending = deferred();
+      let reloads = 0;
+      const harness = provider({ initial: activeGame, initialScreen: 'adventure', storedId: GAME_ID, api: {
+        [operation]: () => pending.promise,
+        getGame: async () => { reloads++; return activeGame; },
+      } });
+      const task = harness.callbacks[operation](operation === 'makeChoice' ? 'Advance' : 0);
+      // This is the callback invoked by the dialog's confirmation action.
+      harness.callbacks.startOver();
+      if (outcome === 'success') pending.resolve(activeGame);
+      else pending.reject(new Error('Response lost'));
+      await task;
+      assert.equal(reloads, 0);
+      assert.equal(harness.states[0], null);
+      assert.equal(harness.states[2], 'landing');
+      assert.equal(harness.storage.getItem(STORAGE_KEY), null);
+      assert.equal(harness.notifications.length, 0);
+    });
+  }
+}
+
+for (const action of ['startOver', 'startGame']) {
+  for (const outcome of ['success', 'missing', 'offline']) {
+    test(`${action} invalidates in-flight recovery ${outcome}`, async () => {
+      const pending = deferred();
+      const harness = provider({ initial: activeGame, initialScreen: 'adventure', storedId: GAME_ID, api: {
+        makeChoice: async () => { throw new Error('Response lost'); },
+        getGame: () => pending.promise,
+        createGame: async () => NEW_GAME,
+      } });
+      const task = harness.callbacks.makeChoice('Advance');
+      await flush();
+      if (action === 'startGame') await harness.callbacks.startGame({ mode: 'fun', heroName: 'Aria' });
+      else harness.callbacks.startOver();
+      const notices = harness.notifications.length;
+      if (outcome === 'success') pending.resolve(activeGame);
+      else pending.reject(Object.assign(new Error(outcome), { status: outcome === 'missing' ? 404 : 503 }));
+      await task;
+      assert.equal(harness.states[0], action === 'startGame' ? NEW_GAME : null);
+      assert.equal(harness.states[2], action === 'startGame' ? 'scenario' : 'landing');
+      assert.equal(harness.storage.getItem(STORAGE_KEY), action === 'startGame' ? NEW_GAME.uuid : null);
+      assert.equal(harness.notifications.length, notices);
+    });
+  }
+}
+
+for (const outcome of ['success', 'failure']) {
+  test(`reset invalidates pending game creation ${outcome}`, async () => {
+    const pending = deferred();
+    const harness = provider({ api: { createGame: () => pending.promise } });
+    const task = harness.callbacks.startGame({ mode: 'fun', heroName: 'Aria' });
+    harness.callbacks.startOver();
+    if (outcome === 'success') pending.resolve(NEW_GAME);
+    else pending.reject(new Error('Offline'));
+    await task;
+    assert.equal(harness.states[0], null);
+    assert.equal(harness.states[2], 'landing');
+    assert.equal(harness.storage.getItem(STORAGE_KEY), null);
+    assert.equal(harness.notifications.length, 0);
+  });
+}
