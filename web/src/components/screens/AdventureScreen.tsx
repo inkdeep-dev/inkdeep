@@ -87,9 +87,9 @@ export const AdventureScreen: React.FC = () => {
             </div>
           </div>
 
-          <Card className={`${classes.card} shadow-lg`}>
+          <Card className={`${classes.card} min-w-0 shadow-lg`}>
             <CardContent className="p-4">
-              <p className={`${classes.text} text-sm leading-relaxed`}>
+              <p className={`${classes.text} text-sm leading-relaxed break-words`}>
                 <span className="font-semibold">Your Hero:</span>{' '}
                 {gameState.characterDescription}
               </p>
@@ -97,7 +97,7 @@ export const AdventureScreen: React.FC = () => {
           </Card>
         </div>
 
-        <Card className={`${classes.card} shadow-lg animate-fade-in`}>
+        <Card className={`${classes.card} min-w-0 shadow-lg animate-fade-in`}>
           <CardHeader>
             <CardTitle className={`${classes.text} text-xl`}>
               {gameState.isGameComplete
@@ -108,13 +108,13 @@ export const AdventureScreen: React.FC = () => {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className={`${classes.text} leading-relaxed text-lg`}>
+            <p className={`${classes.text} leading-relaxed text-lg break-words`}>
               {gameState.adventureText}
             </p>
           </CardContent>
         </Card>
 
-        <Card className={`${classes.card} shadow-lg animate-fade-in`}>
+        <Card className={`${classes.card} min-w-0 shadow-lg animate-fade-in`}>
           <CardContent className="p-6 space-y-4">
             {gameState.isGameComplete ? (
               <div className="text-center space-y-4">
@@ -140,7 +140,7 @@ export const AdventureScreen: React.FC = () => {
                   <h3 className={`text-lg font-semibold ${classes.text}`}>
                     {gameState.lastOutcomeSuccess ? 'Success' : 'Setback'}
                   </h3>
-                  <p className={`${classes.text} leading-relaxed mt-2`}>
+                  <p className={`${classes.text} leading-relaxed mt-2 break-words`}>
                     {gameState.lastOutcome}
                   </p>
                 </div>
@@ -171,7 +171,7 @@ export const AdventureScreen: React.FC = () => {
                           key={index}
                           onClick={() => void submitChoice(option)}
                           disabled={isSubmitting}
-                          className={`${classes.button} text-white p-4 h-auto text-left transition-all duration-300 hover:scale-105`}
+                          className={`${classes.button} text-white p-4 h-auto w-full whitespace-normal break-words text-left leading-relaxed transition-all duration-300 hover:scale-105`}
                         >
                           {option}
                         </Button>
