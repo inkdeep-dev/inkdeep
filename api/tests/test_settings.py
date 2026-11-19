@@ -56,3 +56,37 @@ def test_settings_load_rate_limit_and_turn_limits(monkeypatch) -> None:
     assert settings.rate_limit_daily_calls == 5
     assert settings.max_turns == 7
     assert settings.max_action_length == 42
+
+
+def test_settings_load_fake_model_options(monkeypatch) -> None:
+    monkeypatch.setenv("INK_DEEP_MODEL", "fake")
+    monkeypatch.setenv("INK_DEEP_FAKE_DELAY_MS", "250")
+    monkeypatch.setenv("INK_DEEP_FAKE_FAIL_MODE", "http-502")
+    get_settings.cache_clear()
+    try:
+        settings = get_settings()
+    finally:
+        get_settings.cache_clear()
+
+    assert settings.model == "fake"
+    assert settings.fake_delay_ms == 250
+    assert settings.fake_fail_mode == "http-502"
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "message"),
+    [
+        ("INK_DEEP_MODEL", "mystery", "INK_DEEP_MODEL must be one of"),
+        ("INK_DEEP_FAKE_DELAY_MS", "-1", "must be a non-negative integer"),
+        ("INK_DEEP_FAKE_DELAY_MS", "soon", "must be a non-negative integer"),
+        ("INK_DEEP_FAKE_FAIL_MODE", "explode", "INK_DEEP_FAKE_FAIL_MODE must be one of"),
+    ],
+)
+def test_settings_reject_invalid_model_options(monkeypatch, name, value, message) -> None:
+    monkeypatch.setenv(name, value)
+    get_settings.cache_clear()
+    try:
+        with pytest.raises(ValueError, match=message):
+            get_settings()
+    finally:
+        get_settings.cache_clear()

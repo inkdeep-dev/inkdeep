@@ -5,7 +5,7 @@
 - Python 3.11 or 3.12.
 - [uv](https://docs.astral.sh/uv/) 0.13.7 or compatible.
 - Node.js 24 and [pnpm](https://pnpm.io/) 11.12.0. The repository pins pnpm in `package.json`.
-- A model provider key: `OPENAI_API_KEY` or `GOOGLE_API_KEY`.
+- A model provider key (`OPENAI_API_KEY` or `GOOGLE_API_KEY`) for real play, or `INK_DEEP_MODEL=fake` for deterministic local development without credentials.
 
 No system-level installs are required. Install tools for your user and avoid `sudo`.
 
@@ -17,7 +17,7 @@ cd inkdeep
 
 cd api
 cp .env.example .env
-# Edit .env and set a provider key.
+# Set OPENAI_API_KEY or GOOGLE_API_KEY, or set INK_DEEP_MODEL=fake.
 uv sync
 ```
 
@@ -63,10 +63,19 @@ To call a different API directly from the browser, set `VITE_API_URL` to the API
 
 <!-- /coderabbit-ai-generated:v1 -->
 
+## Fake model
+
+Set `INK_DEEP_MODEL=fake` to use a deterministic model client that needs no provider key. It returns fixed scenarios, characters, encounters, resolutions, and epilogues for local UI work and tests. Do not enable it in a deployed environment.
+
+`INK_DEEP_FAKE_DELAY_MS` adds latency to each call, and `INK_DEEP_FAKE_FAIL_MODE` can force `timeout`, `invalid-json`, `http-500`, or `http-502` failures to exercise error handling.
+
 ## Configuration
 
 | Variable | Default | Notes |
 | --- | --- | --- |
+| `INK_DEEP_MODEL` | `auto` | `auto`, `openai`, `gemini`, or `fake`; fake needs no key and is for local/CI only |
+| `INK_DEEP_FAKE_DELAY_MS` | `0` | Milliseconds added to each fake model call |
+| `INK_DEEP_FAKE_FAIL_MODE` | `none` | `none`, `timeout`, `invalid-json`, `http-500`, or `http-502` |
 | `OPENAI_API_KEY` | unset | Preferred provider when present |
 | `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Must be HTTPS, or HTTP on loopback only |
 | `OPENAI_MODEL` | `gpt-4o-mini` | Chat-completions model |
@@ -86,7 +95,7 @@ To call a different API directly from the browser, set `VITE_API_URL` to the API
 | `INK_DEEP_STORAGE` | `memory` | `memory` or `sqlite` |
 | `INK_DEEP_SQLITE_PATH` | `api/inkdeep.db` | SQLite file used when storage is `sqlite` |
 
-The API returns `503` when neither provider key is configured.
+The API returns `503` when neither provider key is configured and `INK_DEEP_MODEL` is not `fake`.
 
 Games are held in memory by default. Set `INK_DEEP_STORAGE=sqlite` to persist them in `api/inkdeep.db` (or `INK_DEEP_SQLITE_PATH`) so they survive an API restart. SQLite is intended for local, single-instance use; run one Uvicorn worker.
 
@@ -124,11 +133,22 @@ pnpm --dir web build
 ```
 <!-- /coderabbit-ai-generated:v1 -->
 
-Run them before committing. The frontend has no browser test suite yet; `build` performs the TypeScript/Vite build check.
+Run the browser smoke test once Chromium is installed:
+
+```bash
+pnpm --dir web exec playwright install chromium
+pnpm test:e2e
+```
+
+The Playwright config starts the API with `INK_DEEP_MODEL=fake` and in-memory storage, then starts Vite. Stop any local servers on ports 8000 and 8080 first; the test refuses to reuse them so it cannot call a real provider. `pnpm test:e2e:headed` runs the same test with a visible browser.
+
+Run all checks before committing. `build` performs the Vite production build.
 
 ## Tests
 
-- `api/tests/conftest.py` provides `FakeModel`, which returns deterministic JSON based on prompt fragments, and a `game_service` fixture with two floors and one reroll.
+- `api/agent/fake.py` provides `FakeModel`, which returns deterministic JSON based on prompt fragments; `api/tests/conftest.py` reuses it and adds a `game_service` fixture with two floors and one reroll.
+- `test_fake_model.py` covers fake factory selection, deterministic payloads, delay, and failure modes.
+- `web/e2e/smoke.spec.ts` checks the landing page, API health, and game creation through the Vite proxy.
 - `test_api.py` exercises the HTTP routes with FastAPI's `TestClient`.
 - `test_game_service.py` covers the full loop, reroll limits, and invalid indices.
 - `test_rate_limit.py` covers limiter windows, session and game isolation, daily budgets, `429` responses, `Retry-After`, and turn/action caps.
@@ -154,7 +174,8 @@ Run them before committing. The frontend has no browser test suite yet; `build` 
 
 ## Troubleshooting
 
-- `503 No model is configured`: set `OPENAI_API_KEY` or `GOOGLE_API_KEY` in `api/.env`, then restart the API.
+- `503 No model is configured`: set `OPENAI_API_KEY` or `GOOGLE_API_KEY` in `api/.env`, or set `INK_DEEP_MODEL=fake` for local development, then restart the API.
+- Fake model returns the same story every run: expected. Set `INK_DEEP_MODEL=auto` to use a real provider.
 <!-- coderabbit-ai-generated:v1 -->
 
 <!-- coderabbit-ai-generated-section:v1:d06ad44f4d163bb9c6467e74554a9194c5af9c83815b0a96c5a07d02370aa4b8 -->
