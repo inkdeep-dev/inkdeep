@@ -149,7 +149,13 @@ Run them before committing. The frontend has no browser test suite yet; `build` 
 - `502 Could not generate ...`: the provider rejected or malformed a response. Check the API log; the original error is logged.
 - `409 ... changed; reload before selecting`: the option list is stale. Refresh the game state instead of reusing an old tab.
 - `409 Another action is in progress`: a duplicate request is still running. Wait for it to finish.
-- `404 Game ... was not found`: the in-memory store was cleared by an API restart. Start a new game.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:cea13c41cd130aa62dea1a4fbec77156f357eca67cf50e04fea1f26ac3e8ab91 -->
+
+- `404 Game ... was not found`: the active store has no game with that ID. With the default `memory` backend, an API restart clears games; start a new game. With `sqlite`, saved games survive restarts when the same database file is used. Check `INK_DEEP_STORAGE` and `INK_DEEP_SQLITE_PATH` and confirm the original database file is still available before starting a new game.
+
+<!-- /coderabbit-ai-generated:v1 -->
 - CORS or network errors: confirm the API is on port 8000, the UI on 8080, and the origin is in `CORS_ORIGINS`.
 - `pnpm` lockfile mismatch: install the pinned pnpm version and run `pnpm install --frozen-lockfile`; do not regenerate the lockfile unless dependencies changed.
 - Port already in use: stop the old process or choose another port and update the proxy/client URL.
