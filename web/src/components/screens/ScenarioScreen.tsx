@@ -74,7 +74,7 @@ export const ScenarioScreen: React.FC = () => {
           {gameState.scenarios.map((scenario, index) => (
             <Card
               key={index}
-              className={`${classes.card} hover:scale-105 transition-all duration-300 cursor-pointer animate-fade-in shadow-lg`}
+              className={`${classes.card} min-w-0 hover:scale-105 transition-all duration-300 cursor-pointer animate-fade-in shadow-lg`}
               style={{ animationDelay: `${index * 0.2}s` }}
             >
               <CardHeader>
@@ -83,7 +83,7 @@ export const ScenarioScreen: React.FC = () => {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                <p className={`${classes.text} leading-relaxed text-sm`}>
+                <p className={`${classes.text} leading-relaxed text-sm break-words`}>
                   {scenario}
                 </p>
                 <Button
