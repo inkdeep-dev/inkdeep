@@ -10,6 +10,7 @@ from agent.dungeon_master import DungeonMaster
 from agent.settings import get_settings
 from db.repository import GameNotFoundError, GameRepository
 from game.core import Character, Event, Game, Player, Scenario
+from game.input import MAX_CHOICE_LENGTH, MAX_HERO_NAME_LENGTH, sanitize_player_text
 
 T = TypeVar("T")
 
@@ -131,9 +132,11 @@ class GameService:
     def create_game(self, mode: str, hero_name: str) -> Game:
         if mode not in {"fantasy", "fun"}:
             raise GameStateError("Mode must be either 'fantasy' or 'fun'")
-        hero_name = hero_name.strip()
+        hero_name = sanitize_player_text(hero_name)
         if not hero_name:
             raise GameStateError("Hero name is required")
+        if len(hero_name) > MAX_HERO_NAME_LENGTH:
+            raise GameStateError("Hero name is too long")
 
         scenarios = self._generate(
             lambda: self.dungeon_master.create_scenario_options(
@@ -260,9 +263,11 @@ class GameService:
         if game.current_event.event_outcome is not None:
             raise GameStateError("This encounter has already been resolved")
 
-        player_choice = choice.strip()
+        player_choice = sanitize_player_text(choice)
         if not player_choice:
             raise GameStateError("A choice is required")
+        if len(player_choice) > MAX_CHOICE_LENGTH:
+            raise GameStateError("Choice is too long")
 
         scenario = self._require_scenario(game)
         character = self._require_character(game)
