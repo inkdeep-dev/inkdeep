@@ -34,6 +34,7 @@ export interface GameContextType {
   gameState: GameState | null;
   gameMode: GameMode;
   currentScreen: 'landing' | 'setup' | 'loading' | 'scenario' | 'character' | 'adventure';
+  rateLimitedUntil: number | null;
   setGameMode: (mode: GameMode) => void;
   setCurrentScreen: (screen: GameContextType['currentScreen']) => void;
   startGame: (options: GameOptions) => Promise<void>;
@@ -42,7 +43,7 @@ export interface GameContextType {
   rerollCharacters: () => Promise<void>;
   selectScenario: (index: number) => Promise<void>;
   selectCharacter: (index: number) => Promise<void>;
-  makeChoice: (choice: string) => Promise<void>;
-  nextFloor: () => Promise<void>;
+  makeChoice: (choice: string) => Promise<boolean>;
+  nextFloor: () => Promise<boolean>;
   startOver: () => void;
 }

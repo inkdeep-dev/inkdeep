@@ -11,6 +11,7 @@ from api.schemas import (
     SelectIndexRequest,
 )
 from game.core import Game
+from game.rate_limit import RateLimitExceeded
 from game.service import (
     GameGenerationError,
     GameNotFound,
@@ -27,6 +28,12 @@ def _respond(
 ) -> GameStateResponse:
     try:
         game = operation()
+    except RateLimitExceeded as exc:
+        raise HTTPException(
+            status_code=429,
+            detail=str(exc),
+            headers={"Retry-After": str(exc.retry_after)},
+        ) from exc
     except GameNotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except GameStateError as exc:

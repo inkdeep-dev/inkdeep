@@ -102,6 +102,7 @@ def game_to_dict(game: Game) -> dict[str, Any]:
             "max_floors": game.max_floors,
             "current_rerolls": game.current_rerolls,
             "current_floor": game.current_floor,
+            "turn_count": game.turn_count,
             "scenario_options": [
                 _scenario_to_dict(scenario) for scenario in game.scenario_options
             ],
@@ -143,6 +144,7 @@ def game_from_dict(payload: dict[str, Any]) -> Game:
         max_floors=int(data.get("max_floors", 10)),
         current_rerolls=int(data.get("current_rerolls", 0)),
         current_floor=int(data.get("current_floor", 1)),
+        turn_count=int(data.get("turn_count", 0)),
         scenario_options=[
             _scenario_from_dict(scenario) for scenario in data.get("scenario_options", [])
         ],

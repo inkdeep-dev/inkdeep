@@ -36,6 +36,7 @@ from agent.safety import (
     is_meta_instruction,
 )
 from game.core import Character, Event, Scenario
+from game.rate_limit import reserve_model_call
 
 T = TypeVar("T")
 
@@ -53,6 +54,7 @@ class DungeonMaster:
     def _call_model(self, prompt: str, *, phase: str, attempt: int = 1) -> str:
         try:
             check_generation_budget()
+            reserve_model_call()
             response = self.model.get_response(prompt)
             check_generation_budget()
             return response

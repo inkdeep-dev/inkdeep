@@ -13,6 +13,7 @@ from agent.settings import get_settings
 from db.repository import GameNotFoundError, GameRepository
 from game.core import Character, Event, Game, Player, Scenario
 from game.input import MAX_CHOICE_LENGTH, MAX_HERO_NAME_LENGTH, sanitize_player_text
+from game.rate_limit import current_game_id
 
 T = TypeVar("T")
 
@@ -47,6 +48,7 @@ def _serialize_mutation(operation):
         game = self._find(game_id)
         if not game.mutation_lock.acquire(blocking=False):
             raise GameStateError("Another action is in progress for this game")
+        game_token = current_game_id.set(str(game_id))
         try:
             # Copy the entire domain state together to preserve nested aliases.
             previous = deepcopy({
@@ -59,6 +61,7 @@ def _serialize_mutation(operation):
                 vars(game).update(previous)
                 raise
         finally:
+            current_game_id.reset(game_token)
             game.mutation_lock.release()
 
     return guarded
@@ -73,11 +76,15 @@ class GameService:
         dungeon_master: DungeonMaster,
         max_floors: int = 10,
         max_rerolls: int = 3,
+        max_turns: int = 40,
+        max_action_length: int = MAX_CHOICE_LENGTH,
     ) -> None:
         self.repository = repository
         self.dungeon_master = dungeon_master
         self.max_floors = max_floors
         self.max_rerolls = max_rerolls
+        self.max_turns = max_turns
+        self.max_action_length = max_action_length
 
     @classmethod
     def build(
@@ -91,6 +98,8 @@ class GameService:
             dungeon_master=dungeon_master,
             max_floors=settings.max_floors,
             max_rerolls=settings.max_rerolls,
+            max_turns=settings.max_turns,
+            max_action_length=settings.max_action_length,
         )
 
     def _generate(self, operation: Callable[[], T], label: str) -> T:
@@ -218,6 +227,7 @@ class GameService:
         game.event_history = []
         game.is_game_complete = False
         game.epilogue = None
+        game.turn_count = 0
         return self._save(game)
 
     @_serialize_mutation
@@ -266,6 +276,7 @@ class GameService:
         game.event_history = []
         game.is_game_complete = False
         game.epilogue = None
+        game.turn_count = 0
         return self._save(game)
 
     @_serialize_mutation
@@ -273,6 +284,10 @@ class GameService:
         game = self._find(game_id)
         if game.is_game_complete:
             raise GameStateError("The adventure is already complete")
+        if game.turn_count >= self.max_turns:
+            raise GameStateError(
+                "This adventure has reached its turn limit. Start a new adventure."
+            )
         if game.current_event is None:
             raise GameStateError("There is no active encounter")
         if game.current_event.event_outcome is not None:
@@ -281,7 +296,7 @@ class GameService:
         player_choice = sanitize_player_text(choice)
         if not player_choice:
             raise GameStateError("A choice is required")
-        if len(player_choice) > MAX_CHOICE_LENGTH:
+        if len(player_choice) > min(self.max_action_length, MAX_CHOICE_LENGTH):
             raise GameStateError("Choice is too long")
 
         scenario = self._require_scenario(game)
@@ -297,6 +312,7 @@ class GameService:
         )
         game.current_event = event
         game.event_history.append(event)
+        game.turn_count += 1
         return self._save(game)
 
     @_serialize_mutation

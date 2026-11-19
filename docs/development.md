@@ -76,6 +76,12 @@ To call a different API directly from the browser, set `VITE_API_URL` to the API
 | `GEMINI_MODEL` | `gemini-2.5-flash-lite` | Gemini fallback model |
 | `MAX_FLOORS` | `10` | Floors per adventure |
 | `MAX_REROLLS` | `3` | Shared scenario/character reroll budget |
+| `MAX_TURNS` | `40` | Per-game action cap |
+| `MAX_ACTION_LENGTH` | `500` | Maximum accepted action length, capped by the Pydantic limit |
+| `RATE_LIMIT_ENABLED` | `true` | Enables the in-process model-call limiter |
+| `RATE_LIMIT_CALLS_PER_MINUTE` | `30` | Sliding one-minute limit per session; `0` disables |
+| `RATE_LIMIT_CALLS_PER_GAME` | `60` | Lifetime model calls per game; `0` disables |
+| `RATE_LIMIT_DAILY_CALLS` | `0` | UTC-day model-call budget; `0` disables |
 | `CORS_ORIGINS` | `http://localhost:8080,http://127.0.0.1:8080` | Comma-separated browser origins |
 | `INK_DEEP_STORAGE` | `memory` | `memory` or `sqlite` |
 | `INK_DEEP_SQLITE_PATH` | `api/inkdeep.db` | SQLite file used when storage is `sqlite` |
@@ -83,6 +89,8 @@ To call a different API directly from the browser, set `VITE_API_URL` to the API
 The API returns `503` when neither provider key is configured.
 
 Games are held in memory by default. Set `INK_DEEP_STORAGE=sqlite` to persist them in `api/inkdeep.db` (or `INK_DEEP_SQLITE_PATH`) so they survive an API restart. SQLite is intended for local, single-instance use; run one Uvicorn worker.
+
+The rate limiter is also in-process. It keys calls by the `X-Session-ID` header (or the client IP when absent) and does not coordinate across workers or instances. The session ID is client-controlled and is not an authentication mechanism. Use `RATE_LIMIT_DAILY_CALLS` as a spend backstop when running locally. Tests disable the limiter through the `game_service` fixture unless a test installs its own.
 
 ## Checks
 
@@ -123,6 +131,7 @@ Run them before committing. The frontend has no browser test suite yet; `build` 
 - `api/tests/conftest.py` provides `FakeModel`, which returns deterministic JSON based on prompt fragments, and a `game_service` fixture with two floors and one reroll.
 - `test_api.py` exercises the HTTP routes with FastAPI's `TestClient`.
 - `test_game_service.py` covers the full loop, reroll limits, and invalid indices.
+- `test_rate_limit.py` covers limiter windows, session and game isolation, daily budgets, `429` responses, `Retry-After`, and turn/action caps.
 - `test_openai_client.py`, `test_parsing.py`, and `test_review_regressions.py` cover provider and parser behavior.
 - Tests must not call real providers. Add cases to the fake model if a new prompt is introduced.
 - To override a FastAPI dependency in a test, use `app.dependency_overrides`.
@@ -157,6 +166,7 @@ Run them before committing. The frontend has no browser test suite yet; `build` 
 
 - `409 ... changed; reload before selecting`: the option list is stale. Refresh the game state instead of reusing an old tab.
 - `409 Another action is in progress`: a duplicate request is still running. Wait for it to finish.
+- `429 Too many model requests...`: a rate limit was reached. Wait for the `Retry-After` seconds shown by the UI, or start a new adventure when the per-game call limit is exhausted. Local limits reset when the API restarts; distributed limits are not implemented.
 <!-- coderabbit-ai-generated:v1 -->
 
 <!-- coderabbit-ai-generated-section:v1:cea13c41cd130aa62dea1a4fbec77156f357eca67cf50e04fea1f26ac3e8ab91 -->

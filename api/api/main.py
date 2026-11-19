@@ -10,8 +10,10 @@ from agent.clients import ModelClientError
 from agent.request_context import request_id
 from agent.settings import get_settings
 from api.dependencies import get_repository
+from api.rate_limit import RateLimitMiddleware
 from api.request_budget import RequestBudgetMiddleware
 from api.routes import router
+from game.rate_limit import RateLimiter
 
 settings = get_settings()
 
@@ -35,6 +37,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["Retry-After"],
 )
 
 
@@ -47,7 +50,10 @@ async def request_id_context(request: Request, call_next):
         request_id.reset(token)
 
 
+app.state.rate_limiter = RateLimiter.from_settings(settings)
 app.add_middleware(RequestBudgetMiddleware)
+# Added last so it wraps the request budget and every route.
+app.add_middleware(RateLimitMiddleware)
 
 app.include_router(router)
 

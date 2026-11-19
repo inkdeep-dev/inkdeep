@@ -4,7 +4,9 @@ import pytest
 
 from agent.clients import ModelClient
 from agent.dungeon_master import DungeonMaster
+from api.main import app
 from db.repository import InMemoryRepository
+from game.rate_limit import RateLimitConfig, RateLimiter
 from game.service import GameService
 
 
@@ -51,6 +53,16 @@ class FakeModel(ModelClient):
         if "epilogue" in lowered:
             return "The hero returns changed, and the road behind is quiet."
         raise AssertionError(f"Unexpected prompt: {prompt}")
+
+
+@pytest.fixture(autouse=True)
+def disable_rate_limiting():
+    previous = app.state.rate_limiter
+    app.state.rate_limiter = RateLimiter(RateLimitConfig(enabled=False))
+    try:
+        yield
+    finally:
+        app.state.rate_limiter = previous
 
 
 @pytest.fixture

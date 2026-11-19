@@ -1,5 +1,5 @@
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useGame } from '../../contexts/GameContext';
@@ -7,7 +7,19 @@ import { StartOverButton } from '../StartOverButton';
 import { Dice1 } from 'lucide-react';
 
 export const ScenarioScreen: React.FC = () => {
-  const { gameState, gameMode, selectScenario, rerollScenarios } = useGame();
+  const { gameState, gameMode, selectScenario, rerollScenarios, rateLimitedUntil } = useGame();
+  const [now, setNow] = useState(() => Date.now());
+
+  const rateLimitSeconds = typeof rateLimitedUntil === 'number'
+    ? Math.max(0, Math.ceil((rateLimitedUntil - now) / 1000))
+    : 0;
+  const isRateLimited = rateLimitSeconds > 0;
+
+  useEffect(() => {
+    if (!isRateLimited) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [isRateLimited]);
 
   if (!gameState || !gameState.scenarios) {
     return null;
@@ -57,11 +69,24 @@ export const ScenarioScreen: React.FC = () => {
             Select the scenario that calls to your {gameState.heroName}
           </p>
           
+          {isRateLimited && (
+            <div
+              role="status"
+              className={`rounded-lg border p-3 text-sm ${
+                gameMode === 'fantasy'
+                  ? 'border-fantasy-accent bg-fantasy-accent/10 text-fantasy-text'
+                  : 'border-fun-accent bg-fun-accent/10 text-fun-text'
+              }`}
+            >
+              Too many requests. Try again in {rateLimitSeconds}s.
+            </div>
+          )}
+
           {/* Reroll Section */}
           <div className="flex justify-center items-center space-x-4">
             <Button
               onClick={rerollScenarios}
-              disabled={!canReroll}
+              disabled={!canReroll || isRateLimited}
               variant="outline"
               className={`${classes.rerollButton} transition-all duration-300 disabled:opacity-50`}
             >
@@ -93,6 +118,7 @@ export const ScenarioScreen: React.FC = () => {
                 </p>
                 <Button
                   onClick={() => selectScenario(index)}
+                  disabled={isRateLimited}
                   className={`w-full ${classes.button} text-white transition-all duration-300`}
                 >
                   Choose This Path
