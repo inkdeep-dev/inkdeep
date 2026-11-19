@@ -1,6 +1,8 @@
 import logging
+from collections.abc import Callable
+from typing import TypeVar
 
-from agent.clients import ModelClient
+from agent.clients import ModelClient, ModelClientError, ModelResponseError
 from agent.parsing import parse_event, parse_resolution, parse_string_list
 from agent.prompts import (
     ACTION_RESOLUTION,
@@ -10,11 +12,17 @@ from agent.prompts import (
     DETERMINE_EVENT_SUCCESS,
     EPILOGUE_GENERATION,
     EVENT_GENERATION_JSON,
+    EVENT_SCHEMA,
     FUNNY_MODE,
+    RESOLUTION_SCHEMA,
     SCENARIO_GENERATION,
     SCENARIO_OPTIONS_GENERATION,
+    build_repair_prompt,
+    option_list_schema,
 )
 from game.core import Character, Event, Scenario
+
+T = TypeVar("T")
 
 
 class DungeonMaster:
@@ -26,6 +34,53 @@ class DungeonMaster:
         :param model: An instance of ModelClient to interact with the LLM.
         """
         self.model = model
+
+    def _call_model(self, prompt: str, *, phase: str, attempt: int = 1) -> str:
+        try:
+            return self.model.get_response(prompt)
+        except ModelClientError as exc:
+            self.logger.error(
+                "Model request failed",
+                extra={
+                    "phase": phase,
+                    "attempt": attempt,
+                    "error_class": type(exc).__name__,
+                },
+            )
+            raise
+
+    def _generate_parsed(
+        self,
+        prompt: str,
+        *,
+        phase: str,
+        parser: Callable[[str], T],
+        schema: str,
+    ) -> T:
+        response = self._call_model(prompt, phase=phase)
+        try:
+            return parser(response)
+        except ValueError as exc:
+            self.logger.warning(
+                "Model response failed validation",
+                extra={"phase": phase, "attempt": 1, "error_class": type(exc).__name__},
+            )
+
+        repaired = self._call_model(
+            build_repair_prompt(response, schema),
+            phase=phase,
+            attempt=2,
+        )
+        try:
+            return parser(repaired)
+        except ValueError as exc:
+            self.logger.error(
+                "Model response failed validation after repair",
+                extra={"phase": phase, "attempt": 2, "error_class": type(exc).__name__},
+            )
+            raise ModelResponseError(
+                f"Could not parse the model response for {phase} after repair: {exc}"
+            ) from exc
 
     def _event_history_text(self, history: list[Event] | None) -> str:
         if not history:
@@ -57,11 +112,8 @@ class DungeonMaster:
         prompt = SCENARIO_GENERATION
         if funny_mode:
             prompt += " " + FUNNY_MODE
-        self.logger.debug("Creating scenario with prompt: %s", prompt)
-        response = self.model.get_response(prompt)
-        scenario = self._scenario_from_description(response.strip(), funny_mode)
-        self.logger.debug("Scenario created: %s", scenario.scenario_description)
-        return scenario
+        response = self._call_model(prompt, phase="scenario")
+        return self._scenario_from_description(response.strip(), funny_mode)
 
     def create_scenario_options(
         self,
@@ -71,8 +123,12 @@ class DungeonMaster:
         prompt = SCENARIO_OPTIONS_GENERATION + f"\nReturn exactly {count} options."
         if funny_mode:
             prompt += " " + FUNNY_MODE
-        response = self.model.get_response(prompt)
-        descriptions = parse_string_list(response, expected=count)
+        descriptions = self._generate_parsed(
+            prompt,
+            phase="scenario options",
+            parser=lambda text: parse_string_list(text, expected=count),
+            schema=option_list_schema(count),
+        )
         return [
             self._scenario_from_description(description, funny_mode)
             for description in descriptions
@@ -90,8 +146,7 @@ class DungeonMaster:
             + f"\nScenario: {scenario.scenario_description}"
             + f"\nCharacter Name: {character_name}"
         )
-        self.logger.debug("Creating character with prompt: %s", prompt)
-        response = self.model.get_response(prompt)
+        response = self._call_model(prompt, phase="character")
         character = Character(character_name=character_name)
         character.character_description = response.strip()
         return character
@@ -108,11 +163,15 @@ class DungeonMaster:
             + f"\nHero Name: {hero_name}"
             + f"\nReturn exactly {count} options."
         )
-        response = self.model.get_response(prompt)
-        descriptions = parse_string_list(
-            response,
-            expected=count,
-            keys=("characters",),
+        descriptions = self._generate_parsed(
+            prompt,
+            phase="character options",
+            parser=lambda text: parse_string_list(
+                text,
+                expected=count,
+                keys=("characters",),
+            ),
+            schema=option_list_schema(count),
         )
         characters = []
         for description in descriptions:
@@ -145,9 +204,12 @@ class DungeonMaster:
             + f"\nFloor: {floor} of {max_floors}"
             + self._event_history_text(history)
         )
-        self.logger.debug("Creating event with prompt: %s", prompt)
-        response = self.model.get_response(prompt)
-        description, event_type, options = parse_event(response)
+        description, event_type, options = self._generate_parsed(
+            prompt,
+            phase="event",
+            parser=parse_event,
+            schema=EVENT_SCHEMA,
+        )
         event = Event()
         event.event_description = description
         event.event_type = event_type
@@ -169,9 +231,12 @@ class DungeonMaster:
             + f"\nEncounter type: {event.event_type}"
             + f"\nPlayer Action: {player_prompt}"
         )
-        self.logger.debug("Resolving action with prompt: %s", prompt)
-        response = self.model.get_response(prompt)
-        success, outcome = parse_resolution(response)
+        success, outcome = self._generate_parsed(
+            prompt,
+            phase="action resolution",
+            parser=parse_resolution,
+            schema=RESOLUTION_SCHEMA,
+        )
         event.player_input = player_prompt
         event.event_success = success
         event.event_outcome = outcome
@@ -189,7 +254,7 @@ class DungeonMaster:
             + f"\nHero: {character.character_description}"
             + self._event_history_text(history)
         )
-        response = self.model.get_response(prompt)
+        response = self._call_model(prompt, phase="epilogue")
         return response.strip()
 
     def conclude_event(
@@ -214,8 +279,7 @@ class DungeonMaster:
             + f"\nEvent: {event.event_description}"
             + f"\nEvent Success: {event_success}"
         )
-        self.logger.debug("Concluding event with prompt: %s", prompt)
-        response = self.model.get_response(prompt)
+        response = self._call_model(prompt, phase="event outcome")
         event.event_outcome = response.strip()
         return event
 
@@ -240,11 +304,10 @@ class DungeonMaster:
             + f"\nEvent: {event.event_description}"
             + f"\nPlayer Action: {player_prompt}"
         )
-        response = self.model.get_response(prompt).strip().lower()
+        response = self._call_model(prompt, phase="event success").strip().lower()
         if response not in ["true", "false"]:
             self.logger.error(
-                'Unexpected response from model (Expected "True" or "False"): %s',
-                response,
+                'Unexpected response from model: expected "true" or "false"'
             )
             return False
         return response == "true"

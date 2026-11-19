@@ -142,7 +142,7 @@ Run them before committing. The frontend has no browser test suite yet; `build` 
 ## Troubleshooting
 
 - `503 No model is configured`: set `OPENAI_API_KEY` or `GOOGLE_API_KEY` in `api/.env`, then restart the API.
-- `502 Could not generate ...`: the provider rejected or malformed a response. Check the API log; the original error is logged.
+- `502 Could not generate ...`: the provider rejected a response or malformed output persisted after one repair attempt. Check the API log for the phase, attempt, and error class; prompts and player input are not logged.
 - `409 ... changed; reload before selecting`: the option list is stale. Refresh the game state instead of reusing an old tab.
 - `409 Another action is in progress`: a duplicate request is still running. Wait for it to finish.
 - `404 Game ... was not found`: the in-memory store was cleared by an API restart. Start a new game.

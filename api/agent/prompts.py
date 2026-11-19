@@ -75,3 +75,26 @@ EPILOGUE_GENERATION = (
     "Summarize the hero's journey and final triumph in two or three sentences. "
     "Return only the narrative text."
 )
+
+REPAIR_INSTRUCTION = (
+    "Your previous response could not be parsed. Return only valid JSON that matches the "
+    "schema below. Do not include markdown fences, comments, or any other text."
+)
+EVENT_SCHEMA = (
+    '{"description": "one or two sentences", "type": "text" or "combat", '
+    '"options": ["short action"]}'
+)
+RESOLUTION_SCHEMA = '{"success": true or false, "outcome": "one to three sentences"}'
+
+
+def option_list_schema(count: int) -> str:
+    return f'A JSON array of exactly {count} strings, for example ["first", "second", "third"]'
+
+
+def build_repair_prompt(invalid_output: str, schema: str, limit: int = 6000) -> str:
+    if len(invalid_output) > limit:
+        invalid_output = invalid_output[:limit] + "\n[truncated]"
+    return (
+        f"{REPAIR_INSTRUCTION}\nSchema: {schema}\n"
+        f"Previous response:\n{invalid_output}"
+    )

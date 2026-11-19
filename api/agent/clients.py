@@ -18,6 +18,22 @@ class ModelConfigurationError(ModelClientError):
     """Raised when no usable model configuration is available."""
 
 
+class ModelAuthenticationError(ModelConfigurationError):
+    """Raised when the provider rejects the configured credentials."""
+
+
+class ModelTransportError(ModelClientError):
+    """Raised when the provider cannot be reached or times out."""
+
+
+class ModelProviderError(ModelClientError):
+    """Raised when the provider returns an unsuccessful response."""
+
+
+class ModelResponseError(ModelClientError):
+    """Raised when model output remains invalid after one repair attempt."""
+
+
 class _NoRedirects(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
@@ -154,18 +170,23 @@ class OpenAIClient(ModelClient):
                 exc.close()
             except OSError:
                 pass  # Cleanup must not mask the provider status.
-            raise ModelClientError(
+            error_class = (
+                ModelAuthenticationError if exc.code in {401, 403} else ModelProviderError
+            )
+            raise error_class(
                 f"OpenAI request failed with status {exc.code}"
             ) from exc
         except (URLError, TimeoutError, OSError) as exc:
-            raise ModelClientError(f"OpenAI request failed: {exc}") from exc
+            raise ModelTransportError(f"OpenAI request failed: {exc}") from exc
         except json.JSONDecodeError as exc:
-            raise ModelClientError("OpenAI returned an invalid JSON response") from exc
+            raise ModelProviderError("OpenAI returned an invalid JSON response") from exc
 
         try:
             content = body["choices"][0]["message"]["content"]
         except (KeyError, IndexError, TypeError) as exc:
-            raise ModelClientError("OpenAI response did not contain message content") from exc
+            raise ModelProviderError(
+                "OpenAI response did not contain message content"
+            ) from exc
 
         if isinstance(content, list):
             content = "".join(
@@ -174,6 +195,6 @@ class OpenAIClient(ModelClient):
                 if isinstance(part, dict)
             )
         if not isinstance(content, str) or not content.strip():
-            raise ModelClientError("OpenAI returned an empty response")
+            raise ModelProviderError("OpenAI returned an empty response")
 
         return content.strip()

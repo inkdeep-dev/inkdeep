@@ -1,0 +1,227 @@
+import json
+import logging
+from unittest.mock import patch
+
+import pytest
+from fastapi.testclient import TestClient
+
+from agent.clients import (
+    ModelAuthenticationError,
+    ModelConfigurationError,
+    ModelProviderError,
+    ModelTransportError,
+    OpenAIClient,
+)
+from agent.dungeon_master import DungeonMaster
+from agent.prompts import EVENT_SCHEMA, REPAIR_INSTRUCTION
+from api.dependencies import get_game_service
+from api.main import app
+from game.core import Character, Event, Scenario
+from game.service import GameGenerationError, GameService
+
+INVALID_RESOLUTION = "Maybe the door opens."
+VALID_RESOLUTION = json.dumps({"success": True, "outcome": "The door opens."})
+
+
+class ScriptedModel:
+    def __init__(self, *responses: str) -> None:
+        self.responses = list(responses)
+        self.calls: list[str] = []
+
+    def get_response(self, prompt: str) -> str:
+        self.calls.append(prompt)
+        if not self.responses:
+            raise AssertionError("Unexpected model call")
+        return self.responses.pop(0)
+
+
+def _ready_game(service: GameService):
+    game = service.create_game("fantasy", "Mira")
+    service.select_scenario(
+        game.game_id,
+        0,
+        service.snapshot(game)["scenarioOptionSetId"],
+    )
+    service.select_character(
+        game.game_id,
+        0,
+        service.snapshot(game)["characterOptionSetId"],
+    )
+    return game
+
+
+def test_repairable_response_succeeds_on_second_call(game_service):
+    game = _ready_game(game_service)
+    with patch.object(
+        game_service.dungeon_master.model,
+        "get_response",
+        side_effect=[INVALID_RESOLUTION, VALID_RESOLUTION],
+    ) as call:
+        game_service.make_choice(game.game_id, "Open the door")
+
+    assert call.call_count == 2
+    assert game.current_event.player_input == "Open the door"
+    assert game.current_event.event_success is True
+    assert game.current_event.event_outcome == "The door opens."
+    assert game.event_history == [game.current_event]
+    assert INVALID_RESOLUTION in call.call_args_list[1].args[0]
+    assert "success" in call.call_args_list[1].args[0]
+
+
+def test_valid_response_is_not_repaired(game_service):
+    game = _ready_game(game_service)
+    with patch.object(
+        game_service.dungeon_master.model,
+        "get_response",
+        return_value=VALID_RESOLUTION,
+    ) as call:
+        game_service.make_choice(game.game_id, "Open the door")
+
+    assert call.call_count == 1
+    assert game.current_event.event_outcome == "The door opens."
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        ModelTransportError("timed out"),
+        ModelProviderError("status 503"),
+        ModelConfigurationError("bad key"),
+        ModelAuthenticationError("rejected"),
+    ],
+)
+def test_non_repairable_errors_are_called_once_and_leave_game_unchanged(
+    game_service,
+    error,
+):
+    game = _ready_game(game_service)
+    before = game_service.snapshot(game)
+    with patch.object(
+        game_service.dungeon_master.model,
+        "get_response",
+        side_effect=error,
+    ) as call:
+        with pytest.raises(GameGenerationError):
+            game_service.make_choice(game.game_id, "Open the door")
+
+    assert call.call_count == 1
+    assert game_service.snapshot(game) == before
+    assert game.current_event.event_outcome is None
+    assert game.event_history == []
+
+
+def test_persistent_malformed_response_returns_typed_error_without_mutating(
+    game_service,
+    caplog,
+):
+    game = _ready_game(game_service)
+    before = game_service.snapshot(game)
+    with caplog.at_level(logging.WARNING, logger="agent.dungeon_master"):
+        with patch.object(
+            game_service.dungeon_master.model,
+            "get_response",
+            side_effect=[INVALID_RESOLUTION, INVALID_RESOLUTION],
+        ) as call:
+            with pytest.raises(GameGenerationError) as raised:
+                game_service.make_choice(game.game_id, "Open the door")
+
+    assert call.call_count == 2
+    assert "after repair" in str(raised.value)
+    assert INVALID_RESOLUTION not in str(raised.value)
+    assert game_service.snapshot(game) == before
+    assert game.current_event.player_input is None
+    assert game.current_event.event_outcome is None
+    assert game.event_history == []
+
+    records = [
+        record for record in caplog.records if record.name == "agent.dungeon_master"
+    ]
+    assert [
+        (record.phase, record.attempt, record.error_class) for record in records
+    ] == [
+        ("action resolution", 1, "JSONDecodeError"),
+        ("action resolution", 2, "JSONDecodeError"),
+    ]
+    assert INVALID_RESOLUTION not in caplog.text
+    assert "Open the door" not in caplog.text
+
+
+def test_persistent_malformed_response_returns_502_without_state_change(game_service):
+    game = _ready_game(game_service)
+    before = game_service.snapshot(game)
+    app.dependency_overrides[get_game_service] = lambda: game_service
+    try:
+        with TestClient(app) as client:
+            with patch.object(
+                game_service.dungeon_master.model,
+                "get_response",
+                side_effect=[INVALID_RESOLUTION, INVALID_RESOLUTION],
+            ):
+                response = client.post(
+                    f"/api/games/{game.game_id}/choice",
+                    json={"choice": "Open the door"},
+                )
+            assert response.status_code == 502
+            assert client.get(f"/api/games/{game.game_id}").json() == before
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_scenario_option_repair_uses_expected_count_schema():
+    model = ScriptedModel(
+        '["Only one"]',
+        json.dumps(["First", "Second", "Third"]),
+    )
+    dm = DungeonMaster(model)
+    scenarios = dm.create_scenario_options()
+
+    assert [scenario.scenario_description for scenario in scenarios] == [
+        "First",
+        "Second",
+        "Third",
+    ]
+    repair_prompt = model.calls[1]
+    assert REPAIR_INSTRUCTION in repair_prompt
+    assert "exactly 3 strings" in repair_prompt
+
+
+def test_event_repair_uses_event_schema():
+    valid_event = json.dumps(
+        {
+            "description": "A bridge collapses.",
+            "type": "combat",
+            "options": ["Jump", "Run", "Climb"],
+        }
+    )
+    model = ScriptedModel('{"type": "combat"}', valid_event)
+    dm = DungeonMaster(model)
+    event = dm.create_event(
+        Scenario(scenario_description="A canyon."),
+        Character(character_description="A scout."),
+    )
+
+    assert event.event_description == "A bridge collapses."
+    assert event.event_type == "combat"
+    assert event.options == ["Jump", "Run", "Climb"]
+    assert EVENT_SCHEMA in model.calls[1]
+
+
+def test_repair_prompt_does_not_repeat_the_original_prompt():
+    model = ScriptedModel(INVALID_RESOLUTION, VALID_RESOLUTION)
+    dm = DungeonMaster(model)
+    scenario = Scenario(scenario_description="A hall of locked doors.")
+    character = Character(character_description="A patient thief.")
+    event = Event()
+    event.event_description = "A door with no handle."
+    event.event_type = "text"
+
+    dm.resolve_action(scenario, character, event, "Pick the lock")
+
+    original_prompt, repair_prompt = model.calls
+    assert "Pick the lock" in original_prompt
+    assert "Pick the lock" not in repair_prompt
+    assert OpenAIClient.DEFAULT_SYSTEM_PROMPT not in repair_prompt
+    assert REPAIR_INSTRUCTION in repair_prompt
+    assert INVALID_RESOLUTION in repair_prompt
+    assert '"success"' in repair_prompt
+    assert '"outcome"' in repair_prompt
