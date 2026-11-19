@@ -371,3 +371,63 @@ def test_recovery_read_waits_for_choice_to_finish(game_service, fail):
             snapshot = recovery.result(timeout=5)
     assert snapshot["encounterResolved"] is not fail
     assert bool(snapshot["lastOutcome"]) is not fail
+
+
+@pytest.mark.parametrize("via_response", [False, True])
+def test_snapshot_waits_for_rollback_after_operation_returns(game_service, via_response):
+    from threading import Lock
+
+    from api.routes import _respond
+
+    game = game_service.create_game("fantasy", "Mira")
+    expected = game_service.snapshot(game)
+    attempting_read = Event()
+
+    class ObservedLock:
+        def __init__(self):
+            self.lock = Lock()
+
+        def __enter__(self):
+            attempting_read.set()
+            self.lock.acquire()
+
+        def __exit__(self, *args):
+            self.lock.release()
+
+    lock = ObservedLock()
+    game.mutation_lock = lock
+    # The operation has already returned its shared Game. Pause rollback at
+    # its empty-dictionary window while a response tries to read that Game.
+    previous = vars(game).copy()
+    lock.lock.acquire()
+    vars(game).clear()
+    game.mutation_lock = lock
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        reader = pool.submit(
+            lambda: _respond(game_service, lambda: game)
+            if via_response else game_service.snapshot(game)
+        )
+        try:
+            assert attempting_read.wait(5)
+            assert not reader.done()
+        finally:
+            vars(game).update(previous)
+            lock.lock.release()
+        result = reader.result(timeout=5)
+    if via_response:
+        assert result.uuid == expected["uuid"]
+        assert result.current_rerolls == expected["currentRerolls"]
+    else:
+        assert result == expected
+
+
+def test_snapshot_options_are_detached(game_service):
+    from game.core import Event as GameEvent
+
+    game = game_service.create_game("fantasy", "Mira")
+    game.current_event = GameEvent()
+    game.current_event.options = ["Cross carefully"]
+    snapshot = game_service.snapshot(game)
+    with game.mutation_lock:
+        game.current_event.options.append("Turn back")
+    assert snapshot["options"] == ["Cross carefully"]

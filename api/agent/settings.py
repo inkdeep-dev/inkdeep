@@ -10,6 +10,9 @@ DEFAULT_CORS_ORIGINS = (
     "http://localhost:8080",
     "http://127.0.0.1:8080",
 )
+DEFAULT_STORAGE = "memory"
+DEFAULT_SQLITE_PATH = str(Path(__file__).resolve().parents[1] / "inkdeep.db")
+VALID_STORAGE_BACKENDS = {"memory", "sqlite"}
 
 
 def _load_dotenv(path: Path) -> None:
@@ -45,6 +48,8 @@ class Settings:
     cors_origins: list[str]
     max_floors: int
     max_rerolls: int
+    storage: str = DEFAULT_STORAGE
+    sqlite_path: str = DEFAULT_SQLITE_PATH
     gemini_model: str = DEFAULT_GEMINI_MODEL
 
 
@@ -52,6 +57,13 @@ class Settings:
 def get_settings() -> Settings:
     _load_dotenv(Path(__file__).resolve().parents[1] / ".env")
     origins = _env("CORS_ORIGINS")
+    storage = (
+        _env("INK_DEEP_STORAGE", default=DEFAULT_STORAGE) or DEFAULT_STORAGE
+    ).strip().lower()
+    if storage not in VALID_STORAGE_BACKENDS:
+        raise ValueError(
+            f"INK_DEEP_STORAGE must be one of {sorted(VALID_STORAGE_BACKENDS)}, got {storage!r}"
+        )
     return Settings(
         openai_base_url=_env(
             "OPENAI_BASE_URL",
@@ -75,4 +87,7 @@ def get_settings() -> Settings:
         ],
         max_floors=int(_env("MAX_FLOORS", default="10") or "10"),
         max_rerolls=int(_env("MAX_REROLLS", default="3") or "3"),
+        storage=storage,
+        sqlite_path=_env("INK_DEEP_SQLITE_PATH", default=DEFAULT_SQLITE_PATH)
+        or DEFAULT_SQLITE_PATH,
     )

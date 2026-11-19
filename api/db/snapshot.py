@@ -1,0 +1,165 @@
+from typing import Any
+from uuid import UUID
+
+from game.core import Character, Event, Game, Player, Scenario
+
+SNAPSHOT_VERSION = 1
+
+
+class SnapshotVersionError(ValueError):
+    pass
+
+
+def _scenario_to_dict(scenario: Scenario) -> dict[str, Any]:
+    return {
+        "funny_mode": scenario.funny_mode,
+        "scenario_description": scenario.scenario_description,
+        "scenario_id": str(scenario.scenario_id),
+    }
+
+
+def _scenario_from_dict(data: dict[str, Any]) -> Scenario:
+    return Scenario(
+        funny_mode=bool(data.get("funny_mode", False)),
+        scenario_description=data.get("scenario_description"),
+        scenario_id=UUID(data["scenario_id"]),
+    )
+
+
+def _character_to_dict(character: Character) -> dict[str, Any]:
+    return {
+        "character_name": character.character_name,
+        "character_description": character.character_description,
+        "character_id": str(character.character_id),
+    }
+
+
+def _character_from_dict(data: dict[str, Any]) -> Character:
+    return Character(
+        character_name=data.get("character_name", ""),
+        character_description=data.get("character_description"),
+        character_id=UUID(data["character_id"]),
+    )
+
+
+def _player_to_dict(player: Player) -> dict[str, Any]:
+    return {
+        "player_name": player.player_name,
+        "player_id": str(player.player_id),
+        "player_character": (
+            _character_to_dict(player.player_character)
+            if player.player_character is not None
+            else None
+        ),
+    }
+
+
+def _player_from_dict(data: dict[str, Any]) -> Player:
+    character_data = data.get("player_character")
+    return Player(
+        player_name=data.get("player_name", "Hero"),
+        player_character=(
+            _character_from_dict(character_data) if character_data is not None else None
+        ),
+        player_id=UUID(data["player_id"]),
+    )
+
+
+def _event_to_dict(event: Event) -> dict[str, Any]:
+    return {
+        "event_id": str(event.event_id),
+        "event_description": event.event_description,
+        "event_type": event.event_type,
+        "options": list(event.options),
+        "player_input": event.player_input,
+        "event_success": event.event_success,
+        "event_outcome": event.event_outcome,
+    }
+
+
+def _event_from_dict(data: dict[str, Any]) -> Event:
+    event = Event()
+    event.event_id = UUID(data["event_id"])
+    event.event_description = data.get("event_description")
+    event.event_type = data.get("event_type", "text")
+    event.options = list(data.get("options", []))
+    event.player_input = data.get("player_input")
+    event.event_success = data.get("event_success")
+    event.event_outcome = data.get("event_outcome")
+    return event
+
+
+def game_to_dict(game: Game) -> dict[str, Any]:
+    return {
+        "version": SNAPSHOT_VERSION,
+        "game": {
+            "mode": game.mode,
+            "player": _player_to_dict(game.player),
+            "scenario": (
+                _scenario_to_dict(game.scenario) if game.scenario is not None else None
+            ),
+            "max_rerolls": game.max_rerolls,
+            "max_floors": game.max_floors,
+            "current_rerolls": game.current_rerolls,
+            "current_floor": game.current_floor,
+            "scenario_options": [
+                _scenario_to_dict(scenario) for scenario in game.scenario_options
+            ],
+            "character_options": [
+                _character_to_dict(character) for character in game.character_options
+            ],
+            "current_event": (
+                _event_to_dict(game.current_event)
+                if game.current_event is not None
+                else None
+            ),
+            "event_history": [
+                _event_to_dict(event) for event in game.event_history
+            ],
+            "is_game_complete": game.is_game_complete,
+            "epilogue": game.epilogue,
+            "game_id": str(game.game_id),
+        },
+    }
+
+
+def game_from_dict(payload: dict[str, Any]) -> Game:
+    version = payload.get("version")
+    if version != SNAPSHOT_VERSION:
+        raise SnapshotVersionError(
+            f"Unsupported game snapshot version: {version!r}"
+        )
+
+    data = payload["game"]
+    scenario_data = data.get("scenario")
+    current_event_data = data.get("current_event")
+    game = Game(
+        mode=data.get("mode", "fantasy"),
+        player=_player_from_dict(data["player"]),
+        scenario=(
+            _scenario_from_dict(scenario_data) if scenario_data is not None else None
+        ),
+        max_rerolls=int(data.get("max_rerolls", 3)),
+        max_floors=int(data.get("max_floors", 10)),
+        current_rerolls=int(data.get("current_rerolls", 0)),
+        current_floor=int(data.get("current_floor", 1)),
+        scenario_options=[
+            _scenario_from_dict(scenario) for scenario in data.get("scenario_options", [])
+        ],
+        character_options=[
+            _character_from_dict(character)
+            for character in data.get("character_options", [])
+        ],
+        current_event=(
+            _event_from_dict(current_event_data)
+            if current_event_data is not None
+            else None
+        ),
+        event_history=[
+            _event_from_dict(event) for event in data.get("event_history", [])
+        ],
+        is_game_complete=bool(data.get("is_game_complete", False)),
+        epilogue=data.get("epilogue"),
+        game_id=UUID(data["game_id"]),
+    )
+    return game

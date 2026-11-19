@@ -16,7 +16,9 @@ Browser
           └── ModelClient
                 ├── OpenAIClient
                 └── GeminiModelClient (fallback)
-          └── InMemoryRepository
+          └── Repository
+                ├── InMemoryRepository
+                └── SQLiteRepository
 ```
 
 The browser owns presentation and screen navigation. The API owns game state and all model calls. The model supplies narrative content, but `GameService` decides which operations are legal and what the next state is.
@@ -33,10 +35,10 @@ The browser owns presentation and screen navigation. The API owns game state and
 
 ### API: `api/api/`
 
-- `main.py` creates the FastAPI app, adds CORS, mounts the `/api` router, maps `ModelClientError` to `502`, and exposes `/` and `/health`.
+- `main.py` creates the FastAPI app, adds CORS, mounts the `/api` router, maps `ModelClientError` to `502`, and exposes `/` and `/health`. Its lifespan initializes the configured repository.
 - `routes.py` maps exceptions to HTTP responses and validates responses through `GameStateResponse`.
 - `schemas.py` uses alias generators to expose snake_case Python fields as camelCase JSON.
-- `dependencies.py` creates a shared `InMemoryRepository` and builds a `GameService` and model client per request.
+- `dependencies.py` creates a shared repository from `INK_DEEP_STORAGE` and builds a `GameService` and model client per request.
 
 ### Domain and orchestration: `api/game/` and `api/agent/`
 
@@ -48,7 +50,11 @@ The browser owns presentation and screen navigation. The API owns game state and
 
 ### Persistence: `api/db/`
 
-`InMemoryRepository` stores `Game` objects in a process-local dictionary. Games disappear on restart and are not shared between workers. `Game.mutation_lock` serializes mutating operations for a single game; it is not a distributed lock.
+`InMemoryRepository` stores `Game` objects in a process-local dictionary. Games disappear on restart and are not shared between workers.
+
+`SQLiteRepository` stores one versioned JSON snapshot per game (`id`, `version`, `snapshot`, `created_at`, `updated_at`) and uses an upsert for writes. Hydrated games are cached per process so requests share the same `Game.mutation_lock`. `Game.mutation_lock` serializes mutating operations for a single game; it is not a distributed lock.
+
+Storage defaults to `memory`. Set `INK_DEEP_STORAGE=sqlite` to persist games in `INK_DEEP_SQLITE_PATH` (default `api/inkdeep.db`). SQLite is intended for a single API instance.
 
 ## Game flow
 
@@ -134,8 +140,8 @@ Error responses use a JSON object with a `detail` field:
 
 ## Operational limits
 
-- No authentication, accounts, rate limiting, or persistent storage.
+- No authentication, accounts, or rate limiting.
 - CORS is configured from `CORS_ORIGINS`; defaults allow the local Vite origins only.
-- The API is intended for local or single-instance use. A restart loses every game.
+- The API is intended for local or single-instance use. Storage defaults to memory, where a restart loses every game. SQLite persistence can be enabled for restarts but does not add multi-instance locking.
 - Model calls can be slow; the frontend waits up to 120 seconds.
 - The project has backend unit/API tests and web lint/build checks, but no end-to-end browser test yet.
