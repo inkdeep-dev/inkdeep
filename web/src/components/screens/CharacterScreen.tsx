@@ -56,7 +56,7 @@ export const CharacterScreen: React.FC = () => {
           <Card className={`${classes.card} shadow-lg`}>
             <CardContent className="p-6">
               <h3 className={`text-lg font-semibold ${classes.text} mb-3`}>Your Chosen Scenario</h3>
-              <p className={`${classes.text} leading-relaxed`}>
+              <p className={`${classes.text} leading-relaxed break-words`}>
                 {gameState.scenarioDescription}
               </p>
             </CardContent>
@@ -84,7 +84,7 @@ export const CharacterScreen: React.FC = () => {
           {gameState.characters.map((character, index) => (
             <Card
               key={index}
-              className={`${classes.card} hover:scale-105 transition-all duration-300 cursor-pointer animate-fade-in shadow-lg`}
+              className={`${classes.card} min-w-0 hover:scale-105 transition-all duration-300 cursor-pointer animate-fade-in shadow-lg`}
               style={{ animationDelay: `${index * 0.2}s` }}
             >
               <CardHeader>
@@ -93,7 +93,7 @@ export const CharacterScreen: React.FC = () => {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                <p className={`${classes.text} leading-relaxed text-sm`}>
+                <p className={`${classes.text} leading-relaxed text-sm break-words`}>
                   {character}
                 </p>
                 <Button
