@@ -1,10 +1,69 @@
 
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { GameContextType, GameMode, GameOptions, GameState } from '../types/game';
 import { gameApi } from '../utils/api';
 import { toast } from '@/hooks/use-toast';
 
+const GAME_ID_STORAGE_KEY = 'inkdeep.gameId';
+const GAME_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const GameContext = createContext<GameContextType | undefined>(undefined);
+
+function getSessionStorage(): Storage | null {
+  try {
+    return typeof window === 'undefined' ? null : window.sessionStorage;
+  } catch {
+    // Browsers can deny storage access in private or restricted contexts.
+    return null;
+  }
+}
+
+function readStoredGameId(): string | null {
+  try {
+    return getSessionStorage()?.getItem(GAME_ID_STORAGE_KEY) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function saveGameId(uuid: string) {
+  try {
+    getSessionStorage()?.setItem(GAME_ID_STORAGE_KEY, uuid);
+  } catch {
+    // Restoring is best-effort when storage is unavailable.
+  }
+}
+
+function clearStoredGameId() {
+  try {
+    getSessionStorage()?.removeItem(GAME_ID_STORAGE_KEY);
+  } catch {
+    // Restoring is best-effort when storage is unavailable.
+  }
+}
+
+function isGameId(value: string): boolean {
+  return GAME_ID_PATTERN.test(value);
+}
+
+function screenForGameState(game: GameState): GameContextType['currentScreen'] {
+  if (game.isGameComplete || game.characterDescription) {
+    return 'adventure';
+  }
+  if (game.scenarioDescription) {
+    return 'character';
+  }
+  return 'scenario';
+}
+
+function isNotFound(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'status' in error &&
+    error.status === 404
+  );
+}
 
 export const useGame = () => {
   const context = useContext(GameContext);
@@ -19,16 +78,66 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [gameMode, setGameMode] = useState<GameMode>('fantasy');
   const [currentScreen, setCurrentScreen] = useState<GameContextType['currentScreen']>('landing');
 
+  useEffect(() => {
+    const storedId = readStoredGameId();
+    if (storedId === null) return;
+
+    if (!isGameId(storedId)) {
+      clearStoredGameId();
+      setCurrentScreen('landing');
+      toast({
+        title: 'Saved adventure cleared',
+        description: 'The saved game reference was invalid. Starting from the landing screen.'
+      });
+      return;
+    }
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const restoredState = await gameApi.getGame(storedId, 5_000);
+        if (cancelled) return;
+        setGameState(restoredState);
+        setGameMode(restoredState.mode);
+        setCurrentScreen(screenForGameState(restoredState));
+        saveGameId(restoredState.uuid);
+      } catch (restoreError) {
+        if (cancelled) return;
+        console.error('Failed to restore saved game:', restoreError);
+        const missing = isNotFound(restoreError);
+        if (missing) clearStoredGameId();
+        setCurrentScreen('landing');
+        toast({
+          title: missing ? 'Saved adventure not found' : 'Could not resume adventure',
+          description: missing
+            ? 'The previous game is no longer available. Starting from the landing screen.'
+            : 'The game server could not be reached. You can try again from the landing screen.'
+        });
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const recoverGame = useCallback(async (uuid: string, fallback: GameContextType['currentScreen']) => {
     try {
       const updatedState = await gameApi.getGame(uuid, 5_000);
       setGameState(updatedState);
-      setCurrentScreen(
-        updatedState.characterDescription ? 'adventure' :
-          updatedState.scenarioDescription ? 'character' : 'scenario'
-      );
+      setCurrentScreen(screenForGameState(updatedState));
+      saveGameId(updatedState.uuid);
     } catch (reloadError) {
       console.error('Failed to reload game:', reloadError);
+      if (isNotFound(reloadError)) {
+        clearStoredGameId();
+        setCurrentScreen('landing');
+        toast({
+          title: 'Saved adventure not found',
+          description: 'The previous game is no longer available. Starting from the landing screen.'
+        });
+        return;
+      }
       setCurrentScreen(fallback);
     }
   }, []);
@@ -40,6 +149,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const newGameState = await gameApi.createGame(options);
       setGameState(newGameState);
+      saveGameId(newGameState.uuid);
       setCurrentScreen('scenario');
       toast({
         title: "Adventure Created!",
@@ -165,6 +275,12 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [gameState, recoverGame]);
 
+  const startOver = useCallback(() => {
+    clearStoredGameId();
+    setGameState(null);
+    setCurrentScreen('landing');
+  }, []);
+
   const value: GameContextType = {
     gameState,
     gameMode,
@@ -178,7 +294,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     selectScenario,
     selectCharacter,
     makeChoice,
-    nextFloor
+    nextFloor,
+    startOver
   };
 
   return (

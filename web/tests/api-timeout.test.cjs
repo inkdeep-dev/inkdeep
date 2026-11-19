@@ -52,3 +52,19 @@ test('early recovery snapshot is returned and other requests retain 120-second d
   assert.equal(calls[0][0], '/api/games/game-1');
   assert.equal(calls[0][1].signal.aborted, false);
 });
+
+test('failed responses expose the status and API detail', async () => {
+  const { api, cleared } = client(async () => ({
+    ok: false,
+    status: 404,
+    json: async () => ({ detail: 'Game not found' }),
+  }));
+
+  await assert.rejects(api.getGame('missing'), error => {
+    assert.equal(error.name, 'ApiError');
+    assert.equal(error.status, 404);
+    assert.equal(error.message, 'Game not found');
+    return true;
+  });
+  assert.deepEqual(cleared, [1]);
+});

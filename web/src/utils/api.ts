@@ -2,6 +2,16 @@ import { GameOptions, GameState } from '../types/game';
 
 const API_BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit, timeoutMs = 120_000): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -25,7 +35,7 @@ async function request<T>(path: string, init?: RequestInit, timeoutMs = 120_000)
       } catch {
         // Keep the status-based message when the response is not JSON.
       }
-      throw new Error(detail);
+      throw new ApiError(detail, response.status);
     }
 
     return await response.json() as T;
