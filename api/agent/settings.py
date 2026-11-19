@@ -20,7 +20,12 @@ DEFAULT_RATE_LIMIT_CALLS_PER_GAME = 60
 DEFAULT_RATE_LIMIT_DAILY_CALLS = 0
 DEFAULT_MAX_TURNS = 40
 DEFAULT_MAX_ACTION_LENGTH = 500
+DEFAULT_MODEL = "auto"
+DEFAULT_FAKE_DELAY_MS = 0
+DEFAULT_FAKE_FAIL_MODE = "none"
 VALID_STORAGE_BACKENDS = {"memory", "sqlite"}
+VALID_MODELS = {"auto", "openai", "gemini", "fake"}
+VALID_FAKE_FAIL_MODES = {"none", "timeout", "invalid-json", "http-500", "http-502"}
 
 
 def _load_dotenv(path: Path) -> None:
@@ -77,6 +82,9 @@ class Settings:
     rate_limit_daily_calls: int = DEFAULT_RATE_LIMIT_DAILY_CALLS
     max_turns: int = DEFAULT_MAX_TURNS
     max_action_length: int = DEFAULT_MAX_ACTION_LENGTH
+    model: str = DEFAULT_MODEL
+    fake_delay_ms: int = DEFAULT_FAKE_DELAY_MS
+    fake_fail_mode: str = DEFAULT_FAKE_FAIL_MODE
 
 
 @lru_cache
@@ -89,6 +97,34 @@ def get_settings() -> Settings:
     if storage not in VALID_STORAGE_BACKENDS:
         raise ValueError(
             f"INK_DEEP_STORAGE must be one of {sorted(VALID_STORAGE_BACKENDS)}, got {storage!r}"
+        )
+    model = (_env("INK_DEEP_MODEL", default=DEFAULT_MODEL) or DEFAULT_MODEL).strip().lower()
+    if model not in VALID_MODELS:
+        raise ValueError(
+            f"INK_DEEP_MODEL must be one of {sorted(VALID_MODELS)}, got {model!r}"
+        )
+    delay_raw = (
+        _env("INK_DEEP_FAKE_DELAY_MS", default=str(DEFAULT_FAKE_DELAY_MS))
+        or str(DEFAULT_FAKE_DELAY_MS)
+    )
+    try:
+        fake_delay_ms = int(delay_raw)
+    except ValueError as exc:
+        raise ValueError(
+            f"INK_DEEP_FAKE_DELAY_MS must be a non-negative integer, got {delay_raw!r}"
+        ) from exc
+    if fake_delay_ms < 0:
+        raise ValueError(
+            f"INK_DEEP_FAKE_DELAY_MS must be a non-negative integer, got {delay_raw!r}"
+        )
+    fake_fail_mode = (
+        _env("INK_DEEP_FAKE_FAIL_MODE", default=DEFAULT_FAKE_FAIL_MODE)
+        or DEFAULT_FAKE_FAIL_MODE
+    ).strip().lower()
+    if fake_fail_mode not in VALID_FAKE_FAIL_MODES:
+        raise ValueError(
+            "INK_DEEP_FAKE_FAIL_MODE must be one of "
+            f"{sorted(VALID_FAKE_FAIL_MODES)}, got {fake_fail_mode!r}"
         )
     return Settings(
         openai_base_url=_env(
@@ -149,4 +185,7 @@ def get_settings() -> Settings:
             _env("MAX_ACTION_LENGTH", default=str(DEFAULT_MAX_ACTION_LENGTH))
             or DEFAULT_MAX_ACTION_LENGTH
         ),
+        model=model,
+        fake_delay_ms=fake_delay_ms,
+        fake_fail_mode=fake_fail_mode,
     )
