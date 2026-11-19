@@ -118,3 +118,23 @@ def test_remote_insecure_endpoint_rejected(url):
 ])
 def test_secure_or_loopback_endpoint_allowed(url):
     assert OpenAIClient("synthetic-key", base_url=url).base_url == url
+
+
+@patch("agent.clients.build_opener")
+def test_openai_calls_share_remaining_generation_budget(mock_opener):
+    from agent.request_context import GenerationBudget, generation_budget
+
+    mock_opener.return_value.open.return_value = _response(
+        {"choices": [{"message": {"content": "result"}}]}
+    )
+    client = OpenAIClient(api_key="synthetic")
+    token = generation_budget.set(GenerationBudget(deadline=110))
+    try:
+        with patch("agent.request_context.monotonic", side_effect=[10, 100]):
+            client.get_response("initial")
+            client.get_response("repair")
+    finally:
+        generation_budget.reset(token)
+    assert [call.kwargs["timeout"] for call in mock_opener.return_value.open.call_args_list] == [
+        100, 10
+    ]

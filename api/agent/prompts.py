@@ -82,7 +82,8 @@ REPAIR_INSTRUCTION = (
 )
 EVENT_SCHEMA = (
     '{"description": "one or two sentences", "type": "text" or "combat", '
-    '"options": ["short action"]}'
+    '"options": ["Attack", "Defend", "Flee"]}. '
+    'Combat requires exactly three string options; text requires an empty options array [].'
 )
 RESOLUTION_SCHEMA = '{"success": true or false, "outcome": "one to three sentences"}'
 

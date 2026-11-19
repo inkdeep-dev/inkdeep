@@ -309,3 +309,122 @@ def test_concurrent_model_failures_have_isolated_request_ids(
     assert "Private hero" not in model_logs
     assert "private provider detail" not in model_logs
     assert "null" not in model_logs
+
+
+@pytest.mark.parametrize("bad", [None, 1, True, {}, [], 1.5])
+@pytest.mark.parametrize("repair_valid", [False, True])
+def test_event_non_string_options_are_repaired_or_rejected(bad, repair_valid):
+    from agent.clients import ModelResponseError
+
+    invalid = json.dumps({"description": "Dragon", "type": "combat", "options": [bad] * 3})
+    options = [" Attack ", "Defend", "Flee"]
+    valid = json.dumps({"description": "Dragon", "type": "combat", "options": options})
+    model = ScriptedModel(invalid, valid if repair_valid else invalid)
+    dm = DungeonMaster(model)
+    if repair_valid:
+        assert dm.create_event(Scenario(), Character()).options == options
+    else:
+        with pytest.raises(ModelResponseError):
+            dm.create_event(Scenario(), Character())
+    assert len(model.calls) == 2
+    assert "exactly three string options" in model.calls[1]
+    assert "text requires an empty options array" in model.calls[1]
+
+
+@pytest.mark.parametrize("attempt", [1, 2])
+@pytest.mark.parametrize("disconnect", [False, True])
+def test_expired_or_disconnected_generation_rolls_back(game_service, attempt, disconnect):
+    from agent.request_context import GenerationBudget, generation_budget
+
+    game = _ready_game(game_service)
+    before = game_service.snapshot(game)
+    budget = GenerationBudget()
+    calls = []
+
+    def respond(prompt):
+        calls.append(prompt)
+        if len(calls) == attempt:
+            if disconnect:
+                budget.cancelled.set()
+            else:
+                budget.deadline = 0
+            return VALID_RESOLUTION
+        return INVALID_RESOLUTION
+
+    token = generation_budget.set(budget)
+    try:
+        with patch.object(game_service.dungeon_master.model, "get_response", respond):
+            with pytest.raises(GameGenerationError):
+                game_service.make_choice(game.game_id, "Open")
+    finally:
+        generation_budget.reset(token)
+    assert len(calls) == attempt
+    assert game_service.snapshot(game) == before
+
+
+def test_deadline_expiring_during_parse_does_not_start_repair():
+    from agent.request_context import GenerationBudget, generation_budget
+
+    budget = GenerationBudget()
+    model = ScriptedModel("invalid")
+
+    def parser(text):
+        budget.deadline = 0
+        raise ValueError("invalid")
+
+    token = generation_budget.set(budget)
+    try:
+        with pytest.raises(ModelTransportError):
+            DungeonMaster(model)._generate_parsed(
+                "prompt", phase="test", parser=parser, schema="[]"
+            )
+    finally:
+        generation_budget.reset(token)
+    assert len(model.calls) == 1
+
+
+def test_save_checks_cancellation_and_rolls_back(game_service):
+    from agent.request_context import GenerationBudget, generation_budget
+
+    game = _ready_game(game_service)
+    before = game_service.snapshot(game)
+    budget = GenerationBudget()
+    original = game_service.dungeon_master.resolve_action
+
+    def resolve(*args, **kwargs):
+        result = original(*args, **kwargs)
+        budget.cancelled.set()
+        return result
+
+    token = generation_budget.set(budget)
+    try:
+        with patch.object(game_service.dungeon_master, "resolve_action", resolve):
+            with pytest.raises(GameGenerationError):
+                game_service.make_choice(game.game_id, "Open")
+    finally:
+        generation_budget.reset(token)
+    assert game_service.snapshot(game) == before
+
+
+def test_request_budget_observes_disconnect():
+    import asyncio
+
+    from agent.request_context import generation_budget
+    from api.request_budget import RequestBudgetMiddleware
+
+    async def exercise():
+        incoming = asyncio.Queue()
+        await incoming.put({"type": "http.request", "body": b"", "more_body": False})
+
+        async def endpoint(scope, receive, send):
+            budget = generation_budget.get()
+            assert (await receive())["type"] == "http.request"
+            await incoming.put({"type": "http.disconnect"})
+            await asyncio.wait_for(asyncio.to_thread(budget.cancelled.wait), timeout=2)
+            with pytest.raises(ModelTransportError):
+                budget.remaining()
+
+        await RequestBudgetMiddleware(endpoint)({"type": "http"}, incoming.get, None)
+        assert generation_budget.get() is None
+
+    asyncio.run(exercise())
