@@ -3,6 +3,7 @@ import React from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useGame } from '../../contexts/GameContext';
+import { StartOverButton } from '../StartOverButton';
 import { Dice1 } from 'lucide-react';
 
 export const ScenarioScreen: React.FC = () => {
@@ -43,6 +44,10 @@ export const ScenarioScreen: React.FC = () => {
   return (
     <div className={`min-h-screen ${classes.bg} ${classes.font} p-4`}>
       <div className="max-w-4xl mx-auto space-y-6">
+        <div className="flex justify-end">
+          <StartOverButton />
+        </div>
+
         {/* Header */}
         <div className="text-center space-y-4 animate-fade-in">
           <h1 className={`text-4xl font-bold ${classes.text}`}>

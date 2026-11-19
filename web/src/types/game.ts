@@ -44,4 +44,5 @@ export interface GameContextType {
   selectCharacter: (index: number) => Promise<void>;
   makeChoice: (choice: string) => Promise<void>;
   nextFloor: () => Promise<void>;
+  startOver: () => void;
 }
