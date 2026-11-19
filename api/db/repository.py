@@ -55,7 +55,8 @@ class SQLiteRepository(GameRepository):
     def __init__(self, path: str | Path) -> None:
         self.path = str(path)
         if self.path != ":memory:":
-            Path(self.path).expanduser().parent.mkdir(parents=True, exist_ok=True)
+            self.path = str(Path(self.path).expanduser())
+            Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         self._lock = RLock()
         self._games: dict[str, Game] = {}
         self._game_locks: dict[str, Lock] = {}

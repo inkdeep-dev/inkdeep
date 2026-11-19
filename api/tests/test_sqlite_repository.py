@@ -218,3 +218,103 @@ def test_sqlite_storage_is_selected(monkeypatch, tmp_path):
     finally:
         get_repository.cache_clear()
         get_settings.cache_clear()
+
+
+
+def test_cold_repository_is_shared(monkeypatch):
+    from threading import Barrier
+    from time import sleep
+
+    from api import dependencies
+
+    start = Barrier(8)
+
+    def slow_repository():
+        sleep(0.02)
+        return InMemoryRepository()
+
+    monkeypatch.setattr(dependencies, "InMemoryRepository", slow_repository)
+    monkeypatch.setattr("agent.settings._load_dotenv", lambda _: None)
+    monkeypatch.setenv("INK_DEEP_STORAGE", "memory")
+    get_settings.cache_clear()
+    get_repository.cache_clear()
+    try:
+        def load(_):
+            start.wait(timeout=5)
+            return get_repository()
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            repositories = list(pool.map(load, range(8)))
+        assert all(repository is repositories[0] for repository in repositories)
+    finally:
+        get_repository.cache_clear()
+        get_settings.cache_clear()
+
+
+@pytest.mark.parametrize("path", ["~/nested/games.db", "relative/games.db", ":memory:"])
+def test_sqlite_path_handling(path, tmp_path, monkeypatch):
+    from pathlib import Path
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    repository = SQLiteRepository(path)
+    game = Game()
+    repository.save_game(game)
+    assert repository.find_game(game.game_id) is game
+    if path == ":memory:":
+        assert not Path(path).exists()
+    else:
+        expected = Path(path).expanduser()
+        assert repository.path == str(expected)
+        assert SQLiteRepository(expected).find_game(game.game_id).game_id == game.game_id
+
+
+@pytest.mark.parametrize("operation", [
+    "reroll_scenarios", "select_scenario", "reroll_characters", "select_character",
+    "make_choice", "next_floor", "complete",
+])
+def test_failed_save_restores_shared_game(operation, tmp_path, fake_model):
+    from db.snapshot import game_to_dict
+
+    path = tmp_path / "games.db"
+    service = _build_service(path, fake_model)
+    game = service.create_game("fantasy", "Mira")
+    if operation != "select_scenario":
+        service.select_scenario(
+            game.game_id, 0, service.snapshot(game)["scenarioOptionSetId"]
+        )
+    if operation == "reroll_scenarios":
+        game.player.player_character = game.character_options[0]
+        service.repository.save_game(game)
+    if operation in {"make_choice", "next_floor", "complete"}:
+        service.select_character(
+            game.game_id, 0, service.snapshot(game)["characterOptionSetId"]
+        )
+    if operation in {"next_floor", "complete"}:
+        service.make_choice(game.game_id, "Cross carefully")
+    if operation == "complete":
+        service.next_floor(game.game_id)
+        service.make_choice(game.game_id, "Cross carefully")
+
+    arguments = {
+        "select_scenario": (0, service.snapshot(game)["scenarioOptionSetId"]),
+        "select_character": (0, service.snapshot(game)["characterOptionSetId"]),
+        "make_choice": ("Cross carefully",),
+    }.get(operation, ())
+    mutate = getattr(service, "next_floor" if operation == "complete" else operation)
+    before = game_to_dict(game)
+    lock = game.mutation_lock
+    service.repository._connection.execute("PRAGMA query_only=ON")
+    try:
+        with pytest.raises(sqlite3.OperationalError):
+            mutate(game.game_id, *arguments)
+        assert service.get_game(game.game_id) is game
+        assert game.mutation_lock is lock
+        assert game_to_dict(game) == before
+        assert game_to_dict(SQLiteRepository(path).find_game(game.game_id)) == before
+        assert not lock.locked()
+    finally:
+        service.repository._connection.execute("PRAGMA query_only=OFF")
+    mutate(game.game_id, *arguments)
+    assert game_to_dict(game) != before
+    assert game_to_dict(SQLiteRepository(path).find_game(game.game_id)) == game_to_dict(game)

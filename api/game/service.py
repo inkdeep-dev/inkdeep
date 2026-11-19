@@ -1,6 +1,7 @@
 import hashlib
 import json
 import logging
+from copy import deepcopy
 from functools import wraps
 from typing import Callable, TypeVar
 from uuid import UUID
@@ -45,7 +46,17 @@ def _serialize_mutation(operation):
         if not game.mutation_lock.acquire(blocking=False):
             raise GameStateError("Another action is in progress for this game")
         try:
-            return operation(self, game_id, *args, **kwargs)
+            # Copy the entire domain state together to preserve nested aliases.
+            previous = deepcopy({
+                key: value for key, value in vars(game).items() if key != "mutation_lock"
+            })
+            try:
+                return operation(self, game_id, *args, **kwargs)
+            except Exception:
+                lock = game.mutation_lock
+                vars(game).clear()
+                vars(game).update(previous, mutation_lock=lock)
+                raise
         finally:
             game.mutation_lock.release()
 
