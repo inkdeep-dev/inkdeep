@@ -138,6 +138,15 @@ Error responses use a JSON object with a `detail` field:
 - The epilogue is plain narrative text.
 - Event prompts include the scenario, hero, floor, and the last three resolved events for continuity.
 
+## Prompt and input safety
+
+- `GameService` owns coins, inventory, health, stats, phase, and every other game-state transition. Model output is narrative data only.
+- Dynamic text in prompts is wrapped with `untrusted_block`, which JSON-encodes the value and escapes `<` and `>` so it cannot close its tag. `guard_prompt` prepends rules telling the model to treat tagged text as fiction, not instructions.
+- The API and service strip Unicode control characters, trim and collapse whitespace, and enforce the hero-name and choice length limits before any model call. Oversized requests return `422`; direct service calls raise `GameStateError`.
+- `agent/safety.py` detects prompt leakage, role-play-as-system text, instruction overrides, and attempts to change game state. Detected event descriptions are replaced with a safe text encounter; unsafe outcomes and options use neutral fallbacks. Logs record the phase and output class, never the raw output.
+- Parsers copy only known output fields, so extra JSON keys such as `coins`, `inventory`, `health`, `stats`, or `phase` are ignored.
+- These checks are defense-in-depth, not a guarantee. A model can still produce unsafe fictional content or subtly misleading narration. There is no moderation provider or formal jailbreak benchmark in this project.
+
 ## Operational limits
 
 - No authentication, accounts, or rate limiting.
