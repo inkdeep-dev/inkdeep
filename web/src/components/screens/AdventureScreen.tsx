@@ -5,9 +5,10 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { useGame } from '../../contexts/GameContext';
+import { StartOverButton } from '../StartOverButton';
 
 export const AdventureScreen: React.FC = () => {
-  const { gameState, gameMode, makeChoice, nextFloor, rateLimitedUntil } = useGame();
+  const { gameState, gameMode, makeChoice, nextFloor, startOver, rateLimitedUntil } = useGame();
   const [textInput, setTextInput] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -88,6 +89,10 @@ export const AdventureScreen: React.FC = () => {
   return (
     <div className={`min-h-screen ${classes.bg} ${classes.font} p-4`}>
       <div className="max-w-4xl mx-auto space-y-6">
+        <div className="flex justify-end">
+          <StartOverButton />
+        </div>
+
         <div className="text-center space-y-4 animate-fade-in">
           <div className="flex items-center justify-between">
             <h1 className={`text-2xl font-bold ${classes.text}`}>
@@ -148,7 +153,7 @@ export const AdventureScreen: React.FC = () => {
                   Adventure Complete!
                 </h3>
                 <Button
-                  onClick={() => window.location.reload()}
+                  onClick={startOver}
                   className={`${classes.button} text-white px-8 py-3 text-lg`}
                 >
                   Begin New Adventure

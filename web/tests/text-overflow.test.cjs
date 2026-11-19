@@ -63,6 +63,7 @@ const uiMocks = {
 function renderScreen(name, gameState, context = {}) {
   const Screen = load(path.join(root, `src/components/screens/${name}.tsx`), {
     ...uiMocks,
+    '../StartOverButton': { StartOverButton: () => null },
     '../../contexts/GameContext': {
       useGame: () => ({
         gameState,
@@ -73,6 +74,7 @@ function renderScreen(name, gameState, context = {}) {
         rerollCharacters: () => {},
         makeChoice: () => {},
         nextFloor: () => {},
+        startOver: () => {},
         ...context,
       }),
     },

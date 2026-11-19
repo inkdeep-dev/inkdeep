@@ -20,7 +20,9 @@ function provider(initial, api, rateLimitedUntil = undefined) {
       const index = hook++;
       return [states[index], value => { states[index] = value; }];
     },
+    useRef: value => ({ current: value }),
     useCallback: callback => callback,
+    useEffect: () => {},
     createElement: (_type, props) => props.value,
   };
   const exports = {};
