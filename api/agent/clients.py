@@ -162,8 +162,13 @@ class OpenAIClient(ModelClient):
             method="POST",
         )
 
+        # Import lazily: request_context uses the typed transport error above.
+        from agent.request_context import generation_budget
+
+        budget = generation_budget.get()
+        timeout = min(self.timeout, budget.remaining()) if budget else self.timeout
         try:
-            with build_opener(_NoRedirects()).open(request, timeout=self.timeout) as response:
+            with build_opener(_NoRedirects()).open(request, timeout=timeout) as response:
                 body = json.loads(response.read().decode("utf-8"))
         except HTTPError as exc:
             try:

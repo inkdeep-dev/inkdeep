@@ -22,7 +22,12 @@ from agent.prompts import (
     option_list_schema,
     untrusted_block,
 )
-from agent.request_context import request_id
+from agent.request_context import (
+    GenerationBudget,
+    check_generation_budget,
+    generation_budget,
+    request_id,
+)
 from agent.safety import (
     SAFE_EVENT_FALLBACK,
     SAFE_NARRATIVE_FALLBACK,
@@ -47,7 +52,10 @@ class DungeonMaster:
 
     def _call_model(self, prompt: str, *, phase: str, attempt: int = 1) -> str:
         try:
-            return self.model.get_response(prompt)
+            check_generation_budget()
+            response = self.model.get_response(prompt)
+            check_generation_budget()
+            return response
         except ModelClientError as exc:
             self.logger.error(
                 "Model request failed",
@@ -67,6 +75,17 @@ class DungeonMaster:
         phase: str,
         parser: Callable[[str], T],
         schema: str,
+    ) -> T:
+        token = generation_budget.set(generation_budget.get() or GenerationBudget())
+        try:
+            return self._generate_parsed_with_budget(
+                prompt, phase=phase, parser=parser, schema=schema
+            )
+        finally:
+            generation_budget.reset(token)
+
+    def _generate_parsed_with_budget(
+        self, prompt: str, *, phase: str, parser: Callable[[str], T], schema: str
     ) -> T:
         response = self._call_model(prompt, phase=phase)
         try:
