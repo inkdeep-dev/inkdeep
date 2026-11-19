@@ -53,9 +53,8 @@ def _serialize_mutation(operation):
             try:
                 return operation(self, game_id, *args, **kwargs)
             except Exception:
-                lock = game.mutation_lock
-                vars(game).clear()
-                vars(game).update(previous, mutation_lock=lock)
+                # Keep the lock attribute available to readers waiting to snapshot.
+                vars(game).update(previous)
                 raise
         finally:
             game.mutation_lock.release()
@@ -323,46 +322,47 @@ class GameService:
 
     @staticmethod
     def snapshot(game: Game) -> dict:
-        scenario_options = game.scenario_options
-        character_options = game.character_options
-        event = game.current_event
-        is_complete = game.is_game_complete
-        return {
-            "uuid": str(game.game_id),
-            "mode": game.mode,
-            "heroName": game.player.player_name,
-            "scenarioDescription": (
-                game.scenario.scenario_description if game.scenario else ""
-            ),
-            "characterDescription": (
-                game.player.player_character.character_description
-                if game.player.player_character
-                else ""
-            ),
-            "maxRerolls": game.max_rerolls,
-            "currentRerolls": game.current_rerolls,
-            "scenarioOptionSetId": _option_set_id(scenario_options),
-            "characterOptionSetId": _option_set_id(character_options),
-            "scenarios": [
-                scenario.scenario_description or ""
-                for scenario in scenario_options
-            ],
-            "characters": [
-                character.character_description or ""
-                for character in character_options
-            ],
-            "currentFloor": game.current_floor,
-            "maxFloors": game.max_floors,
-            "adventureText": game.epilogue
-            if is_complete
-            else (event.event_description if event else None),
-            "encounterType": None if is_complete else (event.event_type if event else None),
-            "options": [] if is_complete else (event.options if event else []),
-            "isGameComplete": is_complete,
-            "lastOutcome": None if is_complete else (event.event_outcome if event else None),
-            "lastChoice": None if is_complete else (event.player_input if event else None),
-            "lastOutcomeSuccess": None
-            if is_complete
-            else (event.event_success if event else None),
-            "encounterResolved": bool(is_complete or (event and event.event_outcome)),
-        }
+        with game.mutation_lock:
+            scenario_options = game.scenario_options
+            character_options = game.character_options
+            event = game.current_event
+            is_complete = game.is_game_complete
+            return {
+                "uuid": str(game.game_id),
+                "mode": game.mode,
+                "heroName": game.player.player_name,
+                "scenarioDescription": (
+                    game.scenario.scenario_description if game.scenario else ""
+                ),
+                "characterDescription": (
+                    game.player.player_character.character_description
+                    if game.player.player_character
+                    else ""
+                ),
+                "maxRerolls": game.max_rerolls,
+                "currentRerolls": game.current_rerolls,
+                "scenarioOptionSetId": _option_set_id(scenario_options),
+                "characterOptionSetId": _option_set_id(character_options),
+                "scenarios": [
+                    scenario.scenario_description or ""
+                    for scenario in scenario_options
+                ],
+                "characters": [
+                    character.character_description or ""
+                    for character in character_options
+                ],
+                "currentFloor": game.current_floor,
+                "maxFloors": game.max_floors,
+                "adventureText": game.epilogue
+                if is_complete
+                else (event.event_description if event else None),
+                "encounterType": None if is_complete else (event.event_type if event else None),
+                "options": [] if is_complete else (list(event.options) if event else []),
+                "isGameComplete": is_complete,
+                "lastOutcome": None if is_complete else (event.event_outcome if event else None),
+                "lastChoice": None if is_complete else (event.player_input if event else None),
+                "lastOutcomeSuccess": None
+                if is_complete
+                else (event.event_success if event else None),
+                "encounterResolved": bool(is_complete or (event and event.event_outcome)),
+            }
