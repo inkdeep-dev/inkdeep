@@ -2,6 +2,12 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from game.input import (
+    MAX_CHOICE_LENGTH,
+    MAX_HERO_NAME_LENGTH,
+    sanitize_player_text,
+)
+
 
 def to_camel(value: str) -> str:
     first, *rest = value.split("_")
@@ -14,15 +20,17 @@ class ApiModel(BaseModel):
 
 class CreateGameRequest(ApiModel):
     mode: Literal["fantasy", "fun"] = "fantasy"
-    hero_name: str = Field(min_length=1, max_length=80)
+    hero_name: str = Field(min_length=1, max_length=MAX_HERO_NAME_LENGTH)
 
     @field_validator("hero_name")
     @classmethod
-    def strip_hero_name(cls, value: str) -> str:
-        stripped = value.strip()
-        if not stripped:
+    def normalize_hero_name(cls, value: str) -> str:
+        normalized = sanitize_player_text(value)
+        if not normalized:
             raise ValueError("Hero name is required")
-        return stripped
+        if len(normalized) > MAX_HERO_NAME_LENGTH:
+            raise ValueError("Hero name is too long")
+        return normalized
 
 
 class SelectIndexRequest(ApiModel):
@@ -31,15 +39,17 @@ class SelectIndexRequest(ApiModel):
 
 
 class ChoiceRequest(ApiModel):
-    choice: str = Field(min_length=1, max_length=500)
+    choice: str = Field(min_length=1, max_length=MAX_CHOICE_LENGTH)
 
     @field_validator("choice")
     @classmethod
-    def strip_choice(cls, value: str) -> str:
-        stripped = value.strip()
-        if not stripped:
+    def normalize_choice(cls, value: str) -> str:
+        normalized = sanitize_player_text(value)
+        if not normalized:
             raise ValueError("A choice is required")
-        return stripped
+        if len(normalized) > MAX_CHOICE_LENGTH:
+            raise ValueError("Choice is too long")
+        return normalized
 
 
 class GameStateResponse(ApiModel):

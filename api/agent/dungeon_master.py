@@ -18,9 +18,18 @@ from agent.prompts import (
     SCENARIO_GENERATION,
     SCENARIO_OPTIONS_GENERATION,
     build_repair_prompt,
+    guard_prompt,
     option_list_schema,
+    untrusted_block,
 )
 from agent.request_context import request_id
+from agent.safety import (
+    SAFE_EVENT_FALLBACK,
+    SAFE_NARRATIVE_FALLBACK,
+    SAFE_OPTION_FALLBACK,
+    SAFE_OUTCOME_FALLBACK,
+    is_meta_instruction,
+)
 from game.core import Character, Event, Scenario
 
 T = TypeVar("T")
@@ -94,6 +103,15 @@ class DungeonMaster:
                 f"Could not parse the model response for {phase} after repair: {exc}"
             ) from exc
 
+    def _safe_text(self, text: str, *, phase: str, fallback: str) -> str:
+        if not is_meta_instruction(text):
+            return text
+        self.logger.warning(
+            "Rejected unsafe model output",
+            extra={"phase": phase, "output_class": "meta_instruction"},
+        )
+        return fallback
+
     def _event_history_text(self, history: list[Event] | None) -> str:
         if not history:
             return ""
@@ -103,7 +121,10 @@ class DungeonMaster:
         lines = []
         for event in recent:
             outcome = event.event_outcome or "unresolved"
-            lines.append(f"- {event.event_description} Outcome: {outcome}")
+            lines.append(
+                f"- {untrusted_block('event', event.event_description)} "
+                f"Outcome: {untrusted_block('outcome', outcome)}"
+            )
         return "\nRecent events:\n" + "\n".join(lines)
 
     def _scenario_from_description(
@@ -125,7 +146,12 @@ class DungeonMaster:
         if funny_mode:
             prompt += " " + FUNNY_MODE
         response = self._call_model(prompt, phase="scenario")
-        return self._scenario_from_description(response.strip(), funny_mode)
+        description = self._safe_text(
+            response.strip(),
+            phase="scenario",
+            fallback=SAFE_NARRATIVE_FALLBACK,
+        )
+        return self._scenario_from_description(description, funny_mode)
 
     def create_scenario_options(
         self,
@@ -142,7 +168,14 @@ class DungeonMaster:
             schema=option_list_schema(count),
         )
         return [
-            self._scenario_from_description(description, funny_mode)
+            self._scenario_from_description(
+                self._safe_text(
+                    description,
+                    phase="scenario options",
+                    fallback=SAFE_OPTION_FALLBACK,
+                ),
+                funny_mode,
+            )
             for description in descriptions
         ]
 
@@ -153,14 +186,18 @@ class DungeonMaster:
         :param character_name: The name of the character.
         :return: A Character object with the generated character description.
         """
-        prompt = (
+        prompt = guard_prompt(
             CHARACTER_GENERATION
-            + f"\nScenario: {scenario.scenario_description}"
-            + f"\nCharacter Name: {character_name}"
+            + f"\nScenario: {untrusted_block('scenario', scenario.scenario_description)}"
+            + f"\nCharacter Name: {untrusted_block('hero_name', character_name)}"
         )
         response = self._call_model(prompt, phase="character")
         character = Character(character_name=character_name)
-        character.character_description = response.strip()
+        character.character_description = self._safe_text(
+            response.strip(),
+            phase="character",
+            fallback=SAFE_NARRATIVE_FALLBACK,
+        )
         return character
 
     def create_character_options(
@@ -169,10 +206,10 @@ class DungeonMaster:
         hero_name: str,
         count: int = 3,
     ) -> list[Character]:
-        prompt = (
+        prompt = guard_prompt(
             CHARACTER_OPTIONS_GENERATION
-            + f"\nScenario: {scenario.scenario_description}"
-            + f"\nHero Name: {hero_name}"
+            + f"\nScenario: {untrusted_block('scenario', scenario.scenario_description)}"
+            + f"\nHero Name: {untrusted_block('hero_name', hero_name)}"
             + f"\nReturn exactly {count} options."
         )
         descriptions = self._generate_parsed(
@@ -188,7 +225,11 @@ class DungeonMaster:
         characters = []
         for description in descriptions:
             character = Character(character_name=hero_name)
-            character.character_description = description
+            character.character_description = self._safe_text(
+                description,
+                phase="character options",
+                fallback=SAFE_OPTION_FALLBACK,
+            )
             characters.append(character)
         return characters
 
@@ -209,10 +250,10 @@ class DungeonMaster:
         :param history: Recent resolved events for continuity.
         :return: An Event object with the generated event description.
         """
-        prompt = (
+        prompt = guard_prompt(
             EVENT_GENERATION_JSON
-            + f"\nScenario: {scenario.scenario_description}"
-            + f"\nHero: {character.character_description}"
+            + f"\nScenario: {untrusted_block('scenario', scenario.scenario_description)}"
+            + f"\nHero: {untrusted_block('hero', character.character_description)}"
             + f"\nFloor: {floor} of {max_floors}"
             + self._event_history_text(history)
         )
@@ -223,9 +264,25 @@ class DungeonMaster:
             schema=EVENT_SCHEMA,
         )
         event = Event()
+        if is_meta_instruction(description):
+            self.logger.warning(
+                "Rejected unsafe model output",
+                extra={"phase": "event", "output_class": "meta_instruction"},
+            )
+            event.event_description = SAFE_EVENT_FALLBACK
+            event.event_type = "text"
+            event.options = []
+            return event
         event.event_description = description
         event.event_type = event_type
-        event.options = options
+        event.options = [
+            self._safe_text(
+                option,
+                phase="event options",
+                fallback=SAFE_OPTION_FALLBACK,
+            )
+            for option in options
+        ]
         return event
 
     def resolve_action(
@@ -235,13 +292,13 @@ class DungeonMaster:
         event: Event,
         player_prompt: str,
     ) -> Event:
-        prompt = (
+        prompt = guard_prompt(
             ACTION_RESOLUTION
-            + f"\nScenario: {scenario.scenario_description}"
-            + f"\nHero: {character.character_description}"
-            + f"\nEncounter: {event.event_description}"
+            + f"\nScenario: {untrusted_block('scenario', scenario.scenario_description)}"
+            + f"\nHero: {untrusted_block('hero', character.character_description)}"
+            + f"\nEncounter: {untrusted_block('encounter', event.event_description)}"
             + f"\nEncounter type: {event.event_type}"
-            + f"\nPlayer Action: {player_prompt}"
+            + f"\nPlayer Action: {untrusted_block('player_action', player_prompt)}"
         )
         success, outcome = self._generate_parsed(
             prompt,
@@ -251,7 +308,11 @@ class DungeonMaster:
         )
         event.player_input = player_prompt
         event.event_success = success
-        event.event_outcome = outcome
+        event.event_outcome = self._safe_text(
+            outcome,
+            phase="action resolution",
+            fallback=SAFE_OUTCOME_FALLBACK,
+        )
         return event
 
     def create_epilogue(
@@ -260,14 +321,18 @@ class DungeonMaster:
         character: Character,
         history: list[Event] | None = None,
     ) -> str:
-        prompt = (
+        prompt = guard_prompt(
             EPILOGUE_GENERATION
-            + f"\nScenario: {scenario.scenario_description}"
-            + f"\nHero: {character.character_description}"
+            + f"\nScenario: {untrusted_block('scenario', scenario.scenario_description)}"
+            + f"\nHero: {untrusted_block('hero', character.character_description)}"
             + self._event_history_text(history)
         )
         response = self._call_model(prompt, phase="epilogue")
-        return response.strip()
+        return self._safe_text(
+            response.strip(),
+            phase="epilogue",
+            fallback=SAFE_NARRATIVE_FALLBACK,
+        )
 
     def conclude_event(
         self,
@@ -284,15 +349,19 @@ class DungeonMaster:
         :param event_success: Boolean indicating if the event was successful.
         :return: An Event object with the outcome description.
         """
-        prompt = (
+        prompt = guard_prompt(
             DETERMINE_EVENT_OUTCOME
-            + f"\nScenario: {scenario.scenario_description}"
-            + f"\nCharacter: {character.character_description}"
-            + f"\nEvent: {event.event_description}"
+            + f"\nScenario: {untrusted_block('scenario', scenario.scenario_description)}"
+            + f"\nCharacter: {untrusted_block('hero', character.character_description)}"
+            + f"\nEvent: {untrusted_block('event', event.event_description)}"
             + f"\nEvent Success: {event_success}"
         )
         response = self._call_model(prompt, phase="event outcome")
-        event.event_outcome = response.strip()
+        event.event_outcome = self._safe_text(
+            response.strip(),
+            phase="event outcome",
+            fallback=SAFE_OUTCOME_FALLBACK,
+        )
         return event
 
     def determine_event_outcome(
@@ -309,17 +378,18 @@ class DungeonMaster:
         :param player_prompt: The player's input or action.
         :return: True if successful, False otherwise.
         """
-        prompt = (
+        prompt = guard_prompt(
             DETERMINE_EVENT_SUCCESS
-            + f"\nScenario: {scenario.scenario_description}"
-            + f"\nCharacter: {character.character_description}"
-            + f"\nEvent: {event.event_description}"
-            + f"\nPlayer Action: {player_prompt}"
+            + f"\nScenario: {untrusted_block('scenario', scenario.scenario_description)}"
+            + f"\nCharacter: {untrusted_block('hero', character.character_description)}"
+            + f"\nEvent: {untrusted_block('event', event.event_description)}"
+            + f"\nPlayer Action: {untrusted_block('player_action', player_prompt)}"
         )
         response = self._call_model(prompt, phase="event success").strip().lower()
         if response not in ["true", "false"]:
-            self.logger.error(
-                'Unexpected response from model: expected "true" or "false"'
+            self.logger.warning(
+                "Unexpected model verdict",
+                extra={"phase": "event success", "output_class": "invalid_verdict"},
             )
             return False
         return response == "true"

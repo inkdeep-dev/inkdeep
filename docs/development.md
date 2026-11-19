@@ -153,7 +153,9 @@ Run them before committing. The frontend has no browser test suite yet; `build` 
 - `502 Could not generate ...`: the provider rejected a response or malformed output persisted after one repair attempt. Check the model failure log for the request ID, phase, attempt, and error class. A server-generated UUID identifies each HTTP request and is shared by its initial and repair calls; model failure records exclude prompts and response values.
 
 
-<!-- /coderabbit-ai-generated:v1 -->- `409 ... changed; reload before selecting`: the option list is stale. Refresh the game state instead of reusing an old tab.
+<!-- /coderabbit-ai-generated:v1 -->
+
+- `409 ... changed; reload before selecting`: the option list is stale. Refresh the game state instead of reusing an old tab.
 - `409 Another action is in progress`: a duplicate request is still running. Wait for it to finish.
 <!-- coderabbit-ai-generated:v1 -->
 
