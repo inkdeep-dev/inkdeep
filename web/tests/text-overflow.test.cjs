@@ -60,7 +60,7 @@ const uiMocks = {
   'lucide-react': { Dice1: () => null },
 };
 
-function renderScreen(name, gameState) {
+function renderScreen(name, gameState, context = {}) {
   const Screen = load(path.join(root, `src/components/screens/${name}.tsx`), {
     ...uiMocks,
     '../../contexts/GameContext': {
@@ -73,6 +73,7 @@ function renderScreen(name, gameState) {
         rerollCharacters: () => {},
         makeChoice: () => {},
         nextFloor: () => {},
+        ...context,
       }),
     },
   })[name];
@@ -122,4 +123,46 @@ test('suggested actions wrap instead of inheriting nowrap button text', () => {
   assert.match(markup, /<button class="[^"]*whitespace-normal[^"]*\[overflow-wrap:anywhere\][^"]*"/);
   assert.match(markup, /class="[^"]*min-w-0[^"]*"/);
   assert.match(markup, /<p class="[^"]*break-words[^"]*">/);
+});
+
+test('setup screen shows the retry window and disables starting', () => {
+  const markup = renderScreen('SetupScreen', null, {
+    rateLimitedUntil: Date.now() + 60_000,
+  });
+
+  assert.match(markup, /role="status"/);
+  assert.match(markup, /Too many requests\. Try again in \d+s\./);
+  assert.match(markup, /<button[^>]*disabled=""[^>]*>Please wait\.\.\.<\/button>/);
+});
+
+test('scenario screen shows the retry window and disables model actions', () => {
+  const markup = renderScreen('ScenarioScreen', {
+    heroName: 'Mira',
+    scenarios: ['A fork in the road.'],
+    currentRerolls: 0,
+    maxRerolls: 3,
+  }, { rateLimitedUntil: Date.now() + 60_000 });
+
+  assert.match(markup, /role="status"/);
+  assert.match(markup, /<button[^>]*disabled=""[^>]*>Reroll Scenarios<\/button>/);
+  assert.match(markup, /<button[^>]*disabled=""[^>]*>Choose This Path<\/button>/);
+});
+
+test('adventure screen shows the retry window and disables actions', () => {
+  const markup = renderScreen('AdventureScreen', {
+    heroName: 'Mira',
+    characterDescription: 'A hero',
+    currentFloor: 1,
+    maxFloors: 3,
+    encounterType: 'combat',
+    adventureText: 'A fork in the road.',
+    options: ['Go left'],
+    encounterResolved: false,
+    isGameComplete: false,
+  }, { rateLimitedUntil: Date.now() + 60_000 });
+
+  assert.match(markup, /role="status"/);
+  assert.match(markup, /Too many requests\. Try again in \d+s\./);
+  assert.match(markup, /<input[^>]*disabled=""/);
+  assert.match(markup, /<button[^>]*disabled=""[^>]*>Please wait\.\.\.<\/button>/);
 });

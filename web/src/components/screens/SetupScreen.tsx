@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -7,15 +7,27 @@ import { useGame } from '../../contexts/GameContext';
 import { GameMode, GameOptions } from '../../types/game';
 
 export const SetupScreen: React.FC = () => {
-  const { startGame, gameMode, setGameMode } = useGame();
+  const { startGame, gameMode, setGameMode, rateLimitedUntil } = useGame();
   const [heroName, setHeroName] = useState('');
+  const [now, setNow] = useState(() => Date.now());
+
+  const rateLimitSeconds = typeof rateLimitedUntil === 'number'
+    ? Math.max(0, Math.ceil((rateLimitedUntil - now) / 1000))
+    : 0;
+  const isRateLimited = rateLimitSeconds > 0;
+
+  useEffect(() => {
+    if (!isRateLimited) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [isRateLimited]);
 
   const handleModeChange = (mode: GameMode) => {
     setGameMode(mode);
   };
 
   const handleStartGame = () => {
-    if (!heroName.trim()) {
+    if (!heroName.trim() || isRateLimited) {
       return;
     }
     
@@ -112,16 +124,29 @@ export const SetupScreen: React.FC = () => {
             />
           </div>
           
+          {isRateLimited && (
+            <div
+              role="status"
+              className={`rounded-lg border p-3 text-sm ${
+                gameMode === 'fantasy'
+                  ? 'border-fantasy-accent bg-fantasy-accent/10 text-fantasy-text'
+                  : 'border-fun-accent bg-fun-accent/10 text-fun-text'
+              }`}
+            >
+              Too many requests. Try again in {rateLimitSeconds}s.
+            </div>
+          )}
+
           <Button
             onClick={handleStartGame}
-            disabled={!heroName.trim()}
+            disabled={!heroName.trim() || isRateLimited}
             className={`w-full py-3 text-lg font-semibold ${
               gameMode === 'fantasy'
                 ? 'bg-fantasy-primary hover:bg-fantasy-primary/80'
                 : 'bg-fun-primary hover:bg-fun-primary/80'
             } text-white transition-all duration-300 transform hover:scale-105 disabled:opacity-50 disabled:hover:scale-100`}
           >
-            Embark on Adventure
+            {isRateLimited ? 'Please wait...' : 'Embark on Adventure'}
           </Button>
         </CardContent>
       </Card>

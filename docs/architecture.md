@@ -102,6 +102,8 @@ All game endpoints return the same `GameStateResponse` shape.
 | `GET` | `/` | — | Welcome message |
 | `GET` | `/health` | — | `{"status": "ok"}` |
 
+Model-call guardrails use an `X-Session-ID` request header. The frontend generates a random ID once per browser tab and persists it in `sessionStorage`; requests without the header fall back to the client IP. Limits are per process: calls in a sliding one-minute window, calls per game, and an optional UTC-day budget. A denied call returns `429` with a `Retry-After` header.
+
 Important response fields:
 
 - `uuid`, `mode`, `heroName`, `currentFloor`, `maxFloors`, `maxRerolls`, `currentRerolls`.
@@ -118,6 +120,7 @@ Error responses use a JSON object with a `detail` field:
 
 <!-- /coderabbit-ai-generated:v1 -->
 
+- `429` — a model-call guardrail was exceeded. `detail` is a safe message and `Retry-After` is the minimum number of seconds to wait.
 - `404` — unknown game.
 - `409` — illegal state transition, stale option set, or an action already in progress.
 <!-- coderabbit-ai-generated:v1 -->
@@ -137,7 +140,7 @@ Error responses use a JSON object with a `detail` field:
 - Action resolution is requested as `{success: boolean, outcome: string}`. The parser also accepts a leading `true`/`false`/`success`/`failure` verdict and rejects duplicate `success` keys.
 - The epilogue is plain narrative text.
 - Event prompts include the scenario, hero, floor, and the last three resolved events for continuity.
-- Parse and schema failures get one repair call containing the invalid output and expected schema. Transport, provider, authentication, and configuration errors are not repaired. A failed repair returns `502` before any game state changes.
+- Parse and schema failures get one repair call containing the invalid output and expected schema. Transport, provider, authentication, and configuration errors are not repaired. A failed repair returns `502` before any game state changes. Both the initial call and the repair attempt count against the rate limiter.
 
 ## Prompt and input safety
 
@@ -150,8 +153,10 @@ Error responses use a JSON object with a `detail` field:
 
 ## Operational limits
 
-- No authentication, accounts, or rate limiting.
-- CORS is configured from `CORS_ORIGINS`; defaults allow the local Vite origins only.
+- No authentication or accounts. The `X-Session-ID` header is client-controlled, so it separates honest sessions but is not a security boundary; a client can rotate it.
+- Model calls are limited per process by a sliding one-minute session window, a per-game counter, and an optional daily budget. Repair attempts count as calls. The limiter is not shared across API instances and resets when the process restarts; use the daily budget as a backstop for local or single-instance deployments.
+- Each game has a configurable turn cap and each action has a configurable maximum length. The API rejects oversized actions with `422`; direct service calls raise `GameStateError`.
+- CORS is configured from `CORS_ORIGINS`; defaults allow the local Vite origins only, and `Retry-After` is exposed to the browser.
 - The API is intended for local or single-instance use. Storage defaults to memory, where a restart loses every game. SQLite persistence can be enabled for restarts but does not add multi-instance locking.
 - Model calls can be slow; the frontend waits up to 120 seconds.
 - The project has backend unit/API tests and web lint/build checks, but no end-to-end browser test yet.

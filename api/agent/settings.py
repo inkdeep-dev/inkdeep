@@ -11,7 +11,15 @@ DEFAULT_CORS_ORIGINS = (
     "http://127.0.0.1:8080",
 )
 DEFAULT_STORAGE = "memory"
+DEFAULT_MAX_FLOORS = 10
+DEFAULT_MAX_REROLLS = 3
 DEFAULT_SQLITE_PATH = str(Path(__file__).resolve().parents[1] / "inkdeep.db")
+DEFAULT_RATE_LIMIT_ENABLED = True
+DEFAULT_RATE_LIMIT_CALLS_PER_MINUTE = 30
+DEFAULT_RATE_LIMIT_CALLS_PER_GAME = 60
+DEFAULT_RATE_LIMIT_DAILY_CALLS = 0
+DEFAULT_MAX_TURNS = 40
+DEFAULT_MAX_ACTION_LENGTH = 500
 VALID_STORAGE_BACKENDS = {"memory", "sqlite"}
 
 
@@ -37,6 +45,18 @@ def _env(*names: str, default: str | None = None) -> str | None:
     return default
 
 
+def _env_bool(name: str, default: bool) -> bool:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    value = raw.strip().lower()
+    if value in {"1", "true", "yes", "on"}:
+        return True
+    if value in {"0", "false", "no", "off"}:
+        return False
+    raise ValueError(f"{name} must be a boolean, got {raw!r}")
+
+
 @dataclass(frozen=True)
 class Settings:
     openai_base_url: str
@@ -51,6 +71,12 @@ class Settings:
     storage: str = DEFAULT_STORAGE
     sqlite_path: str = DEFAULT_SQLITE_PATH
     gemini_model: str = DEFAULT_GEMINI_MODEL
+    rate_limit_enabled: bool = DEFAULT_RATE_LIMIT_ENABLED
+    rate_limit_calls_per_minute: int = DEFAULT_RATE_LIMIT_CALLS_PER_MINUTE
+    rate_limit_calls_per_game: int = DEFAULT_RATE_LIMIT_CALLS_PER_GAME
+    rate_limit_daily_calls: int = DEFAULT_RATE_LIMIT_DAILY_CALLS
+    max_turns: int = DEFAULT_MAX_TURNS
+    max_action_length: int = DEFAULT_MAX_ACTION_LENGTH
 
 
 @lru_cache
@@ -85,9 +111,42 @@ def get_settings() -> Settings:
             for origin in (origins.split(",") if origins else DEFAULT_CORS_ORIGINS)
             if origin.strip()
         ],
-        max_floors=int(_env("MAX_FLOORS", default="10") or "10"),
-        max_rerolls=int(_env("MAX_REROLLS", default="3") or "3"),
+        max_floors=int(
+            _env("MAX_FLOORS", default=str(DEFAULT_MAX_FLOORS)) or DEFAULT_MAX_FLOORS
+        ),
+        max_rerolls=int(
+            _env("MAX_REROLLS", default=str(DEFAULT_MAX_REROLLS)) or DEFAULT_MAX_REROLLS
+        ),
         storage=storage,
         sqlite_path=_env("INK_DEEP_SQLITE_PATH", default=DEFAULT_SQLITE_PATH)
         or DEFAULT_SQLITE_PATH,
+        rate_limit_enabled=_env_bool(
+            "RATE_LIMIT_ENABLED", DEFAULT_RATE_LIMIT_ENABLED
+        ),
+        rate_limit_calls_per_minute=int(
+            _env(
+                "RATE_LIMIT_CALLS_PER_MINUTE",
+                default=str(DEFAULT_RATE_LIMIT_CALLS_PER_MINUTE),
+            )
+            or DEFAULT_RATE_LIMIT_CALLS_PER_MINUTE
+        ),
+        rate_limit_calls_per_game=int(
+            _env(
+                "RATE_LIMIT_CALLS_PER_GAME",
+                default=str(DEFAULT_RATE_LIMIT_CALLS_PER_GAME),
+            )
+            or DEFAULT_RATE_LIMIT_CALLS_PER_GAME
+        ),
+        rate_limit_daily_calls=int(
+            _env(
+                "RATE_LIMIT_DAILY_CALLS",
+                default=str(DEFAULT_RATE_LIMIT_DAILY_CALLS),
+            )
+            or DEFAULT_RATE_LIMIT_DAILY_CALLS
+        ),
+        max_turns=int(_env("MAX_TURNS", default=str(DEFAULT_MAX_TURNS)) or DEFAULT_MAX_TURNS),
+        max_action_length=int(
+            _env("MAX_ACTION_LENGTH", default=str(DEFAULT_MAX_ACTION_LENGTH))
+            or DEFAULT_MAX_ACTION_LENGTH
+        ),
     )

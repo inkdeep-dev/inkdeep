@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -7,9 +7,21 @@ import { Progress } from '@/components/ui/progress';
 import { useGame } from '../../contexts/GameContext';
 
 export const AdventureScreen: React.FC = () => {
-  const { gameState, gameMode, makeChoice, nextFloor } = useGame();
+  const { gameState, gameMode, makeChoice, nextFloor, rateLimitedUntil } = useGame();
   const [textInput, setTextInput] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+
+  const rateLimitSeconds = typeof rateLimitedUntil === 'number'
+    ? Math.max(0, Math.ceil((rateLimitedUntil - now) / 1000))
+    : 0;
+  const isRateLimited = rateLimitSeconds > 0;
+
+  useEffect(() => {
+    if (!isRateLimited) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [isRateLimited]);
 
   if (!gameState) {
     return null;
@@ -46,12 +58,14 @@ export const AdventureScreen: React.FC = () => {
 
   const submitChoice = async (choice: string) => {
     const trimmed = choice.trim();
-    if (!trimmed || isSubmitting || gameState.encounterResolved) return;
+    if (!trimmed || isSubmitting || isRateLimited || gameState.encounterResolved) return;
 
     setIsSubmitting(true);
     try {
-      await makeChoice(trimmed);
-      setTextInput('');
+      const succeeded = await makeChoice(trimmed);
+      if (succeeded) {
+        setTextInput('');
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -62,7 +76,7 @@ export const AdventureScreen: React.FC = () => {
   };
 
   const handleNextFloor = async () => {
-    if (isSubmitting) return;
+    if (isSubmitting || isRateLimited) return;
     setIsSubmitting(true);
     try {
       await nextFloor();
@@ -116,6 +130,18 @@ export const AdventureScreen: React.FC = () => {
 
         <Card className={`${classes.card} min-w-0 shadow-lg animate-fade-in`}>
           <CardContent className="p-6 space-y-4">
+            {isRateLimited && (
+              <div
+                role="status"
+                className={`rounded-lg border p-3 text-sm ${
+                  gameMode === 'fantasy'
+                    ? 'border-fantasy-accent bg-fantasy-accent/10 text-fantasy-text'
+                    : 'border-fun-accent bg-fun-accent/10 text-fun-text'
+                }`}
+              >
+                Too many requests. Try again in {rateLimitSeconds}s.
+              </div>
+            )}
             {gameState.isGameComplete ? (
               <div className="text-center space-y-4">
                 <h3 className={`text-2xl font-bold ${classes.text}`}>
@@ -147,7 +173,7 @@ export const AdventureScreen: React.FC = () => {
                 <div className="text-center">
                   <Button
                     onClick={handleNextFloor}
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || isRateLimited}
                     className={`${classes.button} text-white px-8`}
                   >
                     {isSubmitting
@@ -170,7 +196,7 @@ export const AdventureScreen: React.FC = () => {
                         <Button
                           key={index}
                           onClick={() => void submitChoice(option)}
-                          disabled={isSubmitting}
+                          disabled={isSubmitting || isRateLimited}
                           className={`${classes.button} text-white p-4 h-auto w-full whitespace-normal [overflow-wrap:anywhere] text-left leading-relaxed transition-all duration-300 hover:scale-105`}
                         >
                           {option}
@@ -200,15 +226,15 @@ export const AdventureScreen: React.FC = () => {
                     value={textInput}
                     onChange={(e) => setTextInput(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && handleTextSubmit()}
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || isRateLimited}
                     className={`flex-1 ${classes.card} ${classes.text}`}
                   />
                   <Button
                     onClick={handleTextSubmit}
-                    disabled={!textInput.trim() || isSubmitting}
+                    disabled={!textInput.trim() || isSubmitting || isRateLimited}
                     className={`${classes.button} text-white`}
                   >
-                    {isSubmitting ? 'Resolving...' : 'Act'}
+                    {isRateLimited ? 'Please wait...' : isSubmitting ? 'Resolving...' : 'Act'}
                   </Button>
                 </div>
               </div>
