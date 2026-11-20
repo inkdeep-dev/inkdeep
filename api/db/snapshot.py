@@ -120,6 +120,7 @@ def game_to_dict(game: Game) -> dict[str, Any]:
             "is_game_complete": game.is_game_complete,
             "epilogue": game.epilogue,
             "game_id": str(game.game_id),
+            "rng_seed": game.rng_seed,
         },
     }
 
@@ -163,5 +164,8 @@ def game_from_dict(payload: dict[str, Any]) -> Game:
         is_game_complete=bool(data.get("is_game_complete", False)),
         epilogue=data.get("epilogue"),
         game_id=UUID(data["game_id"]),
+        rng_seed=(
+            int(data["rng_seed"]) if data.get("rng_seed") is not None else None
+        ),
     )
     return game

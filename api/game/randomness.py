@@ -1,0 +1,142 @@
+"""Seeded randomness helpers shared by rolls, loot, and event rarity.
+
+The service owns every random outcome. Model output may suggest a result, but the
+values produced here are the ones the API persists and the UI displays.
+"""
+
+from __future__ import annotations
+
+import math
+import random
+from dataclasses import dataclass
+from typing import Final, Literal, Mapping, TypeVar
+
+Rarity = Literal["common", "uncommon", "rare", "epic", "legendary"]
+
+RARITIES: Final[tuple[Rarity, ...]] = (
+    "common",
+    "uncommon",
+    "rare",
+    "epic",
+    "legendary",
+)
+
+# Odds of each rarity for a single draw. Values are relative and normalized by
+# ``weighted_choice``, so they do not have to sum to a fixed total.
+RARITY_WEIGHTS: Final[dict[Rarity, int]] = {
+    "common": 60,
+    "uncommon": 25,
+    "rare": 10,
+    "epic": 4,
+    "legendary": 1,
+}
+
+MIN_DC = 5
+MAX_DC = 20
+
+T = TypeVar("T")
+
+
+def clamp_dc(dc: int) -> int:
+    """Clamp a difficulty class to the supported range."""
+    return max(MIN_DC, min(MAX_DC, int(dc)))
+
+
+def weighted_choice(rng: random.Random, weights: Mapping[T, float]) -> T:
+    """Pick one key from ``weights`` with probability proportional to its weight."""
+    if not weights:
+        raise ValueError("weights must not be empty")
+
+    total = 0.0
+    for key, weight in weights.items():
+        if isinstance(weight, bool) or not isinstance(weight, (int, float)):
+            raise ValueError(f"weight for {key!r} must be a number")
+        if not math.isfinite(weight) or weight < 0:
+            raise ValueError(f"weight for {key!r} must be finite and non-negative")
+        total += weight
+
+    if total <= 0:
+        raise ValueError("total weight must be positive")
+
+    threshold = rng.random() * total
+    cumulative = 0.0
+    last: T | None = None
+    for key, weight in weights.items():
+        cumulative += weight
+        last = key
+        if threshold < cumulative:
+            return key
+    # Only reachable through floating point rounding at the top of the range.
+    assert last is not None
+    return last
+
+
+@dataclass(frozen=True)
+class RollResult:
+    """Outcome of a single d20 roll."""
+
+    die: int
+    modifier: int
+    total: int
+    dc: int
+    success: bool
+    critical: bool
+
+    def as_dict(self) -> dict[str, int | bool]:
+        return {
+            "die": self.die,
+            "modifier": self.modifier,
+            "total": self.total,
+            "dc": self.dc,
+            "success": self.success,
+            "critical": self.critical,
+        }
+
+
+class RandomEngine:
+    """Deterministic source of gameplay randomness for one game."""
+
+    def __init__(self, seed: int, rng: random.Random | None = None) -> None:
+        self.seed = seed
+        self._rng = rng if rng is not None else random.Random(seed)
+
+    def roll_d20(self, modifier: int = 0, dc: int = 10) -> RollResult:
+        """Roll a d20 against ``dc``; natural 1s and 20s are critical."""
+        dc = clamp_dc(dc)
+        die = self._rng.randint(1, 20)
+        total = die + int(modifier)
+        critical = die in (1, 20)
+        if die == 20:
+            success = True
+        elif die == 1:
+            success = False
+        else:
+            success = total >= dc
+        return RollResult(
+            die=die,
+            modifier=int(modifier),
+            total=total,
+            dc=dc,
+            success=success,
+            critical=critical,
+        )
+
+    @staticmethod
+    def rarity_weights(depth: int) -> dict[Rarity, float]:
+        """Weights for the current floor.
+
+        Deliberately flat for the first version; deeper floors can shift the
+        distribution here without touching callers.
+        """
+        if depth < 1:
+            raise ValueError("depth must be at least 1")
+        return dict(RARITY_WEIGHTS)
+
+    def choose_rarity(
+        self,
+        depth: int = 1,
+        weights: Mapping[Rarity, float] | None = None,
+    ) -> Rarity:
+        """Draw a rarity, optionally overriding the depth-based weights."""
+        table = self.rarity_weights(depth) if weights is None else weights
+        return weighted_choice(self._rng, table)

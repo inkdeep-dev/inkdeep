@@ -175,6 +175,7 @@ class GameService:
             max_rerolls=self.max_rerolls,
             scenario_options=scenarios,
         )
+        game.ensure_rng_seed()
         return self._save(game)
 
     def get_game(self, game_id: UUID) -> Game:
