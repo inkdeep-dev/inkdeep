@@ -323,6 +323,7 @@ class GameService:
                 event=game.current_event,
                 player_prompt=player_choice,
                 roll=roll,
+                items=list(game.player.inventory),
             ),
             "the action outcome",
         )

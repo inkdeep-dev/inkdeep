@@ -15,6 +15,9 @@ from agent.prompts import (
     EVENT_RARITY_GUIDANCE,
     EVENT_SCHEMA,
     FUNNY_MODE,
+    INVENTORY_OWNERSHIP_RULES,
+    MAX_INVENTORY_DESCRIPTION_LENGTH,
+    MAX_INVENTORY_PROMPT_ITEMS,
     RESOLUTION_SCHEMA,
     SCENARIO_GENERATION,
     SCENARIO_OPTIONS_GENERATION,
@@ -340,6 +343,25 @@ class DungeonMaster:
             rarity=reward.rarity or "common",
         )
 
+    def _inventory_text(self, items: list[Item] | None) -> str:
+        """Render a bounded inventory block for the action-resolution prompt."""
+        if not items:
+            return f"\nInventory: the player carries nothing.\n{INVENTORY_OWNERSHIP_RULES}"
+        lines = []
+        for item in items[:MAX_INVENTORY_PROMPT_ITEMS]:
+            description = item.description
+            if len(description) > MAX_INVENTORY_DESCRIPTION_LENGTH:
+                description = description[:MAX_INVENTORY_DESCRIPTION_LENGTH].rstrip() + "..."
+            entry = f"- {untrusted_block('item', item.name)} ({item.rarity}"
+            if description:
+                entry += f", {untrusted_block('item_description', description)}"
+            lines.append(entry + ")")
+        if len(items) > MAX_INVENTORY_PROMPT_ITEMS:
+            lines.append(f"- and {len(items) - MAX_INVENTORY_PROMPT_ITEMS} more items")
+        return (
+            f"\nInventory:\n{INVENTORY_OWNERSHIP_RULES}\n" + "\n".join(lines)
+        )
+
     def resolve_action(
         self,
         scenario: Scenario,
@@ -347,6 +369,7 @@ class DungeonMaster:
         event: Event,
         player_prompt: str,
         roll: RollResult,
+        items: list[Item] | None = None,
     ) -> Event:
         stat_note = f"\nPrimary ability: {event.primary_stat}" if event.primary_stat else ""
         prompt = guard_prompt(
@@ -356,6 +379,7 @@ class DungeonMaster:
             + f"\nEncounter: {untrusted_block('encounter', event.event_description)}"
             + f"\nEncounter type: {event.event_type}"
             + stat_note
+            + self._inventory_text(items)
             + f"\nDice: {roll.describe()}"
             + f"\nPlayer Action: {untrusted_block('player_action', player_prompt)}"
         )
