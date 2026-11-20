@@ -43,6 +43,7 @@ The browser owns presentation and screen navigation. The API owns game state and
 ### Domain and orchestration: `api/game/` and `api/agent/`
 
 - `GameService` implements the state machine, reroll accounting, option-set validation, mutation locking, and response snapshots.
+- `game/randomness.py` owns seeded dice rolls and rarity draws through `RandomEngine`. Each game carries an internal `rng_seed`, so outcomes are reproducible and stay authoritative over model narration.
 - `DungeonMaster` builds prompts, calls the model, and parses scenario, character, encounter, resolution, and epilogue output.
 - `agent/prompts.py` contains prompt templates. `agent/parsing.py` tolerates JSON fences, embedded JSON, and a few plain-text fallbacks.
 - `agent/factory.py` prefers OpenAI when `OPENAI_API_KEY` is set and falls back to Gemini when `GOOGLE_API_KEY` is set. If neither is present, the API returns `503`.

@@ -1,3 +1,4 @@
+import secrets
 import uuid
 from abc import ABC
 from dataclasses import dataclass, field
@@ -73,7 +74,14 @@ class Game:
     is_game_complete: bool = False
     epilogue: str | None = None
     game_id: uuid.UUID = field(default_factory=uuid.uuid4)
+    rng_seed: int | None = None
     mutation_lock: Lock = field(default_factory=Lock, init=False, repr=False, compare=False)
+
+    def ensure_rng_seed(self) -> int:
+        """Return the game's random seed, creating one for older sessions."""
+        if self.rng_seed is None:
+            self.rng_seed = secrets.randbits(63)
+        return self.rng_seed
 
     @property
     def n_rerolls(self) -> int:
