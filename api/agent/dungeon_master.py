@@ -3,7 +3,7 @@ from collections.abc import Callable
 from typing import TypeVar
 
 from agent.clients import ModelClient, ModelClientError, ModelResponseError
-from agent.parsing import parse_event, parse_resolution, parse_string_list
+from agent.parsing import ParsedReward, parse_event, parse_resolution, parse_string_list
 from agent.prompts import (
     ACTION_RESOLUTION,
     CHARACTER_GENERATION,
@@ -36,7 +36,7 @@ from agent.safety import (
     SAFE_OUTCOME_FALLBACK,
     is_meta_instruction,
 )
-from game.core import Character, Event, Scenario, coerce_stat
+from game.core import Character, Event, Item, Scenario, coerce_stat
 from game.randomness import RARITY_DC_BONUS, Rarity, RollResult, clamp_dc, parse_rarity
 from game.rate_limit import reserve_model_call
 
@@ -319,7 +319,26 @@ class DungeonMaster:
         # Rarer encounters are harder; the bonus is applied by the service.
         event.difficulty = clamp_dc(base_difficulty + RARITY_DC_BONUS[event_rarity])
         event.primary_stat = coerce_stat(payload.stat)
+        event.reward = self._event_reward(payload.reward)
         return event
+
+    def _event_reward(self, reward: ParsedReward | None) -> Item | None:
+        """Turn a parsed proposal into the event's candidate loot."""
+        if reward is None:
+            return None
+        if is_meta_instruction(reward.name) or is_meta_instruction(reward.description):
+            self.logger.warning(
+                "Rejected unsafe model output",
+                extra={"phase": "event reward", "output_class": "meta_instruction"},
+            )
+            return None
+        # The rarity is a model hint; the service draws the final one on success.
+        return Item(
+            name=reward.name,
+            description=reward.description,
+            kind=reward.kind,
+            rarity=reward.rarity or "common",
+        )
 
     def resolve_action(
         self,

@@ -41,6 +41,16 @@ RARITY_DC_BONUS: Final[dict[Rarity, int]] = {
     "legendary": 4,
 }
 
+# Chance that a proposed item reward is actually offered by an encounter.
+# Ordinary encounters rarely hand out loot; landmark ones usually do.
+REWARD_DROP_CHANCE: Final[dict[Rarity, float]] = {
+    "common": 0.2,
+    "uncommon": 0.3,
+    "rare": 0.4,
+    "epic": 0.55,
+    "legendary": 0.7,
+}
+
 MIN_DC = 5
 MAX_DC = 20
 
@@ -193,3 +203,11 @@ class RandomEngine:
         """Draw a rarity, optionally overriding the depth-based weights."""
         table = self.rarity_weights(depth) if weights is None else weights
         return weighted_choice(self._rng, table)
+
+    def chance(self, probability: float) -> bool:
+        """Return True with the given probability."""
+        if isinstance(probability, bool) or not isinstance(probability, (int, float)):
+            raise ValueError("probability must be a number")
+        if not math.isfinite(probability) or not 0.0 <= probability <= 1.0:
+            raise ValueError("probability must be between 0 and 1")
+        return self._rng.random() < probability

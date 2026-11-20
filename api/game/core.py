@@ -5,7 +5,14 @@ from dataclasses import dataclass, field
 from threading import Lock
 from typing import Literal
 
-from game.randomness import RandomEngine, RollResult, Rarity, derive_seed, parse_rarity
+from game.randomness import (
+    REWARD_DROP_CHANCE,
+    RandomEngine,
+    RollResult,
+    Rarity,
+    derive_seed,
+    parse_rarity,
+)
 
 ItemKind = Literal["tool", "weapon", "scroll", "treasure"]
 
@@ -141,6 +148,9 @@ class Event(ABC):
         self.primary_stat: Stat | None = None
         self.roll: RollResult | None = None
         self.rarity: Rarity = "common"
+        # Candidate loot proposed by the model. The service decides whether it
+        # drops and draws its final rarity when the encounter is resolved.
+        self.reward: Item | None = None
 
 
 @dataclass
@@ -198,6 +208,33 @@ class Game:
         target = max(1, int(self.current_floor if floor is None else floor))
         seed = derive_seed(self.ensure_rng_seed(), "event-rarity", target)
         return RandomEngine(seed).choose_rarity(depth=target)
+
+    def reward_item(self, event: Event) -> Item | None:
+        """Draw the loot an event hands out, or ``None`` when nothing drops.
+
+        The model only proposes a reward. The drop chance depends on the
+        encounter's rarity and the final item rarity comes from the seeded
+        table, so the same resolved event always grants the same item.
+        """
+        reward = event.reward
+        if reward is None:
+            return None
+        depth = max(1, self.current_floor)
+        seed = derive_seed(
+            self.ensure_rng_seed(), "reward", depth, event.event_id
+        )
+        engine = RandomEngine(seed)
+        drop_chance = REWARD_DROP_CHANCE.get(
+            event.rarity, REWARD_DROP_CHANCE["common"]
+        )
+        if not engine.chance(drop_chance):
+            return None
+        return Item(
+            name=reward.name,
+            description=reward.description,
+            kind=reward.kind,
+            rarity=engine.choose_rarity(depth=depth),
+        )
 
     @property
     def n_rerolls(self) -> int:

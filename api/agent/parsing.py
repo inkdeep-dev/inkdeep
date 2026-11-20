@@ -3,7 +3,14 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
+from game.core import ItemKind, coerce_item_kind
 from game.randomness import Rarity, parse_rarity
+
+# Loot text comes from the model, so it is bounded before it enters game state.
+MAX_ITEM_NAME_LENGTH = 60
+MAX_ITEM_DESCRIPTION_LENGTH = 200
+
+REWARD_KEYS: tuple[str, ...] = ("reward", "item_reward", "itemReward", "item")
 
 
 def _strip_code_fences(text: str) -> str:
@@ -95,6 +102,48 @@ def _coerce_difficulty(value: object) -> int | None:
 
 
 @dataclass(frozen=True)
+class ParsedReward:
+    """An item reward proposed by the model, before the service draws its rarity."""
+
+    name: str
+    description: str = ""
+    kind: ItemKind = "treasure"
+    rarity: Rarity | None = None
+
+
+def _parse_reward(value: object) -> ParsedReward | None:
+    """Validate an optional reward, dropping it instead of failing the event.
+
+    A malformed reward never invalidates the encounter: the model did not have
+    to offer loot, so the event simply has none.
+    """
+    if not isinstance(value, dict):
+        return None
+
+    name = value.get("name")
+    if not isinstance(name, str) or not name.strip():
+        return None
+
+    description = value.get("description")
+    if description is None:
+        description = ""
+    if not isinstance(description, str):
+        return None
+
+    kind = value.get("kind")
+    if kind is not None and not isinstance(kind, str):
+        return None
+
+    return ParsedReward(
+        name=name.strip()[:MAX_ITEM_NAME_LENGTH],
+        description=description.strip()[:MAX_ITEM_DESCRIPTION_LENGTH],
+        kind=coerce_item_kind(kind),
+        # The rarity is only a hint; an unknown value is dropped, not fatal.
+        rarity=parse_rarity(value.get("rarity")),
+    )
+
+
+@dataclass(frozen=True)
 class ParsedEvent:
     """Event payload as returned by the model, before the service validates it."""
 
@@ -104,6 +153,7 @@ class ParsedEvent:
     difficulty: int | None = None
     stat: str | None = None
     rarity: Rarity | None = None
+    reward: ParsedReward | None = None
 
 
 def parse_event(text: str) -> ParsedEvent:
@@ -142,6 +192,12 @@ def parse_event(text: str) -> ParsedEvent:
     # The model may suggest a rarity; the service still draws the real one.
     raw_rarity = data.get("rarity") or data.get("event_rarity") or data.get("eventRarity")
 
+    reward = None
+    for key in REWARD_KEYS:
+        if key in data:
+            reward = _parse_reward(data.get(key))
+            break
+
     return ParsedEvent(
         description=description.strip(),
         event_type=event_type,
@@ -149,6 +205,7 @@ def parse_event(text: str) -> ParsedEvent:
         difficulty=_coerce_difficulty(data.get("difficulty")),
         stat=stat,
         rarity=parse_rarity(raw_rarity),
+        reward=reward,
     )
 
 

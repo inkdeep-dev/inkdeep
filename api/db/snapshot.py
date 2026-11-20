@@ -104,6 +104,7 @@ def _event_to_dict(event: Event) -> dict[str, Any]:
         "primary_stat": event.primary_stat,
         "rarity": event.rarity,
         "roll": event.roll.as_dict() if event.roll is not None else None,
+        "reward": _item_to_dict(event.reward) if event.reward is not None else None,
     }
 
 
@@ -120,6 +121,8 @@ def _event_from_dict(data: dict[str, Any]) -> Event:
     event.primary_stat = coerce_stat(data.get("primary_stat"))
     event.rarity = parse_rarity(data.get("rarity")) or "common"
     event.roll = _roll_from_dict(data.get("roll"))
+    reward_data = data.get("reward")
+    event.reward = _item_from_dict(reward_data) if isinstance(reward_data, dict) else None
     return event
 
 

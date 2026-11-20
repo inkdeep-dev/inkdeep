@@ -64,14 +64,18 @@ EVENT_GENERATION = (
 
 EVENT_GENERATION_JSON = (
     "Create the next encounter for the ongoing solo campaign. Return only a JSON object "
-    'with the keys "description", "type", "options", "difficulty", and "stat". The '
-    "description must be one or two dramatic sentences. The type must be either "
+    'with the keys "description", "type", "options", "difficulty", "stat", and "reward". '
+    "The description must be one or two dramatic sentences. The type must be either "
     '"combat" or "text". For combat, provide exactly three short action choices in options. '
     'For text, use an empty options array. Set "difficulty" to an integer from 5 to 20 '
     "that reflects how hard the encounter is; telegraph genuinely deadly encounters with a "
     'high value. Set "stat" to the ability the encounter mainly tests (one of "strength", '
     '"dexterity", "constitution", "intelligence", "wisdom", "charisma") or null. '
-    "The system also gives you the encounter rarity; let it shape the stakes and strangeness. "
+    'Set "reward" to an item the encounter could yield, with "name" (two to five words), '
+    '"description" (one short sentence grounded in this encounter), "kind" (one of "tool", '
+    '"weapon", "scroll", "treasure"), and "rarity" (your guess at how rare it is) — or null. '
+    "Most encounters have no reward; only offer loot when the encounter naturally hides it. "
+    "The system decides the final rarity and whether the item is found. "
     "Do not include markdown fences or any other text."
 )
 
@@ -125,9 +129,11 @@ REPAIR_INSTRUCTION = (
 )
 EVENT_SCHEMA = (
     '{"description": "one or two sentences", "type": "text" or "combat", '
-    '"options": ["Attack", "Defend", "Flee"], "difficulty": 12, "stat": "dexterity" or null}. '
+    '"options": ["Attack", "Defend", "Flee"], "difficulty": 12, "stat": "dexterity" or null, '
+    '"reward": {"name": "short item name", "description": "one short sentence", '
+    '"kind": "tool" or "weapon" or "scroll" or "treasure"} or null}. '
     "Combat requires exactly three string options; text requires an empty options array []. "
-    "Difficulty is an integer from 5 to 20."
+    "Difficulty is an integer from 5 to 20. Most encounters have no reward."
 )
 RESOLUTION_SCHEMA = '{"success": true or false, "outcome": "one to three sentences"}'
 
