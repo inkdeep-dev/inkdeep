@@ -1,0 +1,65 @@
+services:
+  api:
+    build:
+      context: ./api
+    image: inkdeep-api:dev
+    ports:
+      - "8000:8000"
+    environment:
+      INK_DEEP_MODEL: ${INK_DEEP_MODEL:-fake}
+      INK_DEEP_FAKE_DELAY_MS: ${INK_DEEP_FAKE_DELAY_MS:-0}
+      INK_DEEP_FAKE_FAIL_MODE: ${INK_DEEP_FAKE_FAIL_MODE:-none}
+      INK_DEEP_STORAGE: ${INK_DEEP_STORAGE:-sqlite}
+      INK_DEEP_SQLITE_PATH: /data/inkdeep.db
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      OPENAI_TIMEOUT: ${OPENAI_TIMEOUT:-120}
+      OPENAI_MAX_TOKENS: ${OPENAI_MAX_TOKENS:-1200}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash-lite}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+      RATE_LIMIT_CALLS_PER_MINUTE: ${RATE_LIMIT_CALLS_PER_MINUTE:-30}
+      RATE_LIMIT_CALLS_PER_GAME: ${RATE_LIMIT_CALLS_PER_GAME:-60}
+      RATE_LIMIT_DAILY_CALLS: ${RATE_LIMIT_DAILY_CALLS:-0}
+      MAX_FLOORS: ${MAX_FLOORS:-10}
+      MAX_REROLLS: ${MAX_REROLLS:-3}
+      MAX_TURNS: ${MAX_TURNS:-40}
+      MAX_ACTION_LENGTH: ${MAX_ACTION_LENGTH:-500}
+    volumes:
+      - inkdeep-data:/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"
+        ]
+      interval: 10s
+      timeout: 3s
+      start_period: 15s
+      retries: 5
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    image: inkdeep-web:dev
+    ports:
+      - "8080:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 3s
+      start_period: 5s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  inkdeep-data:

@@ -1,6 +1,9 @@
 import { defineConfig } from "@playwright/test";
 
+import { NO_MODEL_API_URL } from "./e2e/targets";
+
 const isCI = Boolean(process.env.CI);
+const noModelPort = new URL(NO_MODEL_API_URL).port;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -25,6 +28,22 @@ export default defineConfig({
         INK_DEEP_STORAGE: "memory",
         INK_DEEP_FAKE_DELAY_MS: "0",
         RATE_LIMIT_ENABLED: "false",
+      },
+    },
+    {
+      // Deliberately credential free: every model-backed route answers 503 so
+      // the missing-configuration flow can be exercised end to end. The empty
+      // values stop `api/.env` from being picked up.
+      command: `uv run uvicorn api.main:app --host 127.0.0.1 --port ${noModelPort}`,
+      cwd: "../api",
+      url: `${NO_MODEL_API_URL}/health`,
+      timeout: 120_000,
+      env: {
+        INK_DEEP_MODEL: "auto",
+        INK_DEEP_STORAGE: "memory",
+        RATE_LIMIT_ENABLED: "false",
+        OPENAI_API_KEY: "",
+        GOOGLE_API_KEY: "",
       },
     },
     {

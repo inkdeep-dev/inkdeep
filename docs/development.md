@@ -55,6 +55,47 @@ If the uv-managed Python fails during startup with an SSL initialization error, 
 OPENSSL_CONF=/dev/null uv run uvicorn api.main:app --reload --port 8000
 ```
 
+## Run with Docker Compose
+
+The repository includes a two-service Compose stack:
+
+- `api` builds `api/Dockerfile` from `api/uv.lock`, runs as the non-root `inkdeep` user, and exposes port 8000.
+- `web` builds the Vite app and serves it with nginx on port 8080. Nginx proxies `/api` to `http://api:8000`, so the browser only talks to one origin and no CORS configuration is needed.
+
+Docker with Compose v2 is the default. Podman with `podman-compose` works too; use it in place of `docker compose` below.
+
+Compose reads `.env` from the repository root; `api/.env` remains specific to the local `uv run uvicorn` setup. Stop any local API or Vite server on ports 8000 and 8080 first, then from the repository root:
+
+```bash
+cp compose.env.example .env
+docker compose up --build
+```
+
+The first build downloads base images and packages and can take a few minutes. The defaults use `INK_DEEP_MODEL=fake` and `INK_DEEP_STORAGE=sqlite`, so no provider key is needed. Open `http://localhost:8080`; interactive API docs remain at `http://localhost:8000/docs`.
+
+The API stores SQLite data at `/data/inkdeep.db` in the `inkdeep-data` named volume. Games survive `docker compose restart api` and a `docker compose down` followed by `docker compose up`. To start over and delete saved games:
+
+```bash
+docker compose down -v
+docker compose up --build
+```
+
+To use a real provider, set the model and key in `.env` (or pass them in the environment) and rebuild:
+
+```bash
+# .env
+INK_DEEP_MODEL=openai
+OPENAI_API_KEY=your-key
+```
+
+```bash
+docker compose up --build
+```
+
+`INK_DEEP_MODEL=auto` prefers OpenAI and falls back to Gemini when `GOOGLE_API_KEY` is set. Never commit `.env` or provider keys. The Compose stack is for local development: it is single-instance, has no authentication, and does not add TLS or a production reverse proxy.
+
+Inspect service health with `docker compose ps`; both services define healthchecks, and the web service waits for the API to become healthy. Rebuild after changing source with `docker compose up --build`; restarting a container does not include new code.
+
 <!-- coderabbit-ai-generated:v1 -->
 
 <!-- coderabbit-ai-generated-section:v1:50c376f7b951ed88400e9fa81e8f5f1e01ac267b0351ae8da74ca53522761528 -->
@@ -165,6 +206,8 @@ The Playwright config starts every process the suite needs. Stop local servers o
 
 When the CI job fails, download the `playwright-results` artifact for the traces and screenshots of the failed attempts.
 
+CI also builds the Compose stack with `docker compose up --build --wait` and creates a game through the web proxy.
+
 Run all checks before committing. `build` performs the Vite production build.
 
 ## Tests
@@ -218,7 +261,10 @@ Run all checks before committing. `build` performs the Vite production build.
 - `404 Game ... was not found`: the active store has no game with that ID. With the default `memory` backend, an API restart clears games; start a new game. With `sqlite`, saved games survive restarts when the same database file is used. Check `INK_DEEP_STORAGE` and `INK_DEEP_SQLITE_PATH` and confirm the original database file is still available before starting a new game.
 
 <!-- /coderabbit-ai-generated:v1 -->
-- CORS or network errors: confirm the API is on port 8000, the UI on 8080, and the origin is in `CORS_ORIGINS`.
+- CORS or network errors: confirm the API is on port 8000, the UI on 8080, and the origin is in `CORS_ORIGINS`. With Compose, use `http://localhost:8080` and the nginx `/api` proxy rather than calling the API from another origin.
+- Compose ports already in use: stop the local Uvicorn or Vite process, or change the published ports in `compose.yaml`. The API still listens on 8000 inside the Compose network.
+- Compose API is unhealthy or returns `503`: check `docker compose logs api`. The default `INK_DEEP_MODEL=fake` needs no key; a real model requires the matching provider key in `.env` or the host environment.
+- Compose games disappeared after `down -v`: the named volume holds the SQLite database. Use `down` without `-v` to keep it.
 - `pnpm` lockfile mismatch: install the pinned pnpm version and run `pnpm install --frozen-lockfile`; do not regenerate the lockfile unless dependencies changed.
 - Port already in use: stop the old process or choose another port and update the proxy/client URL.
 
