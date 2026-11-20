@@ -14,6 +14,7 @@ from agent.prompts import (
     SCENARIO_OPTIONS_GENERATION,
 )
 from agent.settings import Settings
+from game.core import STAT_BUDGET, STATS
 
 
 def make_settings(**overrides) -> Settings:
@@ -82,8 +83,12 @@ def test_fake_model_covers_every_game_phase() -> None:
 
     assert len(scenarios) == 3
     assert len(characters) == 3
+    assert all(character["description"] for character in characters)
+    assert all(set(character["stats"]) == set(STATS) for character in characters)
+    assert all(sum(character["stats"].values()) == STAT_BUDGET for character in characters)
     assert event["type"] == "combat"
     assert len(event["options"]) == 3
+    assert len(event["optionStats"]) == len(event["options"])
     assert isinstance(resolution["success"], bool)
     assert resolution["outcome"]
     assert epilogue

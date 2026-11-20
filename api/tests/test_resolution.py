@@ -129,7 +129,7 @@ def test_dice_override_the_model_success_claim(game_service: GameService) -> Non
     expected = game.action_roll(_current_event(game))
     assert expected.success is False
 
-    resolved = game_service.make_choice(game.game_id, "Cut the ropes")
+    resolved = game_service.make_choice(game.game_id, "Cut the ropes with care")
 
     assert _current_event(resolved).roll == expected
     assert _current_event(resolved).event_success is False

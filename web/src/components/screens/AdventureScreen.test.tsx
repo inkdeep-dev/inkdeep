@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AdventureScreen } from "./AdventureScreen";
@@ -91,5 +91,73 @@ describe("AdventureScreen rarity badge", () => {
 
     expect(document.querySelector("[data-rarity]")).toBeNull();
     expect(screen.getByText("Epilogue")).toBeInTheDocument();
+  });
+});
+
+const statBlock = {
+  strength: 8,
+  dexterity: 15,
+  constitution: 13,
+  intelligence: 14,
+  wisdom: 10,
+  charisma: 12,
+};
+
+describe("AdventureScreen ability scores", () => {
+  beforeEach(() => {
+    context.game = null;
+  });
+
+  it("keeps the scores behind a collapsed toggle below the hero text", () => {
+    const { container } = renderScreen({ stats: statBlock });
+
+    const details = container.querySelector("details");
+
+    expect(details).not.toBeNull();
+    expect(details).not.toHaveAttribute("open");
+    expect(screen.getByText("Ability scores")).toBeInTheDocument();
+    expect(screen.getByText(/Your Hero:/)).toBeInTheDocument();
+  });
+
+  it("reveals the scores with modifiers when the toggle is activated", () => {
+    const { container } = renderScreen({ stats: statBlock });
+    const details = container.querySelector("details") as HTMLDetailsElement;
+
+    fireEvent.click(screen.getByText("Ability scores"));
+
+    expect(details.open).toBe(true);
+    expect(screen.getByLabelText("Ability scores")).toHaveTextContent("15 (+2)");
+  });
+
+  it("omits the toggle before a hero is chosen", () => {
+    renderScreen({ stats: null });
+
+    expect(screen.queryByText("Ability scores")).toBeNull();
+    expect(screen.queryByLabelText("Ability scores")).toBeNull();
+  });
+
+  it("tags each suggested option with the ability it checks", () => {
+    renderScreen({
+      stats: statBlock,
+      optionStats: ["dexterity", "strength", null],
+    });
+
+    const buttons = screen.getAllByRole("button");
+    const tags = document.querySelectorAll("[data-stat]");
+
+    expect(buttons.length).toBeGreaterThanOrEqual(3);
+    expect(Array.from(tags).map((tag) => tag.getAttribute("data-stat"))).toEqual([
+      "dexterity",
+      "strength",
+    ]);
+    // The chip names the ability in text, not just by colour.
+    expect(tags[0]).toHaveTextContent("Dexterity");
+    expect(tags[1]).toHaveTextContent("Strength");
+  });
+
+  it("leaves free-form options untagged", () => {
+    renderScreen({ stats: statBlock, optionStats: [] });
+
+    expect(document.querySelector("[data-stat]")).toBeNull();
   });
 });

@@ -8,8 +8,8 @@ from typing import Literal
 from game.randomness import (
     REWARD_DROP_CHANCE,
     RandomEngine,
-    RollResult,
     Rarity,
+    RollResult,
     derive_seed,
     parse_rarity,
 )
@@ -58,6 +58,90 @@ def coerce_stat(value: object) -> Stat | None:
     return None
 
 
+# Every hero shares one point budget, so stat blocks stay fair without the
+# model having to balance them. Six stats between 8 and 16 make 72 reachable.
+STAT_BUDGET = 72
+STAT_MIN = 8
+STAT_MAX = 16
+DEFAULT_STAT_VALUE = 12
+
+
+def default_stats() -> dict[Stat, int]:
+    """A neutral stat block that already matches the budget."""
+    return {stat: DEFAULT_STAT_VALUE for stat in STATS}
+
+
+def _coerce_stat_value(value: object) -> int:
+    """Read one ability score, falling back to a neutral value."""
+    if isinstance(value, bool):
+        return DEFAULT_STAT_VALUE
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    if isinstance(value, str):
+        try:
+            return int(value.strip())
+        except ValueError:
+            return DEFAULT_STAT_VALUE
+    return DEFAULT_STAT_VALUE
+
+
+def normalize_stats(raw: object = None) -> dict[Stat, int]:
+    """Return a fair stat block within the shared budget.
+
+    Values are read case-insensitively and clamped to 8-16. Scores the model
+    left out are filled to absorb the remaining budget, so a hero with one high
+    ability keeps it instead of being flattened. Any residual imbalance is then
+    raised or lowered one point at a time, lowest first and highest first
+    respectively, with ``STATS`` order breaking ties. The result is
+    deterministic and never min-maxes a hero.
+    """
+    specified: dict[Stat, int] = {}
+    if isinstance(raw, dict):
+        lookup = {str(key).strip().lower(): value for key, value in raw.items()}
+        for stat in STATS:
+            if stat in lookup:
+                value = _coerce_stat_value(lookup[stat])
+                specified[stat] = min(STAT_MAX, max(STAT_MIN, value))
+
+    missing = [stat for stat in STATS if stat not in specified]
+    if not missing:
+        values = dict(specified)
+    else:
+        # Share what is left of the budget across the scores the model skipped.
+        remaining = STAT_BUDGET - sum(specified.values())
+        remaining = max(STAT_MIN * len(missing), remaining)
+        remaining = min(STAT_MAX * len(missing), remaining)
+        base, extra = divmod(remaining, len(missing))
+        values = dict(specified)
+        for index, stat in enumerate(missing):
+            values[stat] = base + (1 if index < extra else 0)
+
+    order = {stat: index for index, stat in enumerate(STATS)}
+    total = sum(values.values())
+    while total < STAT_BUDGET:
+        stat = min(
+            (item for item in STATS if values[item] < STAT_MAX),
+            key=lambda item: (values[item], order[item]),
+        )
+        values[stat] += 1
+        total += 1
+    while total > STAT_BUDGET:
+        stat = min(
+            (item for item in STATS if values[item] > STAT_MIN),
+            key=lambda item: (-values[item], order[item]),
+        )
+        values[stat] -= 1
+        total -= 1
+    return values
+
+
+def stat_modifier(value: int) -> int:
+    """D&D-style ability modifier, from -1 at 8 to +3 at 16."""
+    return (int(value) - 10) // 2
+
+
 @dataclass
 class Scenario:
     """
@@ -78,6 +162,15 @@ class Character:
     character_name: str = ""
     character_description: str | None = None
     character_id: uuid.UUID = field(default_factory=uuid.uuid4)
+    stats: dict[Stat, int] = field(default_factory=default_stats)
+
+    def __post_init__(self) -> None:
+        # The model only proposes scores; the budget is enforced here.
+        self.stats = normalize_stats(self.stats)
+
+    def modifier(self, stat: Stat) -> int:
+        """Return the d20 modifier for one of the hero's abilities."""
+        return stat_modifier(self.stats.get(stat, DEFAULT_STAT_VALUE))
 
 
 @dataclass
@@ -146,11 +239,28 @@ class Event(ABC):
         self.event_outcome: str | None = None
         self.difficulty: int = 10
         self.primary_stat: Stat | None = None
+        # Suggested options may name the ability they test. The list is aligned
+        # by index with ``options``; a mismatch means no stat tags are applied.
+        self.option_stats: list[Stat | None] = []
         self.roll: RollResult | None = None
         self.rarity: Rarity = "common"
         # Candidate loot proposed by the model. The service decides whether it
         # drops and draws its final rarity when the encounter is resolved.
         self.reward: Item | None = None
+
+    def stat_for_option(self, choice: str) -> Stat | None:
+        """Return the ability a suggested option tests, if any.
+
+        Only an exact suggestion earns its stat tag; free-text actions stay at
+        the neutral ``+0`` modifier.
+        """
+        needle = (choice or "").strip().casefold()
+        if not needle or len(self.option_stats) != len(self.options):
+            return None
+        for option, stat in zip(self.options, self.option_stats):
+            if option.strip().casefold() == needle:
+                return stat
+        return None
 
 
 @dataclass
