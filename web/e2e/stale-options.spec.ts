@@ -42,7 +42,9 @@ test("recovers from a stale option set without duplicating the encounter", async
     ).toBeVisible();
 
     // Recovery reloads the resolved state instead of showing a blank screen.
-    await expect(stalePage.getByRole("heading", { name: "Success" })).toHaveCount(1);
+    await expect(
+      stalePage.getByRole("heading", { name: /^(Success|Setback)$/ }),
+    ).toHaveCount(1);
     await expect(stalePage.getByText(OUTCOME_TEXT)).toHaveCount(1);
     for (const option of ENCOUNTER_OPTIONS) {
       await expect(stalePage.getByRole("button", { name: option })).toHaveCount(0);

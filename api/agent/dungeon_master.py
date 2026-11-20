@@ -35,7 +35,8 @@ from agent.safety import (
     SAFE_OUTCOME_FALLBACK,
     is_meta_instruction,
 )
-from game.core import Character, Event, Scenario
+from game.core import Character, Event, Scenario, coerce_stat
+from game.randomness import RollResult, clamp_dc
 from game.rate_limit import reserve_model_call
 
 T = TypeVar("T")
@@ -278,14 +279,14 @@ class DungeonMaster:
             + f"\nFloor: {floor} of {max_floors}"
             + self._event_history_text(history)
         )
-        description, event_type, options = self._generate_parsed(
+        payload = self._generate_parsed(
             prompt,
             phase="event",
             parser=parse_event,
             schema=EVENT_SCHEMA,
         )
         event = Event()
-        if is_meta_instruction(description):
+        if is_meta_instruction(payload.description):
             self.logger.warning(
                 "Rejected unsafe model output",
                 extra={"phase": "event", "output_class": "meta_instruction"},
@@ -294,16 +295,19 @@ class DungeonMaster:
             event.event_type = "text"
             event.options = []
             return event
-        event.event_description = description
-        event.event_type = event_type
+        event.event_description = payload.description
+        event.event_type = payload.event_type
         event.options = [
             self._safe_text(
                 option,
                 phase="event options",
                 fallback=SAFE_OPTION_FALLBACK,
             )
-            for option in options
+            for option in payload.options
         ]
+        # The model only hints at difficulty; the service keeps it in range.
+        event.difficulty = clamp_dc(payload.difficulty if payload.difficulty is not None else 10)
+        event.primary_stat = coerce_stat(payload.stat)
         return event
 
     def resolve_action(
@@ -312,23 +316,29 @@ class DungeonMaster:
         character: Character,
         event: Event,
         player_prompt: str,
+        roll: RollResult,
     ) -> Event:
+        stat_note = f"\nPrimary ability: {event.primary_stat}" if event.primary_stat else ""
         prompt = guard_prompt(
             ACTION_RESOLUTION
             + f"\nScenario: {untrusted_block('scenario', scenario.scenario_description)}"
             + f"\nHero: {untrusted_block('hero', character.character_description)}"
             + f"\nEncounter: {untrusted_block('encounter', event.event_description)}"
             + f"\nEncounter type: {event.event_type}"
+            + stat_note
+            + f"\nDice: {roll.describe()}"
             + f"\nPlayer Action: {untrusted_block('player_action', player_prompt)}"
         )
-        success, outcome = self._generate_parsed(
+        _, outcome = self._generate_parsed(
             prompt,
             phase="action resolution",
             parser=parse_resolution,
             schema=RESOLUTION_SCHEMA,
         )
         event.player_input = player_prompt
-        event.event_success = success
+        event.roll = roll
+        # The dice decide the result; the model only narrates it.
+        event.event_success = roll.success
         event.event_outcome = self._safe_text(
             outcome,
             phase="action resolution",

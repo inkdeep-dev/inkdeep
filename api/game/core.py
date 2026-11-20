@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from threading import Lock
 from typing import Literal
 
-from game.randomness import Rarity, parse_rarity
+from game.randomness import RandomEngine, RollResult, Rarity, derive_seed, parse_rarity
 
 ItemKind = Literal["tool", "weapon", "scroll", "treasure"]
 
@@ -21,6 +21,34 @@ def coerce_item_kind(value: object) -> ItemKind:
         if normalized in ITEM_KINDS:
             return normalized  # type: ignore[return-value]
     return DEFAULT_ITEM_KIND
+
+
+Stat = Literal[
+    "strength",
+    "dexterity",
+    "constitution",
+    "intelligence",
+    "wisdom",
+    "charisma",
+]
+
+STATS: tuple[Stat, ...] = (
+    "strength",
+    "dexterity",
+    "constitution",
+    "intelligence",
+    "wisdom",
+    "charisma",
+)
+
+
+def coerce_stat(value: object) -> Stat | None:
+    """Normalize an ability name, or ``None`` when it is not one of the six."""
+    if isinstance(value, str):
+        normalized = value.strip().lower()
+        if normalized in STATS:
+            return normalized  # type: ignore[return-value]
+    return None
 
 
 @dataclass
@@ -109,6 +137,9 @@ class Event(ABC):
         self.player_input: str | None = None
         self.event_success: bool | None = None
         self.event_outcome: str | None = None
+        self.difficulty: int = 10
+        self.primary_stat: Stat | None = None
+        self.roll: RollResult | None = None
 
 
 @dataclass
@@ -140,6 +171,22 @@ class Game:
         if self.rng_seed is None:
             self.rng_seed = secrets.randbits(63)
         return self.rng_seed
+
+    def action_roll(self, event: Event, modifier: int = 0) -> RollResult:
+        """Roll for one action against the event's difficulty.
+
+        The sub-seed is derived from stable game state, so the same action on the
+        same turn always resolves the same way and no generator state has to be
+        persisted.
+        """
+        seed = derive_seed(
+            self.ensure_rng_seed(),
+            "action",
+            self.current_floor,
+            self.turn_count,
+            event.event_id,
+        )
+        return RandomEngine(seed).roll_d20(modifier=modifier, dc=event.difficulty)
 
     @property
     def n_rerolls(self) -> int:

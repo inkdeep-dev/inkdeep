@@ -28,19 +28,36 @@ def test_parse_string_list_rejects_short_results() -> None:
 
 
 def test_parse_event_supplies_combat_fallback_options() -> None:
-    description, event_type, options = parse_event(
-        '{"description": "A dragon wakes.", "type": "combat"}'
+    payload = parse_event('{"description": "A dragon wakes.", "type": "combat"}')
+    assert payload.description == "A dragon wakes."
+    assert payload.event_type == "combat"
+    assert payload.options == ["Attack", "Defend", "Try something clever"]
+
+
+def test_parse_event_reads_difficulty_and_stat() -> None:
+    payload = parse_event(
+        '{"description": "A ledge crumbles.", "type": "combat",'
+        ' "options": ["Jump", "Grab", "Climb"], "difficulty": "18", "stat": "Dexterity"}'
     )
-    assert description == "A dragon wakes."
-    assert event_type == "combat"
-    assert options == ["Attack", "Defend", "Try something clever"]
+    assert payload.difficulty == 18
+    assert payload.stat == "dexterity"
+
+
+def test_parse_event_ignores_invalid_difficulty_and_stat() -> None:
+    payload = parse_event(
+        '{"description": "A quiet room.", "type": "text", "difficulty": "hard", "stat": 7}'
+    )
+    assert payload.difficulty is None
+    assert payload.stat is None
 
 
 def test_parse_event_accepts_plain_text() -> None:
-    description, event_type, options = parse_event("A quiet room with one door.")
-    assert description == "A quiet room with one door."
-    assert event_type == "text"
-    assert options == []
+    payload = parse_event("A quiet room with one door.")
+    assert payload.description == "A quiet room with one door."
+    assert payload.event_type == "text"
+    assert payload.options == []
+    assert payload.difficulty is None
+    assert payload.stat is None
 
 
 def test_parse_resolution_reads_json() -> None:

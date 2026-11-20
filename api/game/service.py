@@ -312,12 +312,14 @@ class GameService:
 
         scenario = self._require_scenario(game)
         character = self._require_character(game)
+        roll = game.action_roll(game.current_event)
         event = self._generate(
             lambda: self.dungeon_master.resolve_action(
                 scenario=scenario,
                 character=character,
                 event=game.current_event,
                 player_prompt=player_choice,
+                roll=roll,
             ),
             "the action outcome",
         )
@@ -404,5 +406,11 @@ class GameService:
                 "lastOutcomeSuccess": None
                 if is_complete
                 else (event.event_success if event else None),
+                "lastRoll": (
+                    event.roll.as_dict()
+                    if not is_complete and event and event.roll is not None
+                    else None
+                ),
+                "difficulty": None if is_complete else (event.difficulty if event else None),
                 "encounterResolved": bool(is_complete or (event and event.event_outcome)),
             }

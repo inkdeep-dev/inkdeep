@@ -103,7 +103,11 @@ export async function reachEncounter(
 }
 
 export async function expectOutcome(page: Page): Promise<void> {
-  await expect(page.getByRole("heading", { name: "Success" })).toBeVisible();
+  // The seeded dice decide success; the fake model only narrates it.
+  await expect(
+    page.getByRole("heading", { name: /^(Success|Setback)$/ }),
+  ).toBeVisible();
+  await expect(page.getByRole("group", { name: /^Dice roll: d20 rolled \d+/ })).toBeVisible();
   await expect(page.getByText(OUTCOME_TEXT)).toBeVisible();
   for (const option of ENCOUNTER_OPTIONS) {
     await expect(page.getByRole("button", { name: option })).toHaveCount(0);

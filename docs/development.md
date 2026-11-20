@@ -170,8 +170,11 @@ cd ..
 pnpm install --frozen-lockfile
 
 pnpm --dir web lint
+pnpm --dir web test
 pnpm --dir web build
 ```
+
+`pnpm --dir web test` runs the Vitest component suite in `web/src/**/*.test.tsx`.
 <!-- /coderabbit-ai-generated:v1 -->
 
 ### End-to-end tests

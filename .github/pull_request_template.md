@@ -17,6 +17,7 @@ Use `Closes #N` when fully resolving an existing issue, `Related to #N` for part
 - [ ] `cd api && uv run ruff check tests`
 - [ ] `cd api && uv run pytest -q`
 - [ ] `pnpm --dir web lint`
+- [ ] `pnpm --dir web test`
 - [ ] `pnpm --dir web build`
 
 ## Notes

@@ -64,9 +64,13 @@ EVENT_GENERATION = (
 
 EVENT_GENERATION_JSON = (
     "Create the next encounter for the ongoing solo campaign. Return only a JSON object "
-    'with the keys "description", "type", and "options". The description must be one or two '
-    'dramatic sentences. The type must be either "combat" or "text". For combat, provide '
-    "exactly three short action choices in options. For text, use an empty options array. "
+    'with the keys "description", "type", "options", "difficulty", and "stat". The '
+    "description must be one or two dramatic sentences. The type must be either "
+    '"combat" or "text". For combat, provide exactly three short action choices in options. '
+    'For text, use an empty options array. Set "difficulty" to an integer from 5 to 20 '
+    "that reflects how hard the encounter is; telegraph genuinely deadly encounters with a "
+    'high value. Set "stat" to the ability the encounter mainly tests (one of "strength", '
+    '"dexterity", "constitution", "intelligence", "wisdom", "charisma") or null. '
     "Do not include markdown fences or any other text."
 )
 
@@ -84,11 +88,14 @@ DETERMINE_EVENT_OUTCOME = (
 )
 
 ACTION_RESOLUTION = (
-    "Resolve the player's action in the current encounter. Decide whether the action succeeds, "
-    "then write a short dramatic outcome in one to three sentences that follows logically from "
-    "the scenario, hero, encounter, and action. Return only a JSON object with the keys "
-    '"success" (true or false) and "outcome" (the narrative). '
-    "Do not include markdown fences or any other text."
+    "Resolve the player's action in the current encounter. The dice have already decided "
+    "whether the action succeeds: treat the supplied roll as fact and never contradict it. "
+    "Write a short dramatic outcome in one to three sentences that follows logically from "
+    "the scenario, hero, encounter, action, and roll. A failure must fail forward: the story "
+    "still advances through a cost, a complication, or an alternate path. On a critical "
+    "success or failure, lean into the drama without killing the hero outright. Return only "
+    'a JSON object with the keys "success" (true or false, matching the roll) and "outcome" '
+    "(the narrative). Do not include markdown fences or any other text."
 )
 
 EPILOGUE_GENERATION = (
@@ -103,8 +110,9 @@ REPAIR_INSTRUCTION = (
 )
 EVENT_SCHEMA = (
     '{"description": "one or two sentences", "type": "text" or "combat", '
-    '"options": ["Attack", "Defend", "Flee"]}. '
-    'Combat requires exactly three string options; text requires an empty options array [].'
+    '"options": ["Attack", "Defend", "Flee"], "difficulty": 12, "stat": "dexterity" or null}. '
+    "Combat requires exactly three string options; text requires an empty options array []. "
+    "Difficulty is an integer from 5 to 20."
 )
 RESOLUTION_SCHEMA = '{"success": true or false, "outcome": "one to three sentences"}'
 

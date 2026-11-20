@@ -62,6 +62,15 @@ class ItemResponse(ApiModel):
     kind: ItemKind = "treasure"
 
 
+class RollResponse(ApiModel):
+    die: int
+    modifier: int
+    total: int
+    dc: int
+    success: bool
+    critical: bool
+
+
 class GameStateResponse(ApiModel):
     uuid: str
     mode: Literal["fantasy", "fun"]
@@ -84,4 +93,6 @@ class GameStateResponse(ApiModel):
     last_outcome: str | None = None
     last_choice: str | None = None
     last_outcome_success: bool | None = None
+    last_roll: RollResponse | None = None
+    difficulty: int | None = None
     encounter_resolved: bool = False

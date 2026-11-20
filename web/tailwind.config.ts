@@ -127,13 +127,24 @@ export default {
 					'50%': {
 						boxShadow: '0 0 30px rgba(139, 92, 246, 0.8)'
 					}
+				},
+				'dice-pop': {
+					from: {
+						opacity: '0',
+						transform: 'scale(0.6) rotate(-8deg)'
+					},
+					to: {
+						opacity: '1',
+						transform: 'scale(1) rotate(0deg)'
+					}
 				}
 			},
 			animation: {
 				'accordion-down': 'accordion-down 0.2s ease-out',
 				'accordion-up': 'accordion-up 0.2s ease-out',
 				'fade-in': 'fade-in 0.5s ease-out',
-				'pulse-glow': 'pulse-glow 2s ease-in-out infinite'
+				'pulse-glow': 'pulse-glow 2s ease-in-out infinite',
+				'dice-pop': 'dice-pop 0.35s ease-out'
 			}
 		}
 	},

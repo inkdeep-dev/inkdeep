@@ -60,6 +60,9 @@ jobs:
       - name: Lint
         run: pnpm --dir web lint
 
+      - name: Test
+        run: pnpm --dir web test
+
       - name: Build
         run: pnpm --dir web build
 

@@ -21,6 +21,7 @@ from agent.request_context import request_id
 from api.dependencies import get_game_service
 from api.main import app
 from game.core import Character, Event, Scenario
+from game.randomness import RollResult
 from game.service import GameGenerationError, GameService
 
 INVALID_RESOLUTION = "Maybe the door opens."
@@ -65,7 +66,8 @@ def test_repairable_response_succeeds_on_second_call(game_service):
 
     assert call.call_count == 2
     assert game.current_event.player_input == "Open the door"
-    assert game.current_event.event_success is True
+    assert game.current_event.roll is not None
+    assert game.current_event.event_success is game.current_event.roll.success
     assert game.current_event.event_outcome == "The door opens."
     assert game.event_history == [game.current_event]
     assert INVALID_RESOLUTION in call.call_args_list[1].args[0]
@@ -219,7 +221,13 @@ def test_repair_prompt_does_not_repeat_the_original_prompt():
     event.event_description = "A door with no handle."
     event.event_type = "text"
 
-    dm.resolve_action(scenario, character, event, "Pick the lock")
+    dm.resolve_action(
+        scenario,
+        character,
+        event,
+        "Pick the lock",
+        RollResult(die=12, modifier=0, total=12, dc=10, success=True, critical=False),
+    )
 
     original_prompt, repair_prompt = model.calls
     assert "Pick the lock" in original_prompt

@@ -47,8 +47,13 @@ def test_adventure_api_flow(client: TestClient) -> None:
     body = response.json()
     assert body["encounterResolved"] is True
     assert body["lastChoice"] == "Cross carefully"
-    assert body["lastOutcomeSuccess"] is True
     assert body["lastOutcome"]
+    roll = body["lastRoll"]
+    assert 1 <= roll["die"] <= 20
+    assert roll["dc"] == 10
+    # The dice, not the model, decide the result.
+    assert roll["success"] is body["lastOutcomeSuccess"]
+    assert roll["total"] == roll["die"] + roll["modifier"]
 
     response = client.post(f"/api/games/{game_id}/next-floor")
     assert response.status_code == 200
