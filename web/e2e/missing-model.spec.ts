@@ -30,7 +30,7 @@ test("shows a clear error when the server has no model configured", async ({ pag
   await page.getByRole("button", { name: "Embark on Adventure" }).click();
 
   await expect(page.getByText("Error", { exact: true })).toBeVisible();
-  await expect(page.getByText("Failed to create adventure. Please try again.", { exact: true })).toBeVisible();
+  await expect(page.getByText(MISSING_MODEL_DETAIL, { exact: true })).toBeVisible();
 
   // The player is returned to setup instead of a blank loading screen and can
   // try again once the name is re-entered.

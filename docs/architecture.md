@@ -160,6 +160,8 @@ Error responses use a JSON object with a `detail` field:
 - `502` — model request or generation failure.
 - `503` — no model credentials configured.
 
+`api/game/service.py` appends a remediation hint to configuration and authentication failures naming the settings to check (`OPENAI_API_KEY`/`OPENAI_BASE_URL`, `GOOGLE_API_KEY`, or `INK_DEEP_MODEL=fake`) and never includes a key value. The frontend shows the server's `detail` in setup toasts (create, reroll, select) and keeps a generic message for network failures that never reached the API.
+
 ## Model output handling
 
 - Scenario options are requested as a JSON array of three strings. Character options are requested as a JSON array of three objects with a `description` and a `stats` object; the parser also accepts plain strings, an object with known keys, and line-based fallback text.

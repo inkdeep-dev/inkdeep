@@ -1,7 +1,7 @@
 
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import { GameContextType, GameMode, GameOptions, GameState } from '../types/game';
-import { gameApi } from '../utils/api';
+import { ApiError, gameApi } from '../utils/api';
 import { toast } from '@/hooks/use-toast';
 
 const GAME_ID_STORAGE_KEY = 'inkdeep.gameId';
@@ -74,6 +74,18 @@ function isNotFound(error: unknown): boolean {
     'status' in error &&
     error.status === 404
   );
+}
+
+/**
+ * Prefer the server's message: `ApiError.message` comes from the response
+ * `detail`, which often explains how to fix the problem. Network failures keep
+ * the caller's generic copy instead of surfacing "Failed to fetch".
+ */
+function errorDescription(error: unknown, fallback: string): string {
+  if (error instanceof ApiError && error.message.trim()) {
+    return error.message;
+  }
+  return fallback;
 }
 
 const isRateLimitError = (error: unknown): error is { status: number; retryAfter?: unknown; message?: string } =>
@@ -259,16 +271,25 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, [applyGameState]);
 
-  const recoverGame = useCallback(async (uuid: string, fallback: GameContextType['currentScreen'], generation: number) => {
-    if (generation !== gameGeneration.current) return;
+  /**
+   * Reload the game after a failed action. `gone` means the game no longer
+   * exists and the caller should not add a second explanation.
+   */
+  const recoverGame = useCallback(async (
+    uuid: string,
+    fallback: GameContextType['currentScreen'],
+    generation: number
+  ): Promise<'recovered' | 'gone' | 'failed'> => {
+    if (generation !== gameGeneration.current) return 'failed';
     try {
       const updatedState = await gameApi.getGame(uuid, 5_000);
-      if (generation !== gameGeneration.current) return;
+      if (generation !== gameGeneration.current) return 'failed';
       applyGameState(updatedState);
       setCurrentScreen(screenForGameState(updatedState));
       saveGameId(updatedState.uuid);
+      return 'recovered';
     } catch (reloadError) {
-      if (generation !== gameGeneration.current) return;
+      if (generation !== gameGeneration.current) return 'failed';
       console.error('Failed to reload game:', reloadError);
       if (isNotFound(reloadError)) {
         clearStoredGameId();
@@ -277,9 +298,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
           title: 'Saved adventure not found',
           description: 'The previous game is no longer available. Starting from the landing screen.'
         });
-        return;
+        return 'gone';
       }
       setCurrentScreen(fallback);
+      return 'failed';
     }
   }, [applyGameState]);
 
@@ -311,7 +333,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       toast({
         title: "Error",
-        description: "Failed to create adventure. Please try again.",
+        description: errorDescription(error, "Failed to create adventure. Please try again."),
         variant: "destructive"
       });
       setCurrentScreen('setup');
@@ -341,7 +363,15 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         handleRateLimit(error, 'scenario');
         return;
       }
-      await recoverGame(gameState.uuid, 'scenario', generation);
+      const recovery = await recoverGame(gameState.uuid, 'scenario', generation);
+      if (generation !== gameGeneration.current) return;
+      // A missing game is already explained by recoverGame.
+      if (recovery === 'gone') return;
+      toast({
+        title: "Could Not Reroll",
+        description: errorDescription(error, "Could not generate new scenarios. Please try again."),
+        variant: "destructive"
+      });
     }
   }, [gameState, recoverGame, handleRateLimit, isRateLimitActive, applyGameState]);
 
@@ -368,7 +398,15 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         handleRateLimit(error, 'character');
         return;
       }
-      await recoverGame(gameState.uuid, 'character', generation);
+      const recovery = await recoverGame(gameState.uuid, 'character', generation);
+      if (generation !== gameGeneration.current) return;
+      // A missing game is already explained by recoverGame.
+      if (recovery === 'gone') return;
+      toast({
+        title: "Could Not Reroll",
+        description: errorDescription(error, "Could not generate new heroes. Please try again."),
+        variant: "destructive"
+      });
     }
   }, [gameState, recoverGame, handleRateLimit, isRateLimitActive, applyGameState]);
 
@@ -395,7 +433,15 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         handleRateLimit(error, 'scenario');
         return;
       }
-      await recoverGame(gameState.uuid, 'scenario', generation);
+      const recovery = await recoverGame(gameState.uuid, 'scenario', generation);
+      if (generation !== gameGeneration.current) return;
+      // A missing game is already explained by recoverGame.
+      if (recovery === 'gone') return;
+      toast({
+        title: "Could Not Select",
+        description: errorDescription(error, "Could not open that scenario. Please try again."),
+        variant: "destructive"
+      });
     }
   }, [gameState, recoverGame, handleRateLimit, isRateLimitActive, applyGameState]);
 
@@ -422,7 +468,15 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         handleRateLimit(error, 'character');
         return;
       }
-      await recoverGame(gameState.uuid, 'character', generation);
+      const recovery = await recoverGame(gameState.uuid, 'character', generation);
+      if (generation !== gameGeneration.current) return;
+      // A missing game is already explained by recoverGame.
+      if (recovery === 'gone') return;
+      toast({
+        title: "Could Not Select",
+        description: errorDescription(error, "Could not choose that hero. Please try again."),
+        variant: "destructive"
+      });
     }
   }, [gameState, recoverGame, handleRateLimit, isRateLimitActive, applyGameState]);
 

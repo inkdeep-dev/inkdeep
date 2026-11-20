@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GameProvider, useGame } from "./GameContext";
 import type { GameState } from "../types/game";
+import { ApiError } from "../utils/api";
+import { toast } from "@/hooks/use-toast";
 
 const api = vi.hoisted(() => ({
   createGame: vi.fn(),
@@ -11,10 +13,14 @@ const api = vi.hoisted(() => ({
   makeChoice: vi.fn(),
   claimReward: vi.fn(),
   purchaseItem: vi.fn(),
+  rerollScenarios: vi.fn(),
   selectScenario: vi.fn(),
 }));
 
-vi.mock("../utils/api", () => ({ gameApi: api }));
+vi.mock("../utils/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../utils/api")>();
+  return { ...actual, gameApi: api };
+});
 vi.mock("@/hooks/use-toast", () => ({ toast: vi.fn() }));
 
 const UUID = "3f1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
@@ -67,9 +73,11 @@ beforeEach(() => {
   api.makeChoice.mockReset();
   api.claimReward.mockReset();
   api.purchaseItem.mockReset();
+  api.rerollScenarios.mockReset();
   api.selectScenario.mockReset();
   api.getGame.mockResolvedValue(state());
   api.claimReward.mockResolvedValue(state({ coins: 0 }));
+  vi.mocked(toast).mockClear();
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -369,5 +377,98 @@ describe("GameContext defeat", () => {
     });
 
     expect(result.current.currentScreen).toBe("adventure");
+  });
+});
+
+describe("GameContext setup errors", () => {
+  const SERVER_DETAIL =
+    "Could not generate scenario options: OpenAI request failed with status 401. " +
+    "Check the model settings in api/.env: set OPENAI_API_KEY (and OPENAI_BASE_URL) " +
+    "or GOOGLE_API_KEY, or set INK_DEEP_MODEL=fake to play without a provider.";
+
+  const lastToast = () => vi.mocked(toast).mock.calls.at(-1)?.[0];
+
+  it("shows the server message when creating a game fails", async () => {
+    api.createGame.mockRejectedValue(new ApiError(SERVER_DETAIL, 502));
+    const { result } = await renderGame();
+
+    await act(async () => {
+      await result.current.startGame({ mode: "fantasy", heroName: "Mira" });
+    });
+
+    expect(lastToast()).toMatchObject({
+      title: "Error",
+      description: SERVER_DETAIL,
+      variant: "destructive",
+    });
+    expect(result.current.currentScreen).toBe("setup");
+  });
+
+  it("falls back to a generic message for network errors", async () => {
+    api.createGame.mockRejectedValue(new TypeError("Failed to fetch"));
+    const { result } = await renderGame();
+
+    await act(async () => {
+      await result.current.startGame({ mode: "fantasy", heroName: "Mira" });
+    });
+
+    expect(lastToast()).toMatchObject({
+      title: "Error",
+      description: "Failed to create adventure. Please try again.",
+    });
+  });
+
+  it("shows the server message when a scenario reroll fails", async () => {
+    api.getGame.mockResolvedValue(
+      state({ scenarios: ["A drowned city.", "A red moon.", "A fortress."], currentRerolls: 2 })
+    );
+    api.rerollScenarios.mockRejectedValue(new ApiError(SERVER_DETAIL, 502));
+    const { result } = await renderGame();
+
+    await act(async () => {
+      await result.current.rerollScenarios();
+    });
+
+    expect(lastToast()).toMatchObject({
+      title: "Could Not Reroll",
+      description: SERVER_DETAIL,
+      variant: "destructive",
+    });
+  });
+
+  it("shows the server message when selecting a scenario fails", async () => {    api.getGame.mockResolvedValue(
+      state({ scenarios: ["A drowned city.", "A red moon.", "A fortress."] })
+    );
+    api.selectScenario.mockRejectedValue(new ApiError(SERVER_DETAIL, 502));
+    const { result } = await renderGame();
+
+    await act(async () => {
+      await result.current.selectScenario(0);
+    });
+
+    expect(lastToast()).toMatchObject({
+      title: "Could Not Select",
+      description: SERVER_DETAIL,
+      variant: "destructive",
+    });
+  });
+
+  it("does not repeat the error toast when the game is gone", async () => {
+    api.getGame.mockResolvedValue(
+      state({ scenarios: ["A drowned city.", "A red moon.", "A fortress."], currentRerolls: 2 })
+    );
+    api.rerollScenarios.mockRejectedValue(new ApiError(SERVER_DETAIL, 502));
+    const { result } = await renderGame();
+
+    // The reload behind the failed reroll finds that the game no longer exists.
+    api.getGame.mockRejectedValue(new ApiError("Game not found", 404));
+
+    await act(async () => {
+      await result.current.rerollScenarios();
+    });
+
+    // recoverGame reports the missing game once; the reroll adds no second toast.
+    expect(lastToast()).toMatchObject({ title: "Saved adventure not found" });
+    expect(result.current.currentScreen).toBe("landing");
   });
 });
