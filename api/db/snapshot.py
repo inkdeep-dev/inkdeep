@@ -87,6 +87,7 @@ def _player_to_dict(player: Player) -> dict[str, Any]:
         ),
         "inventory": [_item_to_dict(item) for item in player.inventory],
         "coins": player.coins,
+        "health": player.health,
     }
 
 
@@ -103,6 +104,12 @@ def _player_from_dict(data: dict[str, Any]) -> Player:
         ],
         # Older snapshots predate coins; a fresh hero starts with none.
         coins=max(0, int(data.get("coins", 0) or 0)),
+        # Older snapshots predate health; ``None`` means "derive from stats".
+        health=(
+            max(0, int(data["health"]))
+            if data.get("health") is not None
+            else None
+        ),
     )
 
 
@@ -121,6 +128,7 @@ def _event_to_dict(event: Event) -> dict[str, Any]:
         "rarity": event.rarity,
         "roll": event.roll.as_dict() if event.roll is not None else None,
         "reward": _item_to_dict(event.reward) if event.reward is not None else None,
+        "damage": event.damage,
     }
 
 
@@ -145,6 +153,8 @@ def _event_from_dict(data: dict[str, Any]) -> Event:
     event.roll = _roll_from_dict(data.get("roll"))
     reward_data = data.get("reward")
     event.reward = _item_from_dict(reward_data) if isinstance(reward_data, dict) else None
+    # Older snapshots have no damage field; unresolved events carry none.
+    event.damage = max(0, int(data.get("damage", 0) or 0))
     return event
 
 
@@ -190,6 +200,7 @@ def game_to_dict(game: Game) -> dict[str, Any]:
                 _event_to_dict(event) for event in game.event_history
             ],
             "is_game_complete": game.is_game_complete,
+            "is_game_over": game.is_game_over,
             "epilogue": game.epilogue,
             "game_id": str(game.game_id),
             "rng_seed": game.rng_seed,
@@ -235,6 +246,7 @@ def game_from_dict(payload: dict[str, Any]) -> Game:
             _event_from_dict(event) for event in data.get("event_history", [])
         ],
         is_game_complete=bool(data.get("is_game_complete", False)),
+        is_game_over=bool(data.get("is_game_over", False)),
         epilogue=data.get("epilogue"),
         game_id=UUID(data["game_id"]),
         rng_seed=(

@@ -56,6 +56,9 @@ export interface GameState {
   characterDescription: string;
   items: Item[];
   coins?: number;
+  health?: number;
+  maxHealth?: number;
+  isGameOver?: boolean;
   shop?: ShopItem[];
   maxRerolls: number;
   currentRerolls: number;
@@ -83,7 +86,7 @@ export interface GameState {
 export interface GameContextType {
   gameState: GameState | null;
   gameMode: GameMode;
-  currentScreen: 'landing' | 'setup' | 'loading' | 'scenario' | 'character' | 'adventure';
+  currentScreen: 'landing' | 'setup' | 'loading' | 'scenario' | 'character' | 'adventure' | 'defeat';
   rateLimitedUntil: number | null;
   /** True while a model-backed request is in flight; drives the minigame host. */
   isWaiting: boolean;

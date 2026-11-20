@@ -29,12 +29,13 @@ The browser owns presentation and screen navigation. The API owns game state and
 
 - `src/pages/Index.tsx` mounts the game.
 - `src/contexts/GameContext.tsx` holds `gameState`, `gameMode`, and `currentScreen`. It calls `gameApi` and advances screens after successful responses.
-- `src/components/GameContainer.tsx` renders one of `LandingScreen`, `SetupScreen`, `LoadingScreen`, `ScenarioScreen`, `CharacterScreen`, or `AdventureScreen`.
+- `src/components/GameContainer.tsx` renders one of `LandingScreen`, `SetupScreen`, `LoadingScreen`, `ScenarioScreen`, `CharacterScreen`, `AdventureScreen`, or `DefeatScreen`.
 - `src/components/InventoryPanel.tsx` is the collapsible inventory on the adventure screen; `src/components/ItemAutocompleteInput.tsx` suggests owned item names while the player types an action.
 - `src/components/StatBlock.tsx` lists the selected hero's six ability scores and their d20 modifiers. It sits inside a collapsed `Ability scores` toggle so the action controls stay above the fold on small screens; `src/components/StatBadge.tsx` names the ability a suggested option checks.
 - `src/minigames/` holds wait-time minigames. `registry.ts` lists every game and rotates through them, so the host never names one directly; `FallingCoins.tsx` is the first entry.
 - `src/components/MinigameHost.tsx` shows the active minigame as a fixed overlay after a model request has been in flight for 700 ms, closes it when the request ends or after the game's own duration, and offers Skip. `src/components/CoinIndicator.tsx` shows the coin balance on the adventure screen.
 - `src/components/ShopDrawer.tsx` is the shop drawer opened beside the coin balance. It renders the server catalog with prices, rarity, and owned state, disables unaffordable entries, asks for confirmation, and refuses to send a second purchase while one is in flight.
+- `src/components/HealthIndicator.tsx` shows `health / maxHealth` in the adventure top row. The numbers are text, and the indicator carries a `Health 4 of 6` label, so health is never conveyed by an icon or colour alone. `src/components/screens/DefeatScreen.tsx` replaces the action card once the run is over and shows a short summary (hero, floor, coins, items, last outcome) with a restart action.
 - `src/utils/api.ts` is the typed client. It uses `/api` by default, or `VITE_API_URL`, and aborts requests after 120 seconds. Error responses are surfaced through the API's `detail` field.
 - `src/types/game.ts` defines the JSON contract. Keep it in sync with `api/api/schemas.py`.
 
@@ -55,6 +56,9 @@ The browser owns presentation and screen navigation. The API owns game state and
 - `Player.coins` starts at `0`. Coins are a bonus on top of the turn: the frontend plays a minigame while a request is in flight and banks what was collected through `POST /api/games/{uuid}/reward`. `clamp_reward` caps a single grant, and `Game.claim_reward` remembers the wait token, so a retried or duplicated claim adds nothing. A claim never calls the model, so it does not consume rate-limit budget, and a failed claim never interrupts the game.
 - `game/shop.py` holds the fixed shop catalog. Every entry has a stable slug id, a name, a description, an item rarity, an optional `unique` flag, and a price taken from `SHOP_PRICES`, so prices scale with rarity without a separate balancing table. `GameService.purchase_item` runs under the mutation lock (and rolls back on failure), which keeps coin deduction and the granted item atomic: a purchase either spends the coins and adds the item, or changes nothing. Unique goods can be owned once; consumables can be bought repeatedly. The catalog, including the per-game `owned` flag, is part of every state snapshot, so the shop needs no extra round trip.
 - Encounters may propose one item reward. The parser validates and truncates it; the service rolls the drop chance from the encounter rarity and draws the final item rarity from the seeded table, so the model's rarity hint never decides loot. A reward is granted only when the event succeeds.
+- Health is derived, not authored. `derive_max_health(stats)` turns the Constitution modifier into a small pool (`6 + modifier`, kept between 4 and 10), so a hero has one readable number instead of a large HP total. `Player.health` is `None` until a character is selected and then starts at the full pool.
+- Damage comes from critical failures, explicitly dangerous choices, and future combat. The model may propose `damage` in its resolution JSON, but `clamp_damage` decides what is applied: unreadable values become `0`, anything above `MAX_DAMAGE_PER_EVENT` is capped, damage never exceeds the remaining health, and a full-health hero always keeps at least one point. `Game.apply_event_damage` stores the applied amount on the event and ends the run at zero health.
+- Defeat is terminal. A game over rejects choices, floor advances, and purchases with `409`, keeps the resolving event text, empties `options`, and reports `isGameOver` so the frontend shows the defeat screen. Coins won on the fatal turn are still banked, because the reward is granted before the damage is applied. Starting over creates a fresh game; health and defeat state persist across reloads through the snapshot.
 - `DungeonMaster` builds prompts, calls the model, and parses scenario, character, encounter, resolution, and epilogue output.
 - `agent/prompts.py` contains prompt templates. `agent/parsing.py` tolerates JSON fences, embedded JSON, and a few plain-text fallbacks.
 - `agent/factory.py` prefers OpenAI when `OPENAI_API_KEY` is set and falls back to Gemini when `GOOGLE_API_KEY` is set. If neither is present, the API returns `503`.
@@ -80,6 +84,8 @@ create game
                     └── select character
                           └── encounter at floor 1
                                 ├── resolve action
+                                │     └── health reaches 0
+                                │           └── defeat
                                 └── next floor
                                       ├── encounter at floor N
                                       └── epilogue at max floor
@@ -90,10 +96,10 @@ State rules enforced by `GameService`:
 - A game starts with no selected scenario or character, floor 1, and a shared reroll budget (default 3).
 - Scenario rerolls are only legal before a hero is chosen; rerolling after a scenario selection clears that selection. Character rerolls are only legal after a scenario is selected and before a hero is chosen. Both consume the same budget.
 - Selecting a scenario generates character options and resets floor, event, history, and ending state.
-- Selecting a character generates the first encounter and clears character options.
-- A choice requires an active, unresolved encounter. Resolving it updates the current event and appends it to history.
+- Selecting a character generates the first encounter, clears character options, and starts the hero at full health.
+- A choice requires an active, unresolved encounter. Resolving it updates the current event and appends it to history. A fatal outcome ends the run.
 - `next-floor` requires a resolved encounter. At the final floor it generates the epilogue, marks the game complete, and clears the active event.
-- A completed game rejects further choices and floor advances.
+- A completed game rejects further choices and floor advances. A defeated game rejects choices, floor advances, and purchases.
 
 Option-set IDs are SHA-256 hashes of the option identities. The frontend sends the ID it rendered with a selection; a mismatch returns `409` so a stale tab cannot select from an outdated list.
 
@@ -129,6 +135,8 @@ Important response fields:
 - `items` — inventory entries granted by successfully resolved encounters.
 - `coins` — the coin balance; `0` for games created before coins existed.
 - `shop` — the static catalog with `id`, `name`, `description`, `rarity`, `kind`, `price`, `unique`, and the per-game `owned` flag.
+- `health`, `maxHealth` — the hero's current and maximum health; `0`/`0` before a hero is chosen. Both are small integers derived from the Constitution score.
+- `isGameOver` — `true` once health reaches zero. The run is over and only a restart is available.
 - `lastChoice`, `lastOutcome`, `lastOutcomeSuccess`, `isGameComplete`.
 
 <!-- coderabbit-ai-generated:v1 -->
@@ -141,7 +149,7 @@ Error responses use a JSON object with a `detail` field:
 
 - `429` — a model-call guardrail was exceeded. `detail` is a safe message and `Retry-After` is the minimum number of seconds to wait.
 - `404` — unknown game or unknown shop item.
-- `409` — illegal state transition, stale option set, an action already in progress, or a rejected shop purchase (insufficient coins or a duplicate unique item).
+- `409` — illegal state transition, stale option set, an action already in progress, a rejected shop purchase (insufficient coins or a duplicate unique item), or any action taken after the adventure is over.
 <!-- coderabbit-ai-generated:v1 -->
 
 <!-- coderabbit-ai-generated-section:v1:de8e2232217fe7347e4a6f067c38c339e436b2ee47caad9e95c78b42001ccb2f -->
@@ -156,7 +164,7 @@ Error responses use a JSON object with a `detail` field:
 
 - Scenario options are requested as a JSON array of three strings. Character options are requested as a JSON array of three objects with a `description` and a `stats` object; the parser also accepts plain strings, an object with known keys, and line-based fallback text.
 - Encounters are requested as `{description, type, options, optionStats}`. A non-JSON response becomes a text encounter; an unknown type becomes `combat` only if options are present; combat without options gets three default actions.
-- Action resolution is requested as `{success: boolean, outcome: string}`. The parser also accepts a leading `true`/`false`/`success`/`failure` verdict and rejects duplicate `success` keys.
+- Action resolution is requested as `{success: boolean, outcome: string, damage: number}`. `damage` is `0` unless the choice was a critical failure or explicitly dangerous, and the service clamps it after parsing. The parser also accepts a leading `true`/`false`/`success`/`failure` verdict, ignores unreadable damage values, and rejects duplicate `success` keys.
 - The epilogue is plain narrative text.
 - Event prompts include the scenario, hero, floor, and the last three resolved events for continuity.
 - Action-resolution prompts include a bounded inventory (up to 20 items with truncated descriptions) plus rules for owned and unowned item references; an empty inventory is stated plainly.

@@ -284,19 +284,56 @@ class _ResolutionObject(dict):
         self.success_count = sum(key == "success" for key, _ in pairs)
 
 
-def parse_resolution(text: str) -> tuple[bool, str]:
+@dataclass(frozen=True)
+class ParsedResolution:
+    """A parsed action resolution, including any damage the model proposed."""
+
+    success: bool
+    outcome: str
+    damage: int = 0
+
+
+def _coerce_damage(value: object) -> int:
+    """Read a non-negative damage proposal, defaulting to none."""
+    if isinstance(value, bool):
+        return 0
+    try:
+        damage = int(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return 0
+    return max(0, damage)
+
+
+def parse_resolution_detail(text: str) -> ParsedResolution:
+    """Parse a resolution response, keeping the proposed damage."""
     outcome = _strip_code_fences(text)
     verdict = re.match(r"^(true|false|success|failure)\s*[:.\-]\s*\S", outcome, re.IGNORECASE)
     if verdict:
-        return verdict.group(1).lower() in {"true", "success"}, outcome
+        return ParsedResolution(
+            success=verdict.group(1).lower() in {"true", "success"},
+            outcome=outcome,
+        )
 
     data = json.loads(outcome, object_pairs_hook=_ResolutionObject)
     if isinstance(data, _ResolutionObject) and data.success_count > 1:
         raise ValueError("Resolution response contains duplicate success verdicts")
     if not isinstance(data, dict) or not isinstance(data.get("success"), bool):
         raise ValueError("Resolution response must contain a boolean success verdict")
+    damage = _coerce_damage(
+        data.get("damage", data.get("hpDamage", data.get("hp_damage")))
+    )
     for key in ("outcome", "description", "narrative"):
         outcome = data.get(key)
         if isinstance(outcome, str) and outcome.strip():
-            return data["success"], outcome.strip()
+            return ParsedResolution(
+                success=data["success"],
+                outcome=outcome.strip(),
+                damage=damage,
+            )
     raise ValueError("Model response did not contain an outcome")
+
+
+def parse_resolution(text: str) -> tuple[bool, str]:
+    """Parse a resolution response into its verdict and narrative."""
+    parsed = parse_resolution_detail(text)
+    return parsed.success, parsed.outcome

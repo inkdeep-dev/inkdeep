@@ -121,9 +121,12 @@ ACTION_RESOLUTION = (
     "Write a short dramatic outcome in one to three sentences that follows logically from "
     "the scenario, hero, encounter, action, and roll. A failure must fail forward: the story "
     "still advances through a cost, a complication, or an alternate path. On a critical "
-    "success or failure, lean into the drama without killing the hero outright. Return only "
-    'a JSON object with the keys "success" (true or false, matching the roll) and "outcome" '
-    "(the narrative). Do not include markdown fences or any other text."
+    "success or failure, lean into the drama without killing the hero outright. Only propose "
+    "damage for a critical failure or an explicitly dangerous choice; most outcomes deal "
+    "none. Damage is a small integer from 0 to 3, and the game service clamps it before it "
+    "is applied. Return only a JSON object with the keys \"success\" (true or false, "
+    'matching the roll), "outcome" (the narrative), and "damage" (the small integer). '
+    "Do not include markdown fences or any other text."
 )
 
 EPILOGUE_GENERATION = (
@@ -147,7 +150,9 @@ EVENT_SCHEMA = (
     "length; text requires an empty options array [] and an empty optionStats array []. "
     "Difficulty is an integer from 5 to 20. Most encounters have no reward."
 )
-RESOLUTION_SCHEMA = '{"success": true or false, "outcome": "one to three sentences"}'
+RESOLUTION_SCHEMA = (
+    '{"success": true or false, "outcome": "one to three sentences", "damage": 0}'
+)
 
 # Action resolution gets a compact inventory block. These bounds keep the prompt
 # from growing with the player's backpack.

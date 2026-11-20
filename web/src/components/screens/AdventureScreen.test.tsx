@@ -187,3 +187,31 @@ describe("AdventureScreen coin balance", () => {
     expect(screen.getByTestId("coin-count")).toHaveTextContent("0");
   });
 });
+
+describe("AdventureScreen health", () => {
+  beforeEach(() => {
+    context.game = null;
+  });
+
+  it("shows the hero's remaining health as text", () => {
+    renderScreen({ health: 4, maxHealth: 6 });
+
+    const indicator = screen.getByTestId("health-indicator");
+
+    expect(screen.getByTestId("health-value")).toHaveTextContent("4");
+    expect(screen.getByTestId("health-max")).toHaveTextContent("6");
+    expect(indicator).toHaveAccessibleName("Health 4 of 6");
+  });
+
+  it("keeps the health indicator next to the coin balance", () => {
+    renderScreen({ coins: 7, health: 3, maxHealth: 6 });
+
+    const coins = screen.getByTestId("coin-indicator");
+    const health = screen.getByTestId("health-indicator");
+
+    expect(coins.compareDocumentPosition(health)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(health.compareDocumentPosition(screen.getByRole("button", { name: "Start over" }))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
+  });
+});

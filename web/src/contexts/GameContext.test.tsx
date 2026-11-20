@@ -290,3 +290,39 @@ describe("GameContext shop", () => {
     expect(console.error).toHaveBeenCalled();
   });
 });
+
+describe("GameContext defeat", () => {
+  it("shows the defeat screen after a fatal outcome", async () => {
+    api.makeChoice.mockResolvedValue(
+      state({ health: 0, maxHealth: 6, isGameOver: true, options: [] }),
+    );
+    const { result } = await renderGame();
+
+    await act(async () => {
+      await result.current.makeChoice("Cross carefully");
+    });
+
+    expect(result.current.currentScreen).toBe("defeat");
+    expect(result.current.gameState?.isGameOver).toBe(true);
+    expect(result.current.gameState?.health).toBe(0);
+  });
+
+  it("restores the defeat screen when reloading a finished run", async () => {
+    api.getGame.mockResolvedValue(state({ health: 0, maxHealth: 6, isGameOver: true }));
+
+    const { result } = await renderGame();
+
+    expect(result.current.currentScreen).toBe("defeat");
+  });
+
+  it("keeps the adventure screen while the hero is alive", async () => {
+    api.makeChoice.mockResolvedValue(state({ health: 4, maxHealth: 6, isGameOver: false }));
+    const { result } = await renderGame();
+
+    await act(async () => {
+      await result.current.makeChoice("Cross carefully");
+    });
+
+    expect(result.current.currentScreen).toBe("adventure");
+  });
+});
