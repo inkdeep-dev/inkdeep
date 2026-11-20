@@ -88,7 +88,7 @@ export interface GameContextType {
   gameMode: GameMode;
   currentScreen: 'landing' | 'setup' | 'loading' | 'scenario' | 'character' | 'adventure' | 'defeat';
   rateLimitedUntil: number | null;
-  /** True while a model-backed request is in flight; drives the minigame host. */
+  /** True while an adventure action is in flight; drives the minigame host. */
   isWaiting: boolean;
   setGameMode: (mode: GameMode) => void;
   setCurrentScreen: (screen: GameContextType['currentScreen']) => void;
