@@ -66,6 +66,8 @@ export interface GameState {
   characterOptionSetId: string;
   scenarios?: string[];
   characters?: string[];
+  /** Ability scores per hero option, index-aligned with `characters`. */
+  characterStats?: Stats[];
   stats?: Stats | null;
   currentFloor: number;
   maxFloors: number;

@@ -106,37 +106,59 @@ const statBlock = {
   charisma: 12,
 };
 
-describe("AdventureScreen ability scores", () => {
+describe("AdventureScreen hero sheet", () => {
   beforeEach(() => {
     context.game = null;
   });
 
-  it("keeps the scores behind a collapsed toggle below the hero text", () => {
-    const { container } = renderScreen({ stats: statBlock });
+  it("keeps ability scores behind a collapsed toggle by default", () => {
+    renderScreen({ stats: statBlock });
 
-    const details = container.querySelector("details");
+    const toggle = screen.getByRole("button", { name: /Hero sheet/ });
 
-    expect(details).not.toBeNull();
-    expect(details).not.toHaveAttribute("open");
-    expect(screen.getByText("Ability scores")).toBeInTheDocument();
-    expect(screen.getByText(/Your Hero:/)).toBeInTheDocument();
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    const panel = document.getElementById(toggle.getAttribute("aria-controls")!);
+    expect(panel).not.toBeNull();
+    expect(panel).toHaveClass("hidden");
   });
 
-  it("reveals the scores with modifiers when the toggle is activated", () => {
-    const { container } = renderScreen({ stats: statBlock });
-    const details = container.querySelector("details") as HTMLDetailsElement;
+  it("reveals the scores with labelled roll bonuses when activated", () => {
+    renderScreen({ stats: statBlock });
+    const toggle = screen.getByRole("button", { name: /Hero sheet/ });
+    const panel = document.getElementById(toggle.getAttribute("aria-controls")!);
 
-    fireEvent.click(screen.getByText("Ability scores"));
+    fireEvent.click(toggle);
 
-    expect(details.open).toBe(true);
-    expect(screen.getByLabelText("Ability scores")).toHaveTextContent("15 (+2)");
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(panel).toHaveClass("block");
+    expect(panel).not.toHaveClass("hidden");
+    expect(screen.getByLabelText("Ability scores")).toHaveTextContent("d20 +2");
+    expect(screen.getByLabelText("Ability scores")).toHaveTextContent("d20 −1");
   });
 
-  it("omits the toggle before a hero is chosen", () => {
+  it("omits the ability section before a hero is chosen", () => {
     renderScreen({ stats: null });
 
-    expect(screen.queryByText("Ability scores")).toBeNull();
+    expect(screen.getByRole("button", { name: /Hero sheet/ })).toBeInTheDocument();
     expect(screen.queryByLabelText("Ability scores")).toBeNull();
+  });
+
+  it("lists carried items in the same panel", () => {
+    renderScreen({
+      stats: statBlock,
+      items: [
+        {
+          id: "item-1",
+          name: "Rusted Key",
+          description: "Cold iron.",
+          rarity: "rare",
+          kind: "tool",
+        },
+      ],
+    });
+
+    expect(screen.getByText("Inventory (1)")).toBeInTheDocument();
+    expect(screen.getByText("Rusted Key")).toBeInTheDocument();
   });
 
   it("tags each suggested option with the ability it checks", () => {

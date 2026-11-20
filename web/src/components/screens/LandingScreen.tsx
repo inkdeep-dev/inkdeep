@@ -31,7 +31,7 @@ export const LandingScreen: React.FC = () => {
         <div className="pt-8">
           <Button
             onClick={() => setCurrentScreen('setup')}
-            className="bg-fantasy-primary hover:bg-fantasy-primary/80 text-white px-12 py-6 text-xl font-semibold rounded-lg shadow-2xl transform hover:scale-105 transition-all duration-300 fantasy-font"
+            className="bg-fantasy-primaryStrong hover:brightness-95 text-white px-12 py-6 text-xl font-semibold rounded-lg shadow-2xl transform hover:scale-105 transition-all duration-300 fantasy-font"
           >
             Start Your Adventure
           </Button>

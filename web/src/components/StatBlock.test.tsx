@@ -40,9 +40,21 @@ describe("StatBlock", () => {
       "Wisdom",
       "Charisma",
     ]);
-    expect(list).toHaveTextContent("16 (+3)");
-    expect(list).toHaveTextContent("8 (−1)");
-    expect(list).toHaveTextContent("12 (+1)");
+    expect(list).toHaveTextContent("d20 +3");
+    expect(list).toHaveTextContent("d20 −1");
+    expect(list).toHaveTextContent("d20 +1");
+  });
+
+  it("labels the modifier so it is not read as an equipment bonus", () => {
+    render(<StatBlock stats={block({ strength: 8 })} />);
+
+    const strength = document.querySelector('[data-stat-value="strength"]')?.parentElement;
+
+    expect(strength).toHaveTextContent("Strength");
+    expect(strength).toHaveTextContent("8");
+    expect(strength).toHaveTextContent("d20 −1");
+    // No bare, unlabelled bracket such as the old "8 (−1)".
+    expect(strength).not.toHaveTextContent("(");
   });
 
   it("explains each ability through a tooltip", () => {
@@ -57,5 +69,11 @@ describe("StatBlock", () => {
     const dexterity = document.querySelector('[data-stat-value="dexterity"]');
 
     expect(dexterity).toHaveTextContent("10");
+  });
+
+  it("accepts narrower column layouts for sidebars", () => {
+    render(<StatBlock stats={block()} layoutClassName="grid-cols-2" />);
+
+    expect(screen.getByLabelText("Ability scores")).toHaveClass("grid-cols-2");
   });
 });

@@ -82,8 +82,8 @@ export const SetupScreen: React.FC = () => {
                 onClick={() => handleModeChange('fantasy')}
                 className={`h-20 flex flex-col space-y-2 ${
                   gameMode === 'fantasy' 
-                    ? 'bg-fantasy-primary text-white' 
-                    : 'border-fantasy-accent text-fantasy-text hover:bg-fantasy-accent'
+                    ? 'bg-fantasy-primaryStrong text-white hover:brightness-95'
+                    : 'border-fantasy-primary/60 bg-transparent text-fantasy-text hover:bg-fantasy-primary/25 hover:text-white'
                 } transition-all duration-300`}
               >
                 <span className="text-lg font-bold">🌙</span>
@@ -95,8 +95,8 @@ export const SetupScreen: React.FC = () => {
                 onClick={() => handleModeChange('fun')}
                 className={`h-20 flex flex-col space-y-2 ${
                   gameMode === 'fun' 
-                    ? 'bg-fun-primary text-white' 
-                    : 'border-fun-accent text-fun-text hover:bg-fun-accent'
+                    ? 'bg-fun-primaryStrong text-white hover:brightness-95'
+                    : 'border-fun-primary/60 bg-transparent text-fun-text hover:bg-fun-primary/20 hover:text-fun-text'
                 } transition-all duration-300`}
               >
                 <span className="text-lg font-bold">🎨</span>
@@ -142,8 +142,8 @@ export const SetupScreen: React.FC = () => {
             disabled={!heroName.trim() || isRateLimited}
             className={`w-full py-3 text-lg font-semibold ${
               gameMode === 'fantasy'
-                ? 'bg-fantasy-primary hover:bg-fantasy-primary/80'
-                : 'bg-fun-primary hover:bg-fun-primary/80'
+                ? 'bg-fantasy-primaryStrong hover:brightness-95'
+                : 'bg-fun-primaryStrong hover:brightness-95'
             } text-white transition-all duration-300 transform hover:scale-105 disabled:opacity-50 disabled:hover:scale-100`}
           >
             {isRateLimited ? 'Please wait...' : 'Embark on Adventure'}
