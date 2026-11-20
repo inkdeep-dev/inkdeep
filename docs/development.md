@@ -133,14 +133,37 @@ pnpm --dir web build
 ```
 <!-- /coderabbit-ai-generated:v1 -->
 
-Run the browser smoke test once Chromium is installed:
+### End-to-end tests
+
+Install Chromium once, then run the suite:
 
 ```bash
 pnpm --dir web exec playwright install chromium
 pnpm test:e2e
 ```
 
-The Playwright config starts the API with `INK_DEEP_MODEL=fake` and in-memory storage, then starts Vite. Stop any local servers on ports 8000 and 8080 first; the test refuses to reuse them so it cannot call a real provider. `pnpm test:e2e:headed` runs the same test with a visible browser.
+The Playwright config starts every process the suite needs. Stop local servers on ports 8000, 8010, and 8080 first, because each entry refuses to reuse an occupied port.
+
+| Process | Port | Configuration |
+| --- | --- | --- |
+| API under test | 8000 | `INK_DEEP_MODEL=fake`, in-memory storage, rate limiter off |
+| Credential-free API | 8010 | `INK_DEEP_MODEL=auto` with empty keys, so model routes answer `503` |
+| Vite dev server | 8080 | proxies `/api` to port 8000 |
+
+`pnpm test:e2e:headed` runs the same suite with a visible browser. The specs use accessible roles and labels, wait on responses or visible text instead of sleeping, and start each test from a fresh game.
+
+| Spec | Covers |
+| --- | --- |
+| `smoke.spec.ts` | landing page, API health, and game creation through the Vite proxy |
+| `happy-path.spec.ts` | landing to epilogue across all ten floors, with suggested and free-form actions |
+| `reroll-limit.spec.ts` | shared reroll budget disabled in the UI and rejected with `409` by the API |
+| `stale-options.spec.ts` | two tabs share one game; the stale option set gets `409` and recovers without a duplicate outcome |
+| `generation-failure.spec.ts` | `502` from a model call, then a successful retry |
+| `missing-model.spec.ts` | `503` from the credential-free API returns the player to setup |
+| `long-text.spec.ts` | long descriptions and options do not overflow at desktop or mobile widths |
+| `mobile.spec.ts` | setup and one action stay reachable at 390x844 |
+
+When the CI job fails, download the `playwright-results` artifact for the traces and screenshots of the failed attempts.
 
 Run all checks before committing. `build` performs the Vite production build.
 
@@ -148,7 +171,7 @@ Run all checks before committing. `build` performs the Vite production build.
 
 - `api/agent/fake.py` provides `FakeModel`, which returns deterministic JSON based on prompt fragments; `api/tests/conftest.py` reuses it and adds a `game_service` fixture with two floors and one reroll.
 - `test_fake_model.py` covers fake factory selection, deterministic payloads, delay, and failure modes.
-- `web/e2e/smoke.spec.ts` checks the landing page, API health, and game creation through the Vite proxy.
+- `web/e2e/` holds the Playwright suite described under checks; `helpers.ts` keeps the fake-model fixtures and shared flow steps in one place.
 - `test_api.py` exercises the HTTP routes with FastAPI's `TestClient`.
 - `test_game_service.py` covers the full loop, reroll limits, and invalid indices.
 - `test_rate_limit.py` covers limiter windows, session and game isolation, daily budgets, `429` responses, `Retry-After`, and turn/action caps.
