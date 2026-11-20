@@ -84,7 +84,7 @@ pnpm test:e2e
 - `api/pyproject.toml` is the active Python dependency definition.
 - `api/requirements.txt` is preserved from the source snapshot; its `generativeai` entry is legacy.
 - `api/Dockerfile` is preserved from the source snapshot and is not used. Its `app.main:app` command is known to be broken.
-- The frontend uses pnpm. Playwright runs one browser smoke test against the fake model; broader journey coverage is still planned.
+- The frontend uses pnpm. Playwright runs the play loop and the reroll, stale-option, generation, missing-model, long-text, and mobile paths in Chromium against the deterministic fake model. Cross-browser and visual regression coverage are not included.
 
 ## AI-assisted development
 

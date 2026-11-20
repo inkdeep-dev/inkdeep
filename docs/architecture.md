@@ -159,4 +159,4 @@ Error responses use a JSON object with a `detail` field:
 - CORS is configured from `CORS_ORIGINS`; defaults allow the local Vite origins only, and `Retry-After` is exposed to the browser.
 - The API is intended for local or single-instance use. Storage defaults to memory, where a restart loses every game. SQLite persistence can be enabled for restarts but does not add multi-instance locking.
 - Model calls can be slow; the frontend waits up to 120 seconds.
-- The project has backend unit/API tests and web lint/build checks, but no end-to-end browser test yet.
+- The project has backend unit/API tests, web lint/build checks, and a Playwright suite that boots the API with the deterministic fake model plus a second credential-free API instance. The suite covers the play loop and the reroll-limit, stale-option, generation-failure, missing-model, long-text, and mobile viewports in Chromium only.

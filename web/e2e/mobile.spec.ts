@@ -1,0 +1,45 @@
+import { expect, test } from "@playwright/test";
+
+import {
+  ENCOUNTER_OPTIONS,
+  chooseCharacter,
+  chooseScenario,
+  createGame,
+  expectNoHorizontalOverflow,
+  expectOutcome,
+  ownActionInput,
+} from "./helpers";
+
+test.use({ viewport: { width: 390, height: 844 } });
+
+test("mobile smoke: setup and one action stay reachable at 390x844", async ({ page }) => {
+  await createGame(page, "Mobile Hero");
+  await chooseScenario(page, 0);
+  await chooseCharacter(page, 0, "Mobile Hero");
+  await expectNoHorizontalOverflow(page);
+
+  // Playwright resolves the actionability checks (scrolled into view, not
+  // covered by another element) before interacting with each control.
+  const suggestedAction = page.getByRole("button", { name: ENCOUNTER_OPTIONS[1] });
+  await expect(suggestedAction).toBeInViewport();
+
+  const input = ownActionInput(page);
+  await expect(input).toBeInViewport();
+  await input.fill("Feel for a loose stone in the mortar");
+  await expect(input).toHaveValue("Feel for a loose stone in the mortar");
+  await input.fill("");
+
+  const act = page.getByRole("button", { name: "Act" });
+  await expect(act).toBeDisabled();
+
+  await suggestedAction.click();
+  await expectOutcome(page);
+
+  const nextFloor = page.getByRole("button", { name: "Continue to Next Floor" });
+  await expect(nextFloor).toBeInViewport();
+  await nextFloor.click();
+
+  await expect(page.getByText("Floor 2 of 10")).toBeVisible();
+  await expect(page.getByRole("button", { name: ENCOUNTER_OPTIONS[0] })).toBeEnabled();
+  await expectNoHorizontalOverflow(page);
+});
