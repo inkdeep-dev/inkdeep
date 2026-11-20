@@ -3,6 +3,24 @@ import uuid
 from abc import ABC
 from dataclasses import dataclass, field
 from threading import Lock
+from typing import Literal
+
+from game.randomness import Rarity, parse_rarity
+
+ItemKind = Literal["tool", "weapon", "scroll", "treasure"]
+
+ITEM_KINDS: tuple[ItemKind, ...] = ("tool", "weapon", "scroll", "treasure")
+
+DEFAULT_ITEM_KIND: ItemKind = "treasure"
+
+
+def coerce_item_kind(value: object) -> ItemKind:
+    """Normalize an item kind, falling back to ``treasure``."""
+    if isinstance(value, str):
+        normalized = value.strip().lower()
+        if normalized in ITEM_KINDS:
+            return normalized  # type: ignore[return-value]
+    return DEFAULT_ITEM_KIND
 
 
 @dataclass
@@ -28,6 +46,27 @@ class Character:
 
 
 @dataclass
+class Item:
+    """
+    Class object holding a single inventory item.
+    """
+
+    name: str
+    description: str = ""
+    rarity: Rarity = "common"
+    kind: ItemKind = "treasure"
+    item_id: uuid.UUID = field(default_factory=uuid.uuid4)
+
+    def __post_init__(self) -> None:
+        self.name = (self.name or "").strip()
+        if not self.name:
+            raise ValueError("Item name is required")
+        self.description = (self.description or "").strip()
+        self.rarity = parse_rarity(self.rarity) or "common"
+        self.kind = coerce_item_kind(self.kind)
+
+
+@dataclass
 class Player:
     """
     Class object holding basic player information.
@@ -36,6 +75,25 @@ class Player:
     player_name: str
     player_character: Character | None = None
     player_id: uuid.UUID = field(default_factory=uuid.uuid4)
+    inventory: list[Item] = field(default_factory=list)
+
+    def add_item(self, item: Item) -> Item:
+        self.inventory.append(item)
+        return item
+
+    def find_item(self, identifier: str) -> Item | None:
+        """Find an item by id or case-insensitive name."""
+        needle = str(identifier).strip()
+        if not needle:
+            return None
+        needle_lower = needle.lower()
+        for item in self.inventory:
+            if str(item.item_id) == needle or item.name.lower() == needle_lower:
+                return item
+        return None
+
+    def has_item(self, identifier: str) -> bool:
+        return self.find_item(identifier) is not None
 
 
 class Event(ABC):

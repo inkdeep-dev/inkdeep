@@ -2,11 +2,13 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from game.core import ItemKind
 from game.input import (
     MAX_CHOICE_LENGTH,
     MAX_HERO_NAME_LENGTH,
     sanitize_player_text,
 )
+from game.randomness import Rarity
 
 
 def to_camel(value: str) -> str:
@@ -52,12 +54,21 @@ class ChoiceRequest(ApiModel):
         return normalized
 
 
+class ItemResponse(ApiModel):
+    id: str
+    name: str
+    description: str = ""
+    rarity: Rarity = "common"
+    kind: ItemKind = "treasure"
+
+
 class GameStateResponse(ApiModel):
     uuid: str
     mode: Literal["fantasy", "fun"]
     hero_name: str
     scenario_description: str = ""
     character_description: str = ""
+    items: list[ItemResponse] = Field(default_factory=list)
     max_rerolls: int
     current_rerolls: int
     scenario_option_set_id: str
