@@ -137,6 +137,17 @@ EVENT_SCHEMA = (
 )
 RESOLUTION_SCHEMA = '{"success": true or false, "outcome": "one to three sentences"}'
 
+# Action resolution gets a compact inventory block. These bounds keep the prompt
+# from growing with the player's backpack.
+MAX_INVENTORY_PROMPT_ITEMS = 20
+MAX_INVENTORY_DESCRIPTION_LENGTH = 80
+
+INVENTORY_OWNERSHIP_RULES = (
+    "Inventory rules: use an owned item when the action refers to it. If the action "
+    "refers to an item the player does not own, acknowledge the gap in the fiction; "
+    "never grant, assume, or invent an item. Do not turn every action into an item check."
+)
+
 
 def option_list_schema(count: int) -> str:
     return f'A JSON array of exactly {count} strings, for example ["first", "second", "third"]'
