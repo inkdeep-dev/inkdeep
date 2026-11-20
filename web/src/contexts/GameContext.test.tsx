@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({
   getGame: vi.fn(),
   makeChoice: vi.fn(),
   claimReward: vi.fn(),
+  purchaseItem: vi.fn(),
 }));
 
 vi.mock("../utils/api", () => ({ gameApi: api }));
@@ -64,6 +65,7 @@ beforeEach(() => {
   api.getGame.mockReset();
   api.makeChoice.mockReset();
   api.claimReward.mockReset();
+  api.purchaseItem.mockReset();
   api.getGame.mockResolvedValue(state());
   api.claimReward.mockResolvedValue(state({ coins: 0 }));
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -224,5 +226,67 @@ describe("GameContext wait minigame", () => {
     await waitFor(() => expect(api.claimReward).toHaveBeenCalledTimes(1));
     expect(result.current.isWaiting).toBe(false);
     expect(result.current.gameState?.coins).toBe(0);
+  });
+});
+
+describe("GameContext shop", () => {
+  const catalog = [
+    {
+      id: "silver-lockpick",
+      name: "Silver Lockpick",
+      description: "A slim pick.",
+      rarity: "uncommon" as const,
+      kind: "tool" as const,
+      price: 20,
+      unique: true,
+      owned: false,
+    },
+  ];
+
+  it("buys an item and applies the returned state without a wait", async () => {
+    api.purchaseItem.mockResolvedValue(
+      state({
+        coins: 5,
+        items: [
+          {
+            id: "item-1",
+            name: "Silver Lockpick",
+            description: "A slim pick.",
+            rarity: "uncommon",
+            kind: "tool",
+          },
+        ],
+        shop: [{ ...catalog[0], owned: true }],
+      }),
+    );
+    const { result } = await renderGame();
+
+    let bought!: boolean;
+    await act(async () => {
+      bought = await result.current.purchaseItem("silver-lockpick");
+    });
+
+    expect(bought).toBe(true);
+    expect(api.purchaseItem).toHaveBeenCalledWith(UUID, "silver-lockpick");
+    expect(result.current.gameState?.coins).toBe(5);
+    expect(result.current.gameState?.items).toHaveLength(1);
+    expect(result.current.gameState?.shop?.[0].owned).toBe(true);
+    expect(result.current.isWaiting).toBe(false);
+  });
+
+  it("reports a rejected purchase without changing the state", async () => {
+    api.purchaseItem.mockRejectedValue(new Error("Not enough coins"));
+    api.getGame.mockResolvedValue(state({ coins: 3, shop: catalog }));
+    const { result } = await renderGame();
+
+    let bought!: boolean;
+    await act(async () => {
+      bought = await result.current.purchaseItem("silver-lockpick");
+    });
+
+    expect(bought).toBe(false);
+    expect(result.current.gameState?.coins).toBe(3);
+    expect(result.current.gameState?.shop?.[0].owned).toBe(false);
+    expect(console.error).toHaveBeenCalled();
   });
 });

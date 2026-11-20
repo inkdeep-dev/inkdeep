@@ -9,12 +9,21 @@ import { InventoryPanel } from '../InventoryPanel';
 import { ItemAutocompleteInput } from '../ItemAutocompleteInput';
 import { RollIndicator } from '../RollIndicator';
 import { RarityBadge } from '../RarityBadge';
+import { ShopDrawer } from '../ShopDrawer';
 import { StatBadge } from '../StatBadge';
 import { StatBlock } from '../StatBlock';
 import { StartOverButton } from '../StartOverButton';
 
 export const AdventureScreen: React.FC = () => {
-  const { gameState, gameMode, makeChoice, nextFloor, startOver, rateLimitedUntil } = useGame();
+  const {
+    gameState,
+    gameMode,
+    makeChoice,
+    nextFloor,
+    purchaseItem,
+    startOver,
+    rateLimitedUntil,
+  } = useGame();
   const [textInput, setTextInput] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -96,7 +105,18 @@ export const AdventureScreen: React.FC = () => {
     <div className={`min-h-screen ${classes.bg} ${classes.font} p-4`}>
       <div className="max-w-4xl mx-auto space-y-6">
         <div className="flex items-center justify-between gap-2">
-          <CoinIndicator coins={gameState.coins ?? 0} className={classes.text} />
+          <div className="flex flex-wrap items-center gap-2">
+            <CoinIndicator coins={gameState.coins ?? 0} className={classes.text} />
+            <ShopDrawer
+              items={gameState.shop ?? []}
+              coins={gameState.coins ?? 0}
+              onPurchase={purchaseItem}
+              className={`${classes.card} ${classes.text}`}
+              textClassName={classes.text}
+              mutedTextClassName={classes.textMuted}
+              buttonClassName={classes.inputButton}
+            />
+          </div>
           <StartOverButton />
         </div>
 

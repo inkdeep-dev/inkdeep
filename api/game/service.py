@@ -22,6 +22,7 @@ from game.core import (
 )
 from game.input import MAX_CHOICE_LENGTH, MAX_HERO_NAME_LENGTH, sanitize_player_text
 from game.rate_limit import current_game_id
+from game.shop import SHOP_CATALOG, find_shop_item
 
 T = TypeVar("T")
 
@@ -39,6 +40,10 @@ class GameStateError(GameServiceError):
 
 
 class GameGenerationError(GameServiceError):
+    pass
+
+
+class ShopItemNotFound(GameServiceError):
     pass
 
 
@@ -371,6 +376,31 @@ class GameService:
         return game
 
     @_serialize_mutation
+    def purchase_item(self, game_id: UUID, item_id: str) -> Game:
+        """Buy one catalog item, deducting coins and granting it together.
+
+        The mutation decorator holds the game lock and rolls the whole state
+        back on failure, so a rejected purchase cannot charge the player or add
+        the item. A second concurrent purchase therefore either sees the new
+        balance or is turned away as already in progress.
+        """
+        game = self._find(game_id)
+        shop_item = find_shop_item(item_id)
+        if shop_item is None:
+            raise ShopItemNotFound("That item is not in the shop")
+        if shop_item.unique and game.player.has_item(shop_item.name):
+            raise GameStateError(f"{shop_item.name} is already in your inventory")
+        if not game.player.spend_coins(shop_item.price):
+            raise GameStateError(
+                f"{shop_item.name} costs {shop_item.price} coins; "
+                f"you have {game.player.coins}"
+            )
+        game.player.add_item(shop_item.to_item())
+        # Purchases are not model calls, so they skip the generation budget.
+        self.repository.save_game(game)
+        return game
+
+    @_serialize_mutation
     def next_floor(self, game_id: UUID) -> Game:
         game = self._find(game_id)
         if game.is_game_complete:
@@ -436,6 +466,10 @@ class GameService:
                     _item_payload(item) for item in game.player.inventory
                 ],
                 "coins": game.player.coins,
+                "shop": [
+                    shop_item.as_dict(owned=game.player.has_item(shop_item.name))
+                    for shop_item in SHOP_CATALOG
+                ],
                 "stats": (
                     {
                         stat: game.player.player_character.stats[stat]

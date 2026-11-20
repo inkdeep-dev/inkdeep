@@ -9,6 +9,7 @@ from game.input import (
     sanitize_player_text,
 )
 from game.randomness import Rarity
+from game.shop import MAX_SHOP_ITEM_ID_LENGTH
 
 StatName = Literal[
     "strength",
@@ -70,12 +71,29 @@ class RewardRequest(ApiModel):
     coins: int = Field(ge=0)
 
 
+class PurchaseRequest(ApiModel):
+    """Buy one shop item by its catalog id."""
+
+    item_id: str = Field(min_length=1, max_length=MAX_SHOP_ITEM_ID_LENGTH)
+
+
 class ItemResponse(ApiModel):
     id: str
     name: str
     description: str = ""
     rarity: Rarity = "common"
     kind: ItemKind = "treasure"
+
+
+class ShopItemResponse(ApiModel):
+    id: str
+    name: str
+    description: str = ""
+    rarity: Rarity = "common"
+    kind: ItemKind = "treasure"
+    price: int
+    unique: bool = True
+    owned: bool = False
 
 
 class RollResponse(ApiModel):
@@ -95,6 +113,7 @@ class GameStateResponse(ApiModel):
     character_description: str = ""
     items: list[ItemResponse] = Field(default_factory=list)
     coins: int = 0
+    shop: list[ShopItemResponse] = Field(default_factory=list)
     max_rerolls: int
     current_rerolls: int
     scenario_option_set_id: str

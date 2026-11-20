@@ -234,6 +234,14 @@ class Player:
         self.coins = max(0, self.coins + max(0, int(amount)))
         return self.coins
 
+    def spend_coins(self, amount: int) -> bool:
+        """Deduct a non-negative amount when the balance covers it."""
+        cost = max(0, int(amount))
+        if self.coins < cost:
+            return False
+        self.coins -= cost
+        return True
+
     def find_item(self, identifier: str) -> Item | None:
         """Find an item by id or case-insensitive name."""
         needle = str(identifier).strip()
