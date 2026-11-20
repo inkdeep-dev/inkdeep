@@ -111,6 +111,10 @@ export const gameApi = {
     return post<GameState>(`/api/games/${uuid}/choice`, { choice });
   },
 
+  claimReward(uuid: string, token: string, coins: number): Promise<GameState> {
+    return post<GameState>(`/api/games/${uuid}/reward`, { token, coins });
+  },
+
   nextFloor(uuid: string): Promise<GameState> {
     return post<GameState>(`/api/games/${uuid}/next-floor`);
   },

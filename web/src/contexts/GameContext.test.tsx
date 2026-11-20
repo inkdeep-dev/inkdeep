@@ -1,0 +1,228 @@
+import { act, renderHook, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { GameProvider, useGame } from "./GameContext";
+import type { GameState } from "../types/game";
+
+const api = vi.hoisted(() => ({
+  createGame: vi.fn(),
+  getGame: vi.fn(),
+  makeChoice: vi.fn(),
+  claimReward: vi.fn(),
+}));
+
+vi.mock("../utils/api", () => ({ gameApi: api }));
+vi.mock("@/hooks/use-toast", () => ({ toast: vi.fn() }));
+
+const UUID = "3f1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+const GAME_ID_STORAGE_KEY = "inkdeep.gameId";
+
+const state = (overrides: Partial<GameState> = {}): GameState => ({
+  uuid: UUID,
+  mode: "fantasy",
+  heroName: "Mira",
+  scenarioDescription: "A monastery above the clouds.",
+  characterDescription: "A patient archivist.",
+  items: [],
+  maxRerolls: 3,
+  currentRerolls: 3,
+  scenarioOptionSetId: "scenarios",
+  characterOptionSetId: "characters",
+  currentFloor: 2,
+  maxFloors: 10,
+  adventureText: "A rusted bridge groans above a bottomless chasm.",
+  options: ["Cross carefully"],
+  isGameComplete: false,
+  coins: 0,
+  ...overrides,
+});
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+const wrapper = ({ children }: { children: ReactNode }) => <GameProvider>{children}</GameProvider>;
+
+/** Render the provider with a resumable game, so mid-game waits have a uuid. */
+async function renderGame() {
+  const view = renderHook(() => useGame(), { wrapper });
+  await waitFor(() => expect(view.result.current.gameState?.uuid).toBe(UUID));
+  return view;
+}
+
+beforeEach(() => {
+  window.sessionStorage.clear();
+  window.sessionStorage.setItem(GAME_ID_STORAGE_KEY, UUID);
+  api.createGame.mockReset();
+  api.getGame.mockReset();
+  api.makeChoice.mockReset();
+  api.claimReward.mockReset();
+  api.getGame.mockResolvedValue(state());
+  api.claimReward.mockResolvedValue(state({ coins: 0 }));
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
+afterEach(() => {
+  window.sessionStorage.clear();
+  vi.restoreAllMocks();
+});
+
+describe("GameContext wait minigame", () => {
+  it("reports a wait while a request is in flight", async () => {
+    const pending = deferred<GameState>();
+    api.makeChoice.mockReturnValue(pending.promise);
+    const { result } = await renderGame();
+
+    let choice!: Promise<boolean>;
+    act(() => {
+      choice = result.current.makeChoice("Cross carefully");
+    });
+    expect(result.current.isWaiting).toBe(true);
+
+    await act(async () => {
+      pending.resolve(state());
+      await choice;
+    });
+
+    expect(result.current.isWaiting).toBe(false);
+  });
+
+  it("banks the coins collected during the wait exactly once", async () => {
+    const pending = deferred<GameState>();
+    api.makeChoice.mockReturnValue(pending.promise);
+    api.claimReward.mockResolvedValue(state({ coins: 3 }));
+    const { result } = await renderGame();
+
+    let choice!: Promise<boolean>;
+    act(() => {
+      choice = result.current.makeChoice("Cross carefully");
+    });
+    act(() => {
+      result.current.collectMinigameCoins(1);
+      result.current.collectMinigameCoins(2);
+    });
+
+    await act(async () => {
+      pending.resolve(state());
+      await choice;
+    });
+
+    await waitFor(() => expect(api.claimReward).toHaveBeenCalledTimes(1));
+    const [uuid, token, coins] = api.claimReward.mock.calls[0];
+    expect(uuid).toBe(UUID);
+    expect(typeof token).toBe("string");
+    expect(token.length).toBeGreaterThan(0);
+    expect(coins).toBe(3);
+
+    await waitFor(() => expect(result.current.gameState?.coins).toBe(3));
+  });
+
+  it("does not call the reward endpoint when nothing was collected", async () => {
+    api.makeChoice.mockResolvedValue(state({ coins: 4 }));
+    const { result } = await renderGame();
+
+    await act(async () => {
+      await result.current.makeChoice("Cross carefully");
+    });
+
+    expect(api.claimReward).not.toHaveBeenCalled();
+    expect(result.current.gameState?.coins).toBe(4);
+  });
+
+  it("still banks coins when the request fails", async () => {
+    const pending = deferred<GameState>();
+    api.makeChoice.mockReturnValue(pending.promise);
+    api.claimReward.mockResolvedValue(state({ coins: 2 }));
+    const { result } = await renderGame();
+
+    let choice!: Promise<boolean>;
+    act(() => {
+      choice = result.current.makeChoice("Cross carefully");
+    });
+    act(() => {
+      result.current.collectMinigameCoins(2);
+    });
+
+    await act(async () => {
+      pending.reject(new Error("model unavailable"));
+      await choice;
+    });
+
+    expect(result.current.isWaiting).toBe(false);
+    await waitFor(() => expect(api.claimReward).toHaveBeenCalledWith(UUID, expect.any(String), 2));
+  });
+
+  it("ignores coins collected while no request is in flight", async () => {
+    api.makeChoice.mockResolvedValue(state());
+    const { result } = await renderGame();
+
+    act(() => {
+      result.current.collectMinigameCoins(5);
+    });
+    await act(async () => {
+      await result.current.makeChoice("Cross carefully");
+    });
+
+    expect(api.claimReward).not.toHaveBeenCalled();
+  });
+
+  it("keeps a newer balance from the game over the claimed one", async () => {
+    const choicePending = deferred<GameState>();
+    const claimPending = deferred<GameState>();
+    api.makeChoice.mockReturnValue(choicePending.promise);
+    api.claimReward.mockReturnValue(claimPending.promise);
+    const { result } = await renderGame();
+
+    let choice!: Promise<boolean>;
+    act(() => {
+      choice = result.current.makeChoice("Cross carefully");
+    });
+    act(() => {
+      result.current.collectMinigameCoins(1);
+    });
+
+    await act(async () => {
+      choicePending.resolve(state({ coins: 9 }));
+      await choice;
+    });
+
+    await waitFor(() => expect(api.claimReward).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      claimPending.resolve(state({ coins: 1 }));
+    });
+
+    expect(result.current.gameState?.coins).toBe(9);
+  });
+
+  it("keeps playing when the reward claim fails", async () => {
+    const pending = deferred<GameState>();
+    api.makeChoice.mockReturnValue(pending.promise);
+    api.claimReward.mockRejectedValue(new Error("rate limited"));
+    const { result } = await renderGame();
+
+    let choice!: Promise<boolean>;
+    act(() => {
+      choice = result.current.makeChoice("Cross carefully");
+    });
+    act(() => {
+      result.current.collectMinigameCoins(1);
+    });
+
+    await act(async () => {
+      pending.resolve(state());
+      await choice;
+    });
+
+    await waitFor(() => expect(api.claimReward).toHaveBeenCalledTimes(1));
+    expect(result.current.isWaiting).toBe(false);
+    expect(result.current.gameState?.coins).toBe(0);
+  });
+});

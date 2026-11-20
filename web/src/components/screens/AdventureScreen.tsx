@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { useGame } from '../../contexts/GameContext';
+import { CoinIndicator } from '../CoinIndicator';
 import { InventoryPanel } from '../InventoryPanel';
 import { ItemAutocompleteInput } from '../ItemAutocompleteInput';
 import { RollIndicator } from '../RollIndicator';
@@ -94,7 +95,8 @@ export const AdventureScreen: React.FC = () => {
   return (
     <div className={`min-h-screen ${classes.bg} ${classes.font} p-4`}>
       <div className="max-w-4xl mx-auto space-y-6">
-        <div className="flex justify-end">
+        <div className="flex items-center justify-between gap-2">
+          <CoinIndicator coins={gameState.coins ?? 0} className={classes.text} />
           <StartOverButton />
         </div>
 
