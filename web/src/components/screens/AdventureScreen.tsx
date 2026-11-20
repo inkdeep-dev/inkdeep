@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { useGame } from '../../contexts/GameContext';
 import { RollIndicator } from '../RollIndicator';
+import { RarityBadge } from '../RarityBadge';
 import { StartOverButton } from '../StartOverButton';
 
 export const AdventureScreen: React.FC = () => {
@@ -119,13 +120,18 @@ export const AdventureScreen: React.FC = () => {
 
         <Card className={`${classes.card} min-w-0 shadow-lg animate-fade-in`}>
           <CardHeader>
-            <CardTitle className={`${classes.text} text-xl`}>
-              {gameState.isGameComplete
-                ? 'Epilogue'
-                : gameState.encounterType === 'combat'
-                  ? 'Combat Encounter'
-                  : 'Story Encounter'}
-            </CardTitle>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle className={`${classes.text} text-xl`}>
+                {gameState.isGameComplete
+                  ? 'Epilogue'
+                  : gameState.encounterType === 'combat'
+                    ? 'Combat Encounter'
+                    : 'Story Encounter'}
+              </CardTitle>
+              {!gameState.isGameComplete && gameState.eventRarity && (
+                <RarityBadge rarity={gameState.eventRarity} className={classes.text} />
+              )}
+            </div>
           </CardHeader>
           <CardContent>
             <p className={`${classes.text} leading-relaxed text-lg break-words`}>

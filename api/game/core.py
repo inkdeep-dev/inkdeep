@@ -140,6 +140,7 @@ class Event(ABC):
         self.difficulty: int = 10
         self.primary_stat: Stat | None = None
         self.roll: RollResult | None = None
+        self.rarity: Rarity = "common"
 
 
 @dataclass
@@ -187,6 +188,16 @@ class Game:
             event.event_id,
         )
         return RandomEngine(seed).roll_d20(modifier=modifier, dc=event.difficulty)
+
+    def event_rarity(self, floor: int | None = None) -> Rarity:
+        """Draw the encounter rarity for a floor from the seeded table.
+
+        One draw per floor keeps the encounter rare or common for its whole
+        lifetime, even if generation has to be retried.
+        """
+        target = max(1, int(self.current_floor if floor is None else floor))
+        seed = derive_seed(self.ensure_rng_seed(), "event-rarity", target)
+        return RandomEngine(seed).choose_rarity(depth=target)
 
     @property
     def n_rerolls(self) -> int:

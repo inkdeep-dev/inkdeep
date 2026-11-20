@@ -89,6 +89,10 @@ export async function chooseCharacter(
   await expect(page.getByRole("heading", { name: `${heroName}'s Adventure` })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Suggested actions:" })).toBeVisible();
   await expect(page.getByText(EVENT_DESCRIPTION)).toBeVisible();
+  // The service draws the rarity, so the test only checks that a known label shows.
+  await expect(page.locator("[data-rarity]")).toHaveText(
+    /Encounter rarity: (Common|Uncommon|Rare|Epic|Legendary)/,
+  );
 }
 
 /** Plays the landing screen up to the first unresolved encounter. */

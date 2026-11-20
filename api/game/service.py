@@ -152,13 +152,15 @@ class GameService:
     def _generate_event(self, game: Game, floor: int | None = None) -> Event:
         scenario = self._require_scenario(game)
         character = self._require_character(game)
+        target_floor = game.current_floor if floor is None else floor
         return self._generate(
             lambda: self.dungeon_master.create_event(
                 scenario=scenario,
                 character=character,
-                floor=game.current_floor if floor is None else floor,
+                floor=target_floor,
                 max_floors=game.max_floors,
                 history=game.event_history,
+                rarity=game.event_rarity(target_floor),
             ),
             "the next encounter",
         )
@@ -277,6 +279,7 @@ class GameService:
                 floor=1,
                 max_floors=game.max_floors,
                 history=[],
+                rarity=game.event_rarity(1),
             ),
             "the first encounter",
         )
@@ -412,5 +415,8 @@ class GameService:
                     else None
                 ),
                 "difficulty": None if is_complete else (event.difficulty if event else None),
+                "eventRarity": None
+                if is_complete
+                else (event.rarity if event else None),
                 "encounterResolved": bool(is_complete or (event and event.event_outcome)),
             }

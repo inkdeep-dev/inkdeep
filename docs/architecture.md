@@ -112,6 +112,7 @@ Important response fields:
 - `scenarioDescription`, `characterDescription`.
 - `scenarios`, `scenarioOptionSetId`, `characters`, `characterOptionSetId`.
 - `adventureText`, `encounterType`, `options`, `encounterResolved`.
+- `eventRarity`, `difficulty`, `lastRoll` — the server draws the encounter rarity (common, uncommon, rare, epic, legendary); rarer encounters raise the difficulty class by 0–4, and the dice roll against that value.
 - `lastChoice`, `lastOutcome`, `lastOutcomeSuccess`, `isGameComplete`.
 
 <!-- coderabbit-ai-generated:v1 -->

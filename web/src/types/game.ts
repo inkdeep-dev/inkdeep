@@ -51,6 +51,7 @@ export interface GameState {
   lastOutcomeSuccess?: boolean;
   lastRoll?: RollResult | null;
   difficulty?: number | null;
+  eventRarity?: Rarity | null;
   encounterResolved?: boolean;
 }
 
