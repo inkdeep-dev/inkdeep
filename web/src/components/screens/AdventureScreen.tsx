@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { useGame } from '../../contexts/GameContext';
+import { RollIndicator } from '../RollIndicator';
 import { StartOverButton } from '../StartOverButton';
 
 export const AdventureScreen: React.FC = () => {
@@ -171,6 +172,12 @@ export const AdventureScreen: React.FC = () => {
                   <h3 className={`text-lg font-semibold ${classes.text}`}>
                     {gameState.lastOutcomeSuccess ? 'Success' : 'Setback'}
                   </h3>
+                  {gameState.lastRoll && (
+                    <RollIndicator
+                      roll={gameState.lastRoll}
+                      className={`${classes.text} mt-2`}
+                    />
+                  )}
                   <p className={`${classes.text} leading-relaxed mt-2 break-words`}>
                     {gameState.lastOutcome}
                   </p>

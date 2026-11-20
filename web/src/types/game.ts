@@ -18,6 +18,15 @@ export interface GameOptions {
   heroName: string;
 }
 
+export interface RollResult {
+  die: number;
+  modifier: number;
+  total: number;
+  dc: number;
+  success: boolean;
+  critical: boolean;
+}
+
 export interface GameState {
   uuid: string;
   mode: GameMode;
@@ -40,6 +49,8 @@ export interface GameState {
   lastOutcome?: string;
   lastChoice?: string;
   lastOutcomeSuccess?: boolean;
+  lastRoll?: RollResult | null;
+  difficulty?: number | null;
   encounterResolved?: boolean;
 }
 

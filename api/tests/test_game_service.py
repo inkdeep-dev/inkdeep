@@ -29,7 +29,8 @@ def test_game_service_completes_full_adventure(game_service: GameService) -> Non
 
     game = game_service.make_choice(game.game_id, "Cross carefully")
     assert game.current_event is not None
-    assert game.current_event.event_success is True
+    assert game.current_event.roll is not None
+    assert game.current_event.event_success is game.current_event.roll.success
     assert game.current_event.event_outcome is not None
     assert game.current_event in game.event_history
 

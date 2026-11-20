@@ -6,6 +6,7 @@ values produced here are the ones the API persists and the UI displays.
 
 from __future__ import annotations
 
+import hashlib
 import math
 import random
 from dataclasses import dataclass
@@ -49,6 +50,17 @@ def parse_rarity(value: object) -> Rarity | None:
 def clamp_dc(dc: int) -> int:
     """Clamp a difficulty class to the supported range."""
     return max(MIN_DC, min(MAX_DC, int(dc)))
+
+
+def derive_seed(seed: int, *parts: object) -> int:
+    """Derive a stable sub-seed for one roll or draw.
+
+    Hashing keeps the stream reproducible across processes without storing
+    generator state in the game snapshot.
+    """
+    material = ":".join([str(seed), *(str(part) for part in parts)])
+    digest = hashlib.sha256(material.encode()).digest()
+    return int.from_bytes(digest[:8], "big")
 
 
 def weighted_choice(rng: random.Random, weights: Mapping[T, float]) -> T:
@@ -100,6 +112,22 @@ class RollResult:
             "success": self.success,
             "critical": self.critical,
         }
+
+    @property
+    def verdict(self) -> str:
+        """Short label for the outcome, including natural 1s and 20s."""
+        if self.die == 20:
+            return "critical success"
+        if self.die == 1:
+            return "critical failure"
+        return "success" if self.success else "failure"
+
+    def describe(self) -> str:
+        """Plain-language sentence the model can narrate around."""
+        return (
+            f"d20 rolled {self.die} {self.modifier:+d} = {self.total} against DC {self.dc}: "
+            f"{self.verdict}."
+        )
 
 
 class RandomEngine:

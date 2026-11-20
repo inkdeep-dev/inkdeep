@@ -29,7 +29,9 @@ test("recovers from a generation failure and retries successfully", async ({ pag
 
   await expect(page.getByText("Action Failed", { exact: true })).toBeVisible();
   await expect(page.getByText(PROVIDER_ERROR, { exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Success" })).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: /^(Success|Setback)$/ }),
+  ).toHaveCount(0);
 
   // The encounter stays playable and the typed action is preserved for the retry.
   await expect(page.getByRole("heading", { name: "Suggested actions:" })).toBeVisible();

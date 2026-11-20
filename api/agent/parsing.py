@@ -1,5 +1,6 @@
 import json
 import re
+from dataclasses import dataclass
 from typing import Any
 
 
@@ -75,14 +76,41 @@ def parse_string_list(
     return strings[:expected]
 
 
-def parse_event(text: str) -> tuple[str, str, list[str]]:
+def _coerce_difficulty(value: object) -> int | None:
+    """Read a difficulty hint, ignoring anything that is not a plain number."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    if isinstance(value, str):
+        try:
+            return int(value.strip())
+        except ValueError:
+            return None
+    return None
+
+
+@dataclass(frozen=True)
+class ParsedEvent:
+    """Event payload as returned by the model, before the service validates it."""
+
+    description: str
+    event_type: str
+    options: list[str]
+    difficulty: int | None = None
+    stat: str | None = None
+
+
+def parse_event(text: str) -> ParsedEvent:
     try:
         data = extract_json(text)
     except ValueError:
         description = _strip_code_fences(text)
         if not description:
             raise ValueError("Model response did not contain an event")
-        return description, "text", []
+        return ParsedEvent(description=description, event_type="text", options=[])
 
     if not isinstance(data, dict):
         raise ValueError("Event response must be a JSON object")
@@ -105,7 +133,16 @@ def parse_event(text: str) -> tuple[str, str, list[str]]:
     if event_type == "combat" and not options:
         options = ["Attack", "Defend", "Try something clever"]
 
-    return description.strip(), event_type, options
+    raw_stat = data.get("stat") or data.get("primary_stat") or data.get("primaryStat")
+    stat = raw_stat.strip().lower() if isinstance(raw_stat, str) and raw_stat.strip() else None
+
+    return ParsedEvent(
+        description=description.strip(),
+        event_type=event_type,
+        options=options,
+        difficulty=_coerce_difficulty(data.get("difficulty")),
+        stat=stat,
+    )
 
 
 class _ResolutionObject(dict):
