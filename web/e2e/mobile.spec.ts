@@ -33,14 +33,16 @@ test("mobile smoke: setup and one action stay reachable at 390x844", async ({ pa
   await expect(act).toBeDisabled();
 
   await suggestedAction.click();
-  await expectOutcome(page);
+  await expectOutcome(page, ENCOUNTER_OPTIONS[1]);
 
   const nextFloor = page.getByRole("button", { name: "Continue to Next Floor" });
   await expect(nextFloor).toBeInViewport();
   await nextFloor.click();
 
+  // Floor two is a story encounter: the free-form box replaces the options.
   await expect(page.getByText("Floor 2 of 10")).toBeVisible();
-  await expect(page.getByRole("button", { name: ENCOUNTER_OPTIONS[0] })).toBeEnabled();
+  await expect(page.getByRole("heading", { name: "Story Encounter" })).toBeVisible();
+  await expect(ownActionInput(page)).toBeEnabled();
   await expectNoHorizontalOverflow(page);
 
   // The hero sheet stays collapsed on small screens so the action controls fit

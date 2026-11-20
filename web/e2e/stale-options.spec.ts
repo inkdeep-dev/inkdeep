@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import {
   ENCOUNTER_OPTIONS,
   GAME_ID_STORAGE_KEY,
-  OUTCOME_TEXT,
+  OUTCOME_PATTERN,
   expectOutcome,
   reachEncounter,
 } from "./helpers";
@@ -31,7 +31,7 @@ test("recovers from a stale option set without duplicating the encounter", async
 
     // The first tab resolves the encounter.
     await page.getByRole("button", { name: ENCOUNTER_OPTIONS[0] }).click();
-    await expectOutcome(page);
+    await expectOutcome(page, ENCOUNTER_OPTIONS[0]);
 
     // The second tab still holds the old option set, so the API rejects it.
     await stalePage.getByRole("button", { name: ENCOUNTER_OPTIONS[0] }).click();
@@ -45,7 +45,7 @@ test("recovers from a stale option set without duplicating the encounter", async
     await expect(
       stalePage.getByRole("heading", { name: /^(Success|Setback)$/ }),
     ).toHaveCount(1);
-    await expect(stalePage.getByText(OUTCOME_TEXT)).toHaveCount(1);
+    await expect(stalePage.getByText(OUTCOME_PATTERN)).toHaveCount(1);
     for (const option of ENCOUNTER_OPTIONS) {
       await expect(stalePage.getByRole("button", { name: option })).toHaveCount(0);
     }
@@ -54,7 +54,7 @@ test("recovers from a stale option set without duplicating the encounter", async
     // Exactly one outcome was recorded; the rejected choice did not add an event.
     const snapshot = await (await request.get(`/api/games/${uuid}`)).json();
     expect(snapshot.encounterResolved).toBe(true);
-    expect(snapshot.lastOutcome).toBe(OUTCOME_TEXT);
+    expect(snapshot.lastOutcome).toMatch(OUTCOME_PATTERN);
     expect(snapshot.currentFloor).toBe(1);
 
     // Both tabs can continue the recovered adventure.
