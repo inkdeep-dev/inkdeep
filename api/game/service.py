@@ -6,7 +6,7 @@ from functools import wraps
 from typing import Callable, TypeVar
 from uuid import UUID
 
-from agent.clients import ModelClientError
+from agent.clients import ModelClientError, ModelConfigurationError
 from agent.dungeon_master import DungeonMaster
 from agent.request_context import check_generation_budget
 from agent.settings import get_settings
@@ -41,6 +41,21 @@ class GameStateError(GameServiceError):
 
 class GameGenerationError(GameServiceError):
     pass
+
+
+# Appended to configuration and authentication failures so the player knows
+# where the fix lives. It names settings, never secret values.
+MODEL_CONFIG_HINT = (
+    "Check the model settings in api/.env: set OPENAI_API_KEY (and OPENAI_BASE_URL) "
+    "or GOOGLE_API_KEY, or set INK_DEEP_MODEL=fake to play without a provider."
+)
+
+
+def _generation_message(label: str, error: Exception) -> str:
+    message = f"Could not generate {label}: {error}"
+    if isinstance(error, ModelConfigurationError):
+        return f"{message}. {MODEL_CONFIG_HINT}"
+    return message
 
 
 class ShopItemNotFound(GameServiceError):
@@ -130,7 +145,7 @@ class GameService:
             return operation()
         except (ModelClientError, ValueError) as exc:
             self.logger.exception("Generation failed during %s", label)
-            raise GameGenerationError(f"Could not generate {label}: {exc}") from exc
+            raise GameGenerationError(_generation_message(label, exc)) from exc
 
     def _find(self, game_id: UUID) -> Game:
         try:
