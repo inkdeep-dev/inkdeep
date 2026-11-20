@@ -99,3 +99,30 @@ jobs:
 
       - name: Run browser smoke test
         run: pnpm test:e2e
+
+  compose:
+    name: compose
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and start stack
+        run: docker compose up --build --wait
+
+      - name: Smoke test
+        run: |
+          curl --fail --silent --show-error http://localhost:8080/ > /dev/null
+          response="$(curl --fail --silent --show-error \
+            --header 'Content-Type: application/json' \
+            --data '{"mode":"fantasy","heroName":"Compose CI"}' \
+            http://localhost:8080/api/games)"
+          printf '%s' "$response" | python3 -c 'import json, sys; game = json.load(sys.stdin); assert game["heroName"] == "Compose CI"; assert len(game["scenarios"]) == 3'
+
+      - name: Show logs
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Stop stack
+        if: always()
+        run: docker compose down --volumes

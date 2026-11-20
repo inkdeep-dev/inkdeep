@@ -14,7 +14,7 @@ The project has a FastAPI backend in `api/` and a React/Vite frontend in `web/`.
 
 ## Quick start
 
-Prerequisites: Python 3.11/3.12 with `uv`, Node.js 24 with `pnpm`, and either an `OPENAI_API_KEY`/`GOOGLE_API_KEY` or `INK_DEEP_MODEL=fake`.
+For the local setup, prerequisites are Python 3.11/3.12 with `uv`, Node.js 24 with `pnpm`, and either an `OPENAI_API_KEY`/`GOOGLE_API_KEY` or `INK_DEEP_MODEL=fake`.
 
 ```bash
 cd api
@@ -36,6 +36,17 @@ Open `http://localhost:8080`. Vite proxies `/api` to `http://127.0.0.1:8000`; in
 Set `INK_DEEP_MODEL=fake` for a deterministic, credential-free local model. See [Development](docs/development.md#fake-model) for failure-mode controls.
 
 If the uv-managed Python fails with an SSL initialization error, prefix the API command with `OPENSSL_CONF=/dev/null`.
+
+### Run with Docker Compose
+
+Docker Compose runs a static web image and the API without local Python or Node. The stack uses the fake model by default and persists games in a named volume.
+
+```bash
+cp compose.env.example .env
+docker compose up --build
+```
+
+Open `http://localhost:8080`. Nginx serves the frontend and proxies `/api` to the API, so no CORS setup is needed. Use `docker compose down` to stop the stack and `docker compose down -v` to also delete saved games. See [Development](docs/development.md#run-with-docker-compose) for provider and reset details.
 
 ## Layout
 
@@ -83,7 +94,7 @@ pnpm test:e2e
 - Model calls are guarded by per-process session, per-game, and optional daily limits. The limiter resets on restart and does not coordinate across workers; the client-supplied `X-Session-ID` is not a security boundary.
 - `api/pyproject.toml` is the active Python dependency definition.
 - `api/requirements.txt` is preserved from the source snapshot; its `generativeai` entry is legacy.
-- `api/Dockerfile` is preserved from the source snapshot and is not used. Its `app.main:app` command is known to be broken.
+- `compose.yaml` builds the API and a static nginx-served frontend. The API image runs as a non-root user; web `/api` requests are proxied to the API. The stack defaults to the fake model and SQLite in a named volume, and is still a single-instance local setup with no authentication.
 - The frontend uses pnpm. Playwright runs one browser smoke test against the fake model; broader journey coverage is still planned.
 
 ## AI-assisted development
