@@ -3,6 +3,8 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
+from game.randomness import Rarity, parse_rarity
+
 
 def _strip_code_fences(text: str) -> str:
     cleaned = text.strip()
@@ -101,6 +103,7 @@ class ParsedEvent:
     options: list[str]
     difficulty: int | None = None
     stat: str | None = None
+    rarity: Rarity | None = None
 
 
 def parse_event(text: str) -> ParsedEvent:
@@ -136,12 +139,16 @@ def parse_event(text: str) -> ParsedEvent:
     raw_stat = data.get("stat") or data.get("primary_stat") or data.get("primaryStat")
     stat = raw_stat.strip().lower() if isinstance(raw_stat, str) and raw_stat.strip() else None
 
+    # The model may suggest a rarity; the service still draws the real one.
+    raw_rarity = data.get("rarity") or data.get("event_rarity") or data.get("eventRarity")
+
     return ParsedEvent(
         description=description.strip(),
         event_type=event_type,
         options=options,
         difficulty=_coerce_difficulty(data.get("difficulty")),
         stat=stat,
+        rarity=parse_rarity(raw_rarity),
     )
 
 

@@ -71,8 +71,23 @@ EVENT_GENERATION_JSON = (
     "that reflects how hard the encounter is; telegraph genuinely deadly encounters with a "
     'high value. Set "stat" to the ability the encounter mainly tests (one of "strength", '
     '"dexterity", "constitution", "intelligence", "wisdom", "charisma") or null. '
+    "The system also gives you the encounter rarity; let it shape the stakes and strangeness. "
     "Do not include markdown fences or any other text."
 )
+
+# How much each rarity should shape the encounter the model writes.
+EVENT_RARITY_GUIDANCE: dict[str, str] = {
+    "common": (
+        "an everyday encounter: mundane hazards, small stakes, familiar ground"
+    ),
+    "uncommon": "an encounter with a twist that interrupts the ordinary",
+    "rare": "a rare encounter: strange, memorable, and harder than usual",
+    "epic": "an epic encounter: a landmark moment with real danger and a real reward",
+    "legendary": (
+        "a legendary encounter the hero will retell for years, with grave danger "
+        "and a prize to match"
+    ),
+}
 
 # Determine event success
 DETERMINE_EVENT_SUCCESS = (

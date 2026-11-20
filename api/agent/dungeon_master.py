@@ -12,6 +12,7 @@ from agent.prompts import (
     DETERMINE_EVENT_SUCCESS,
     EPILOGUE_GENERATION,
     EVENT_GENERATION_JSON,
+    EVENT_RARITY_GUIDANCE,
     EVENT_SCHEMA,
     FUNNY_MODE,
     RESOLUTION_SCHEMA,
@@ -36,7 +37,7 @@ from agent.safety import (
     is_meta_instruction,
 )
 from game.core import Character, Event, Scenario, coerce_stat
-from game.randomness import RollResult, clamp_dc
+from game.randomness import RARITY_DC_BONUS, Rarity, RollResult, clamp_dc, parse_rarity
 from game.rate_limit import reserve_model_call
 
 T = TypeVar("T")
@@ -262,6 +263,7 @@ class DungeonMaster:
         floor: int = 1,
         max_floors: int = 10,
         history: list[Event] | None = None,
+        rarity: Rarity = "common",
     ) -> Event:
         """
         Creates an event for the game based on the current scenario and character.
@@ -270,13 +272,17 @@ class DungeonMaster:
         :param floor: The current floor number.
         :param max_floors: The total number of floors.
         :param history: Recent resolved events for continuity.
+        :param rarity: The rarity the service drew for this floor.
         :return: An Event object with the generated event description.
         """
+        event_rarity = parse_rarity(rarity) or "common"
         prompt = guard_prompt(
             EVENT_GENERATION_JSON
             + f"\nScenario: {untrusted_block('scenario', scenario.scenario_description)}"
             + f"\nHero: {untrusted_block('hero', character.character_description)}"
             + f"\nFloor: {floor} of {max_floors}"
+            + f"\nEncounter rarity: {event_rarity} — "
+            + EVENT_RARITY_GUIDANCE[event_rarity]
             + self._event_history_text(history)
         )
         payload = self._generate_parsed(
@@ -286,6 +292,7 @@ class DungeonMaster:
             schema=EVENT_SCHEMA,
         )
         event = Event()
+        event.rarity = event_rarity
         if is_meta_instruction(payload.description):
             self.logger.warning(
                 "Rejected unsafe model output",
@@ -306,7 +313,11 @@ class DungeonMaster:
             for option in payload.options
         ]
         # The model only hints at difficulty; the service keeps it in range.
-        event.difficulty = clamp_dc(payload.difficulty if payload.difficulty is not None else 10)
+        base_difficulty = clamp_dc(
+            payload.difficulty if payload.difficulty is not None else 10
+        )
+        # Rarer encounters are harder; the bonus is applied by the service.
+        event.difficulty = clamp_dc(base_difficulty + RARITY_DC_BONUS[event_rarity])
         event.primary_stat = coerce_stat(payload.stat)
         return event
 

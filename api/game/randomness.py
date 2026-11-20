@@ -32,6 +32,15 @@ RARITY_WEIGHTS: Final[dict[Rarity, int]] = {
     "legendary": 1,
 }
 
+# Rarer encounters are harder: the bonus raises the encounter's difficulty class.
+RARITY_DC_BONUS: Final[dict[Rarity, int]] = {
+    "common": 0,
+    "uncommon": 1,
+    "rare": 2,
+    "epic": 3,
+    "legendary": 4,
+}
+
 MIN_DC = 5
 MAX_DC = 20
 
@@ -162,12 +171,19 @@ class RandomEngine:
     def rarity_weights(depth: int) -> dict[Rarity, float]:
         """Weights for the current floor.
 
-        Deliberately flat for the first version; deeper floors can shift the
-        distribution here without touching callers.
+        Deeper floors slowly shift the odds away from everyday encounters
+        toward the rare end of the table.
         """
         if depth < 1:
             raise ValueError("depth must be at least 1")
-        return dict(RARITY_WEIGHTS)
+        steps = min(depth - 1, 9)
+        return {
+            "common": max(20, 60 - 4 * steps),
+            "uncommon": 25,
+            "rare": 10 + 2 * steps,
+            "epic": 4 + steps,
+            "legendary": 1 + steps / 2,
+        }
 
     def choose_rarity(
         self,

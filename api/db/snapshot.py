@@ -2,7 +2,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from game.core import Character, Event, Game, Item, Player, Scenario, coerce_stat
-from game.randomness import RollResult
+from game.randomness import RollResult, parse_rarity
 
 SNAPSHOT_VERSION = 1
 
@@ -102,6 +102,7 @@ def _event_to_dict(event: Event) -> dict[str, Any]:
         "event_outcome": event.event_outcome,
         "difficulty": event.difficulty,
         "primary_stat": event.primary_stat,
+        "rarity": event.rarity,
         "roll": event.roll.as_dict() if event.roll is not None else None,
     }
 
@@ -117,6 +118,7 @@ def _event_from_dict(data: dict[str, Any]) -> Event:
     event.event_outcome = data.get("event_outcome")
     event.difficulty = int(data.get("difficulty", 10))
     event.primary_stat = coerce_stat(data.get("primary_stat"))
+    event.rarity = parse_rarity(data.get("rarity")) or "common"
     event.roll = _roll_from_dict(data.get("roll"))
     return event
 
