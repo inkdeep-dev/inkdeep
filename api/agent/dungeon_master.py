@@ -7,7 +7,7 @@ from agent.parsing import (
     ParsedReward,
     parse_character_options,
     parse_event,
-    parse_resolution,
+    parse_resolution_detail,
     parse_string_list,
 )
 from agent.prompts import (
@@ -390,10 +390,10 @@ class DungeonMaster:
             + f"\nDice: {roll.describe()}"
             + f"\nPlayer Action: {untrusted_block('player_action', player_prompt)}"
         )
-        _, outcome = self._generate_parsed(
+        parsed = self._generate_parsed(
             prompt,
             phase="action resolution",
-            parser=parse_resolution,
+            parser=parse_resolution_detail,
             schema=RESOLUTION_SCHEMA,
         )
         event.player_input = player_prompt
@@ -401,10 +401,12 @@ class DungeonMaster:
         # The dice decide the result; the model only narrates it.
         event.event_success = roll.success
         event.event_outcome = self._safe_text(
-            outcome,
+            parsed.outcome,
             phase="action resolution",
             fallback=SAFE_OUTCOME_FALLBACK,
         )
+        # Damage is only a proposal; the service clamps and applies it.
+        event.damage = parsed.damage
         return event
 
     def create_epilogue(

@@ -66,9 +66,12 @@ class FakeModel(ModelClient):
         success: bool = True,
         delay_ms: int = DEFAULT_FAKE_DELAY_MS,
         fail_mode: str = DEFAULT_FAKE_FAIL_MODE,
+        damage: int = 0,
     ) -> None:
         if delay_ms < 0:
             raise ModelConfigurationError("Fake model delay must not be negative")
+        if damage < 0:
+            raise ModelConfigurationError("Fake model damage must not be negative")
         normalized_fail_mode = fail_mode.strip().lower()
         if normalized_fail_mode not in VALID_FAKE_FAIL_MODES:
             raise ModelConfigurationError(
@@ -79,6 +82,7 @@ class FakeModel(ModelClient):
         self.success = success
         self.delay_ms = delay_ms
         self.fail_mode = normalized_fail_mode
+        self.damage = damage
 
     def get_response(self, prompt: str) -> str:
         self.calls.append(prompt)
@@ -119,6 +123,7 @@ class FakeModel(ModelClient):
                 {
                     "success": self.success,
                     "outcome": "The bridge holds, but something answers from below.",
+                    "damage": self.damage,
                 }
             )
         if "determine the outcome of an event" in lowered:

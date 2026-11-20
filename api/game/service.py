@@ -247,11 +247,13 @@ class GameService:
         game.scenario = scenario
         game.scenario_options = []
         game.player.player_character = None
+        game.player.health = None
         game.character_options = characters
         game.current_floor = 1
         game.current_event = None
         game.event_history = []
         game.is_game_complete = False
+        game.is_game_over = False
         game.epilogue = None
         game.turn_count = 0
         return self._save(game)
@@ -297,11 +299,13 @@ class GameService:
             "the first encounter",
         )
         game.player.player_character = character
+        game.player.reset_health()
         game.character_options = []
         game.current_floor = 1
         game.current_event = event
         game.event_history = []
         game.is_game_complete = False
+        game.is_game_over = False
         game.epilogue = None
         game.turn_count = 0
         return self._save(game)
@@ -311,6 +315,8 @@ class GameService:
         game = self._find(game_id)
         if game.is_game_complete:
             raise GameStateError("The adventure is already complete")
+        if game.is_game_over:
+            raise GameStateError("The adventure is over")
         if game.turn_count >= self.max_turns:
             raise GameStateError(
                 "This adventure has reached its turn limit. Start a new adventure."
@@ -346,7 +352,10 @@ class GameService:
         game.current_event = event
         game.event_history.append(event)
         game.turn_count += 1
+        # Loot is resolved before the outcome can end the run, so a fatal event
+        # still honours the reward it proposed.
         self._grant_reward(game, event)
+        game.apply_event_damage(event)
         return self._save(game)
 
     @staticmethod
@@ -385,6 +394,8 @@ class GameService:
         balance or is turned away as already in progress.
         """
         game = self._find(game_id)
+        if game.is_game_over:
+            raise GameStateError("The adventure is over")
         shop_item = find_shop_item(item_id)
         if shop_item is None:
             raise ShopItemNotFound("That item is not in the shop")
@@ -405,6 +416,8 @@ class GameService:
         game = self._find(game_id)
         if game.is_game_complete:
             raise GameStateError("The adventure is already complete")
+        if game.is_game_over:
+            raise GameStateError("The adventure is over")
         if game.current_event is None:
             raise GameStateError("There is no active encounter")
         if game.current_event.event_outcome is None:
@@ -438,6 +451,14 @@ class GameService:
             character_options = game.character_options
             event = game.current_event
             is_complete = game.is_game_complete
+            # A defeat is terminal too: the encounter shows no further options.
+            is_terminal = is_complete or game.is_game_over
+            max_health = game.player.max_health
+            health = (
+                game.player.health
+                if game.player.health is not None
+                else max_health
+            )
             return {
                 "uuid": str(game.game_id),
                 "mode": game.mode,
@@ -466,6 +487,9 @@ class GameService:
                     _item_payload(item) for item in game.player.inventory
                 ],
                 "coins": game.player.coins,
+                "health": health,
+                "maxHealth": max_health,
+                "isGameOver": game.is_game_over,
                 "shop": [
                     shop_item.as_dict(owned=game.player.has_item(shop_item.name))
                     for shop_item in SHOP_CATALOG
@@ -483,10 +507,10 @@ class GameService:
                 "adventureText": game.epilogue
                 if is_complete
                 else (event.event_description if event else None),
-                "encounterType": None if is_complete else (event.event_type if event else None),
-                "options": [] if is_complete else (list(event.options) if event else []),
+                "encounterType": None if is_terminal else (event.event_type if event else None),
+                "options": [] if is_terminal else (list(event.options) if event else []),
                 "optionStats": (
-                    [] if is_complete else (list(event.option_stats) if event else [])
+                    [] if is_terminal else (list(event.option_stats) if event else [])
                 ),
                 "isGameComplete": is_complete,
                 "lastOutcome": None if is_complete else (event.event_outcome if event else None),

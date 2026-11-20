@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { useGame } from '../../contexts/GameContext';
 import { CoinIndicator } from '../CoinIndicator';
+import { HealthIndicator } from '../HealthIndicator';
 import { InventoryPanel } from '../InventoryPanel';
 import { ItemAutocompleteInput } from '../ItemAutocompleteInput';
 import { RollIndicator } from '../RollIndicator';
@@ -107,6 +108,11 @@ export const AdventureScreen: React.FC = () => {
         <div className="flex items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <CoinIndicator coins={gameState.coins ?? 0} className={classes.text} />
+            <HealthIndicator
+              health={gameState.health ?? 0}
+              maxHealth={gameState.maxHealth ?? 0}
+              className={classes.text}
+            />
             <ShopDrawer
               items={gameState.shop ?? []}
               coins={gameState.coins ?? 0}

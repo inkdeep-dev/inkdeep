@@ -142,6 +142,53 @@ def stat_modifier(value: int) -> int:
     return (int(value) - 10) // 2
 
 
+# Health stays a small, readable pool rather than a large hit-point bag. The
+# constitution modifier nudges it by a couple of points either way.
+HEALTH_BASE = 6
+MIN_MAX_HEALTH = 4
+MAX_MAX_HEALTH = 10
+# One event can only ever cost a few points, so a run of bad rolls cannot erase
+# the hero in a single turn.
+MAX_DAMAGE_PER_EVENT = 3
+
+
+def derive_max_health(stats: dict[Stat, int] | None) -> int:
+    """Derive the hero's health pool from their constitution score."""
+    constitution = DEFAULT_STAT_VALUE
+    if isinstance(stats, dict):
+        constitution = _coerce_stat_value(stats.get("constitution", DEFAULT_STAT_VALUE))
+    health = HEALTH_BASE + stat_modifier(constitution)
+    return max(MIN_MAX_HEALTH, min(MAX_MAX_HEALTH, health))
+
+
+def clamp_damage(
+    value: object,
+    *,
+    current_health: int,
+    max_health: int,
+) -> int:
+    """Clamp a proposed amount of damage to a safe, survivable range.
+
+    The model only proposes damage. The service owns the numbers: nothing
+    negative, nothing above the per-event cap, never more than the hero has
+    left, and never lethal while the hero is at full health.
+    """
+    if isinstance(value, bool):
+        return 0
+    try:
+        damage = int(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return 0
+
+    current = max(0, int(current_health))
+    maximum = max(0, int(max_health))
+    damage = max(0, min(MAX_DAMAGE_PER_EVENT, damage))
+    damage = min(damage, current)
+    if current >= maximum:
+        damage = min(damage, max(0, maximum - 1))
+    return damage
+
+
 # Wait-time minigames pay a few coins per round. The server never trusts the
 # claimed amount, so the cap is the only thing keeping the balance sane.
 MAX_REWARD_COINS = 50
@@ -224,6 +271,35 @@ class Player:
     player_id: uuid.UUID = field(default_factory=uuid.uuid4)
     inventory: list[Item] = field(default_factory=list)
     coins: int = 0
+    # ``None`` means "not established yet"; the snapshot shows a full pool for
+    # a chosen hero, and older snapshots load without a health field.
+    health: int | None = None
+
+    @property
+    def max_health(self) -> int:
+        """The full health pool implied by the chosen character's stats."""
+        if self.player_character is None:
+            return 0
+        return derive_max_health(self.player_character.stats)
+
+    def reset_health(self) -> int:
+        """Restore the hero to full health, e.g. when a character is chosen."""
+        self.health = self.max_health
+        return self.health
+
+    def apply_damage(self, amount: object) -> int:
+        """Apply clamped damage and return how much was actually taken."""
+        if self.player_character is None:
+            return 0
+        maximum = self.max_health
+        current = maximum if self.health is None else max(0, min(maximum, self.health))
+        applied = clamp_damage(
+            amount,
+            current_health=current,
+            max_health=maximum,
+        )
+        self.health = current - applied
+        return applied
 
     def add_item(self, item: Item) -> Item:
         self.inventory.append(item)
@@ -280,6 +356,9 @@ class Event(ABC):
         # Candidate loot proposed by the model. The service decides whether it
         # drops and draws its final rarity when the encounter is resolved.
         self.reward: Item | None = None
+        # Damage the model proposed for this outcome. The service clamps it and
+        # stores the amount actually applied.
+        self.damage: int = 0
 
     def stat_for_option(self, choice: str) -> Stat | None:
         """Return the ability a suggested option tests, if any.
@@ -316,6 +395,9 @@ class Game:
     event_history: list[Event] = field(default_factory=list)
     is_game_complete: bool = False
     epilogue: str | None = None
+    # A terminal defeat state. Unlike completion it is not a win, but both stop
+    # the game from accepting further actions.
+    is_game_over: bool = False
     game_id: uuid.UUID = field(default_factory=uuid.uuid4)
     rng_seed: int | None = None
     reward_tokens: list[str] = field(default_factory=list)
@@ -337,6 +419,18 @@ class Game:
         if amount:
             self.player.add_coins(amount)
         return amount
+
+    def apply_event_damage(self, event: Event) -> int:
+        """Clamp the event's proposed damage, apply it, and flag defeat.
+
+        The event keeps the amount actually taken so the history and snapshot
+        do not echo a number the model invented.
+        """
+        applied = self.player.apply_damage(event.damage)
+        event.damage = applied
+        if self.player.health == 0 and self.player.player_character is not None:
+            self.is_game_over = True
+        return applied
 
     def ensure_rng_seed(self) -> int:
         """Return the game's random seed, creating one for older sessions."""

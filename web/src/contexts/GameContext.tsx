@@ -55,6 +55,9 @@ function newWaitToken(): string {
 }
 
 function screenForGameState(game: GameState): GameContextType['currentScreen'] {
+  if (game.isGameOver) {
+    return 'defeat';
+  }
   if (game.isGameComplete || game.characterDescription) {
     return 'adventure';
   }
@@ -427,6 +430,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (generation !== gameGeneration.current) return false;
       applyGameState(updatedState);
       setRateLimitedUntil(null);
+      // A fatal outcome ends the run; the defeat screen replaces the actions.
+      if (updatedState.isGameOver) {
+        setCurrentScreen('defeat');
+      }
       return true;
     } catch (error) {
       if (generation !== gameGeneration.current) return false;

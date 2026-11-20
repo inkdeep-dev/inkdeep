@@ -113,6 +113,9 @@ class GameStateResponse(ApiModel):
     character_description: str = ""
     items: list[ItemResponse] = Field(default_factory=list)
     coins: int = 0
+    health: int = 0
+    max_health: int = 0
+    is_game_over: bool = False
     shop: list[ShopItemResponse] = Field(default_factory=list)
     max_rerolls: int
     current_rerolls: int

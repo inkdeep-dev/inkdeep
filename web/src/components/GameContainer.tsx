@@ -8,6 +8,7 @@ import { LoadingScreen } from './screens/LoadingScreen';
 import { ScenarioScreen } from './screens/ScenarioScreen';
 import { CharacterScreen } from './screens/CharacterScreen';
 import { AdventureScreen } from './screens/AdventureScreen';
+import { DefeatScreen } from './screens/DefeatScreen';
 
 export const GameContainer: React.FC = () => {
   const { currentScreen, gameMode } = useGame();
@@ -32,6 +33,8 @@ export const GameContainer: React.FC = () => {
         return <CharacterScreen />;
       case 'adventure':
         return <AdventureScreen />;
+      case 'defeat':
+        return <DefeatScreen />;
       default:
         return <LandingScreen />;
     }
