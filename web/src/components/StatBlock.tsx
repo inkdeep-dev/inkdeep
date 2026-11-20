@@ -6,18 +6,25 @@ import { formatModifier } from '../utils/rolls';
 interface StatBlockProps {
   stats: Stats;
   className?: string;
+  /** Column classes for the score grid, so narrow panels can show fewer per row. */
+  layoutClassName?: string;
 }
 
 /**
  * Compact readout of the selected hero's six ability scores.
  *
- * Each entry names the ability, its score, and the d20 modifier the score
- * grants, so the player can see why a tagged action rolled the way it did.
+ * Each entry names the ability, its score, and the bonus that score grants on
+ * a twenty-sided check. The bonus is labelled `d20` so it is not mistaken for
+ * an equipment effect, and stays visible instead of being a bare `(−1)`.
  */
-export const StatBlock: React.FC<StatBlockProps> = ({ stats, className = '' }) => (
+export const StatBlock: React.FC<StatBlockProps> = ({
+  stats,
+  className = '',
+  layoutClassName = 'grid-cols-3 sm:grid-cols-6',
+}) => (
   <dl
     aria-label="Ability scores"
-    className={`grid grid-cols-3 gap-2 sm:grid-cols-6 ${className}`.trim()}
+    className={`grid gap-2 ${layoutClassName} ${className}`.trim()}
   >
     {readStats(stats).map(({ stat, value }) => (
       <div
@@ -25,12 +32,14 @@ export const StatBlock: React.FC<StatBlockProps> = ({ stats, className = '' }) =
         className="rounded-md border border-current px-2 py-1 text-center"
         title={statDescription(stat)}
       >
-        <dt className="text-[10px] font-semibold uppercase tracking-wide">
+        <dt className="break-words text-[10px] font-semibold uppercase leading-tight tracking-wide">
           {statLabel(stat)}
         </dt>
-        <dd className="text-sm font-bold">
-          <span data-stat-value={stat}>{value}</span>{' '}
-          <span className="text-xs font-normal">({formatModifier(statModifier(value))})</span>
+        <dd className="text-sm font-bold" data-stat-value={stat}>
+          {value}
+        </dd>
+        <dd className="text-[10px] font-normal" title="Bonus on twenty-sided die checks">
+          d20 {formatModifier(statModifier(value))}
         </dd>
       </div>
     ))}

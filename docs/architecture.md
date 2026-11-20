@@ -30,8 +30,8 @@ The browser owns presentation and screen navigation. The API owns game state and
 - `src/pages/Index.tsx` mounts the game.
 - `src/contexts/GameContext.tsx` holds `gameState`, `gameMode`, and `currentScreen`. It calls `gameApi` and advances screens after successful responses.
 - `src/components/GameContainer.tsx` renders one of `LandingScreen`, `SetupScreen`, `LoadingScreen`, `ScenarioScreen`, `CharacterScreen`, `AdventureScreen`, or `DefeatScreen`.
-- `src/components/InventoryPanel.tsx` is the collapsible inventory on the adventure screen; `src/components/ItemAutocompleteInput.tsx` suggests owned item names while the player types an action.
-- `src/components/StatBlock.tsx` lists the selected hero's six ability scores and their d20 modifiers. It sits inside a collapsed `Ability scores` toggle so the action controls stay above the fold on small screens; `src/components/StatBadge.tsx` names the ability a suggested option checks.
+- `src/components/HeroSheet.tsx` combines the hero's ability scores and inventory in one panel. On `lg` and wider it is always expanded in the adventure sidebar; below that, both sections sit behind a single `Hero sheet` toggle that starts collapsed, so the encounter and its actions stay above the fold. `src/components/InventoryList.tsx` renders the items without a toggle, and `src/components/ItemAutocompleteInput.tsx` suggests owned item names while the player types an action.
+- `src/components/StatBlock.tsx` lists six ability scores with their scores and a labelled `d20 +N` roll bonus, and is used both per hero option on the character screen and in the hero sheet; `src/components/StatBadge.tsx` names the ability a suggested option checks.
 - `src/minigames/` holds wait-time minigames. `registry.ts` lists every game and rotates through them, so the host never names one directly; `FallingCoins.tsx` is the first entry.
 - `src/components/MinigameHost.tsx` shows the active minigame as a fixed overlay after an adventure action has been in flight for 700 ms, closes it when the request ends or after the game's own duration, and offers Skip. Setup requests (creating the game, rerolls, and scenario or character selection) do not start a minigame. `src/components/CoinIndicator.tsx` shows the coin balance on the adventure screen.
 - `src/components/ShopDrawer.tsx` is the shop drawer opened beside the coin balance. It renders the server catalog with prices, rarity, and owned state, disables unaffordable entries, asks for confirmation, and refuses to send a second purchase while one is in flight.
@@ -128,7 +128,7 @@ Important response fields:
 
 - `uuid`, `mode`, `heroName`, `currentFloor`, `maxFloors`, `maxRerolls`, `currentRerolls`.
 - `scenarioDescription`, `characterDescription`.
-- `scenarios`, `scenarioOptionSetId`, `characters`, `characterOptionSetId`.
+- `scenarios`, `scenarioOptionSetId`, `characters`, `characterOptionSetId`; `characterStats` holds the ability scores for each hero option, aligned by index with `characters`, so the choice can be compared before selecting.
 - `stats` — the selected hero's ability scores (`strength`, `dexterity`, `constitution`, `intelligence`, `wisdom`, `charisma`); `null` before a hero is chosen.
 - `adventureText`, `encounterType`, `options`, `optionStats`, `encounterResolved`. `options` stays a list of strings; `optionStats` is aligned by index and uses `null` for untagged options or free-text events.
 - `eventRarity`, `difficulty`, `lastRoll` — the server draws the encounter rarity (common, uncommon, rare, epic, legendary); rarer encounters raise the difficulty class by 0–4, and the dice roll against that value.

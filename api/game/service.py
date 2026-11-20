@@ -498,6 +498,12 @@ class GameService:
                     character.character_description or ""
                     for character in character_options
                 ],
+                # Ability scores per option, index-aligned with "characters", so
+                # the player can compare builds before choosing a hero.
+                "characterStats": [
+                    {stat: character.stats[stat] for stat in STATS}
+                    for character in character_options
+                ],
                 "items": [
                     _item_payload(item) for item in game.player.inventory
                 ],

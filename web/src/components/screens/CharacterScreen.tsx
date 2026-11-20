@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useGame } from '../../contexts/GameContext';
 import { StartOverButton } from '../StartOverButton';
+import { StatBlock } from '../StatBlock';
 import { Dice1 } from 'lucide-react';
 
 export const CharacterScreen: React.FC = () => {
@@ -33,8 +34,8 @@ export const CharacterScreen: React.FC = () => {
         text: 'text-fantasy-text',
         textMuted: 'text-fantasy-textMuted',
         font: 'fantasy-font',
-        button: 'bg-fantasy-primary hover:bg-fantasy-primary/80',
-        rerollButton: 'border-fantasy-accent text-fantasy-text hover:bg-fantasy-accent'
+        button: 'bg-fantasy-primaryStrong text-white hover:brightness-95',
+        rerollButton: 'border-fantasy-primary/60 bg-transparent text-fantasy-text hover:bg-fantasy-primary/25 hover:text-white'
       };
     } else {
       return {
@@ -43,8 +44,8 @@ export const CharacterScreen: React.FC = () => {
         text: 'text-fun-text',
         textMuted: 'text-fun-textMuted',
         font: 'fun-font',
-        button: 'bg-fun-primary hover:bg-fun-primary/80',
-        rerollButton: 'border-fun-accent text-fun-text hover:bg-fun-accent'
+        button: 'bg-fun-primaryStrong text-white hover:brightness-95',
+        rerollButton: 'border-fun-primary/60 bg-transparent text-fun-text hover:bg-fun-primary/20 hover:text-fun-text'
       };
     }
   };
@@ -111,31 +112,41 @@ export const CharacterScreen: React.FC = () => {
 
         {/* Characters */}
         <div className="grid gap-6 md:grid-cols-3">
-          {gameState.characters.map((character, index) => (
-            <Card
-              key={index}
-              className={`${classes.card} min-w-0 hover:scale-105 transition-all duration-300 cursor-pointer animate-fade-in shadow-lg`}
-              style={{ animationDelay: `${index * 0.2}s` }}
-            >
-              <CardHeader>
-                <CardTitle className={`${classes.text} text-lg`}>
-                  Hero Option {index + 1}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <p className={`${classes.text} leading-relaxed text-sm break-words`}>
-                  {character}
-                </p>
-                <Button
-                  onClick={() => selectCharacter(index)}
-                  disabled={isRateLimited}
-                  className={`w-full ${classes.button} text-white transition-all duration-300`}
-                >
-                  Become This Hero
-                </Button>
-              </CardContent>
-            </Card>
-          ))}
+          {gameState.characters.map((character, index) => {
+            const optionStats = gameState.characterStats?.[index];
+            return (
+              <Card
+                key={index}
+                className={`${classes.card} min-w-0 hover:scale-105 transition-all duration-300 cursor-pointer animate-fade-in shadow-lg`}
+                style={{ animationDelay: `${index * 0.2}s` }}
+              >
+                <CardHeader>
+                  <CardTitle className={`${classes.text} text-lg`}>
+                    Hero Option {index + 1}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <p className={`${classes.text} leading-relaxed text-sm break-words`}>
+                    {character}
+                  </p>
+                  {optionStats && (
+                    <StatBlock
+                      stats={optionStats}
+                      className={classes.text}
+                      layoutClassName="grid-cols-2"
+                    />
+                  )}
+                  <Button
+                    onClick={() => selectCharacter(index)}
+                    disabled={isRateLimited}
+                    className={`w-full ${classes.button} text-white transition-all duration-300`}
+                  >
+                    Become This Hero
+                  </Button>
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       </div>
     </div>

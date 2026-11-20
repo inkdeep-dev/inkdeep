@@ -69,6 +69,9 @@ export default {
 					surface: '#1a1a2e',
 					accent: '#16213e',
 					primary: '#8b5cf6',
+					// Darker violet reserved for filled controls: white text on the
+					// primary hue is only 4.23:1, just under WCAG AA.
+					primaryStrong: '#6d28d9',
 					secondary: '#fbbf24',
 					text: '#e5e7eb',
 					textMuted: '#9ca3af'
@@ -79,6 +82,9 @@ export default {
 					surface: '#ffffff',
 					accent: '#fbbf24',
 					primary: '#f59e0b',
+					// Amber dark enough for white label text (5.02:1); the primary
+					// hue itself only reaches 2.1:1 against white.
+					primaryStrong: '#b45309',
 					secondary: '#ec4899',
 					text: '#374151',
 					textMuted: '#6b7280'

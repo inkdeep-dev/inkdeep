@@ -26,8 +26,8 @@ export const DefeatScreen: React.FC = () => {
           text: 'text-fantasy-text',
           textMuted: 'text-fantasy-textMuted',
           font: 'fantasy-font',
-          button: 'bg-fantasy-primary hover:bg-fantasy-primary/80',
-          outline: 'border-fantasy-accent text-fantasy-text hover:bg-fantasy-accent',
+          button: 'bg-fantasy-primaryStrong text-white hover:brightness-95',
+          outline: 'border-fantasy-primary/60 bg-transparent text-fantasy-text hover:bg-fantasy-primary/25 hover:text-white',
         }
       : {
           bg: 'bg-fun-gradient',
@@ -35,8 +35,8 @@ export const DefeatScreen: React.FC = () => {
           text: 'text-fun-text',
           textMuted: 'text-fun-textMuted',
           font: 'fun-font',
-          button: 'bg-fun-primary hover:bg-fun-primary/80',
-          outline: 'border-fun-accent text-fun-text hover:bg-fun-accent',
+          button: 'bg-fun-primaryStrong text-white hover:brightness-95',
+          outline: 'border-fun-primary/60 bg-transparent text-fun-text hover:bg-fun-primary/20 hover:text-fun-text',
         };
 
   const items = gameState.items ?? [];

@@ -123,6 +123,7 @@ class GameStateResponse(ApiModel):
     character_option_set_id: str
     scenarios: list[str] = Field(default_factory=list)
     characters: list[str] = Field(default_factory=list)
+    character_stats: list[dict[StatName, int]] = Field(default_factory=list)
     stats: dict[StatName, int] | None = None
     current_floor: int
     max_floors: int

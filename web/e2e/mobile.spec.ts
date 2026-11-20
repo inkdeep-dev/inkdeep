@@ -43,11 +43,13 @@ test("mobile smoke: setup and one action stay reachable at 390x844", async ({ pa
   await expect(page.getByRole("button", { name: ENCOUNTER_OPTIONS[0] })).toBeEnabled();
   await expectNoHorizontalOverflow(page);
 
-  // Ability scores stay collapsed so the action controls fit above the fold.
+  // The hero sheet stays collapsed on small screens so the action controls fit
+  // above the fold, and both sections open from the same toggle.
   const statList = page.locator('dl[aria-label="Ability scores"]');
   await expect(statList).toBeHidden();
-  await page.getByText("Ability scores").click();
+  await page.getByText("Hero sheet").click();
   await expect(statList).toBeVisible();
   await expect(statList).toContainText("Strength");
+  await expect(page.getByText(/^Inventory \(\d+\)$/)).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });

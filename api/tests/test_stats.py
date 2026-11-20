@@ -376,6 +376,33 @@ def client(game_service: GameService) -> TestClient:
         app.dependency_overrides.clear()
 
 
+def test_api_exposes_per_option_character_stats(client: TestClient) -> None:
+    created = client.post("/api/games", json={"heroName": "Mira"}).json()
+
+    # Hero options only exist once a scenario has been chosen.
+    assert created["characters"] == []
+    assert created["characterStats"] == []
+
+    body = client.post(
+        f"/api/games/{created['uuid']}/select-scenario",
+        json={"index": 0, "optionSetId": created["scenarioOptionSetId"]},
+    ).json()
+
+    assert len(body["characterStats"]) == len(body["characters"])
+    assert body["characterStats"][1]["dexterity"] == CHARACTER_STATS[1]["dexterity"]
+    assert body["characterStats"][2]["strength"] == CHARACTER_STATS[2]["strength"]
+    # Canonical ability order, so the UI can render options side by side.
+    assert list(body["characterStats"][0]) == list(STATS)
+
+    body = client.post(
+        f"/api/games/{created['uuid']}/select-character",
+        json={"index": 0, "optionSetId": body["characterOptionSetId"]},
+    ).json()
+
+    assert body["characters"] == []
+    assert body["characterStats"] == []
+
+
 def test_api_exposes_stats_in_camel_case(client: TestClient) -> None:
     created = client.post("/api/games", json={"heroName": "Mira"}).json()
     game_id = created["uuid"]
