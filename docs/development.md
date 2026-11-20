@@ -112,9 +112,11 @@ The fake is a test double, not a storyteller. It derives each payload from the p
 
 - Scenario options rotate through a fixed pool, so a reroll returns a different set while an identical prompt in a fresh instance returns the same set.
 - Encounters cycle one scene per floor (`Floor: N of M`), alternating combats with three `optionStats`-tagged actions and story scenes with no options, so consecutive floors differ.
-- Resolutions read the `Dice:` verdict in the prompt: success costs no health, and a critical failure proposes bounded damage. Each outcome echoes the player's action when the prompt includes it.
+- Resolutions read the `Dice:` verdict in the prompt: success costs no health, an ordinary failure proposes one point, and a critical failure proposes the per-event cap. Each outcome echoes the player's action when the prompt includes it.
 
 Because it is fixed, fake-mode playtests cannot judge prose quality, scene variety beyond the small pool, or model-driven balance. Use a real provider for that. `INK_DEEP_FAKE_DELAY_MS` adds latency to each call, and `INK_DEEP_FAKE_FAIL_MODE` can force `timeout`, `invalid-json`, `http-500`, or `http-502` failures to exercise error handling.
+
+Failed actions always cost health, so an unseeded ten-floor fake run dies often enough to make the Playwright happy path flaky. The e2e API is therefore started with `INK_DEEP_RNG_SEED` set to a fixed value (`web/playwright.config.ts`), which makes every game replay the same dice, loot, and encounter ids. Pick a new seed there if the pinned one starts losing a hero after a fake-model change.
 
 ## Configuration
 
@@ -123,6 +125,7 @@ Because it is fixed, fake-mode playtests cannot judge prose quality, scene varie
 | `INK_DEEP_MODEL` | `auto` | `auto`, `openai`, `gemini`, or `fake`; fake needs no key and is for local/CI only |
 | `INK_DEEP_FAKE_DELAY_MS` | `0` | Milliseconds added to each fake model call |
 | `INK_DEEP_FAKE_FAIL_MODE` | `none` | `none`, `timeout`, `invalid-json`, `http-500`, or `http-502` |
+| `INK_DEEP_RNG_SEED` | unset | Fixed seed for dice, loot, rarity, and encounter ids; unset keeps per-game randomness. Used by the e2e fake API |
 | `OPENAI_API_KEY` | unset | Preferred provider when present |
 | `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Must be HTTPS, or HTTP on loopback only |
 | `OPENAI_MODEL` | `gpt-4o-mini` | Chat-completions model |

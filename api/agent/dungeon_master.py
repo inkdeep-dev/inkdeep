@@ -154,10 +154,18 @@ class DungeonMaster:
         lines = []
         for event in recent:
             outcome = event.event_outcome or "unresolved"
-            lines.append(
+            entry = (
                 f"- {untrusted_block('event', event.event_description)} "
                 f"Outcome: {untrusted_block('outcome', outcome)}"
             )
+            # The player's own words carry forward, so a later scene can pay
+            # off what the hero actually did.
+            if event.player_input:
+                entry += (
+                    f" Player action: "
+                    f"{untrusted_block('player_action', event.player_input)}"
+                )
+            lines.append(entry)
         return "\nRecent events:\n" + "\n".join(lines)
 
     def _scenario_from_description(
@@ -377,6 +385,7 @@ class DungeonMaster:
         player_prompt: str,
         roll: RollResult,
         items: list[Item] | None = None,
+        history: list[Event] | None = None,
     ) -> Event:
         stat_note = f"\nPrimary ability: {event.primary_stat}" if event.primary_stat else ""
         prompt = guard_prompt(
@@ -387,6 +396,7 @@ class DungeonMaster:
             + f"\nEncounter type: {event.event_type}"
             + stat_note
             + self._inventory_text(items)
+            + self._event_history_text(history)
             + f"\nDice: {roll.describe()}"
             + f"\nPlayer Action: {untrusted_block('player_action', player_prompt)}"
         )

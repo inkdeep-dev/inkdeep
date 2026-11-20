@@ -135,6 +135,7 @@ class GameStateResponse(ApiModel):
     last_outcome: str | None = None
     last_choice: str | None = None
     last_outcome_success: bool | None = None
+    last_damage: int | None = None
     last_roll: RollResponse | None = None
     difficulty: int | None = None
     event_rarity: Rarity | None = None

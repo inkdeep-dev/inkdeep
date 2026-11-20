@@ -150,6 +150,12 @@ MAX_MAX_HEALTH = 10
 # One event can only ever cost a few points, so a run of bad rolls cannot erase
 # the hero in a single turn.
 MAX_DAMAGE_PER_EVENT = 3
+# A failed check always costs the hero health: the outcome says the action had
+# a price, so the service guarantees it instead of trusting a model to remember.
+# An ordinary failure costs one point, and a critical failure costs more while
+# staying under the per-event cap.
+FAILURE_DAMAGE_FLOOR = 1
+CRITICAL_FAILURE_DAMAGE_FLOOR = 2
 
 
 def derive_max_health(stats: dict[Stat, int] | None) -> int:
@@ -375,6 +381,23 @@ class Event(ABC):
         return None
 
 
+def damage_floor(event: "Event") -> int:
+    """Return the minimum damage an event's outcome must cost the hero.
+
+    Success is free. A plain failure costs one point, and a critical failure
+    costs more; the model may propose a higher number, and ``clamp_damage``
+    still caps it.
+    """
+    if event.event_success is not False:
+        return 0
+    roll = event.roll
+    if roll is not None and roll.verdict == "critical failure":
+        return CRITICAL_FAILURE_DAMAGE_FLOOR
+    # A resolved failure with no roll on record (an older snapshot) still cost
+    # the hero something.
+    return FAILURE_DAMAGE_FLOOR
+
+
 @dataclass
 class Game:
     """
@@ -423,10 +446,17 @@ class Game:
     def apply_event_damage(self, event: Event) -> int:
         """Clamp the event's proposed damage, apply it, and flag defeat.
 
-        The event keeps the amount actually taken so the history and snapshot
-        do not echo a number the model invented.
+        The service owns the floor: a success never costs health, and a failure
+        always costs at least ``damage_floor(event)`` no matter what the model
+        proposed. The event keeps the amount actually taken so the history and
+        snapshot do not echo a number the model invented.
         """
-        applied = self.player.apply_damage(event.damage)
+        proposed = event.damage
+        if event.event_success:
+            proposed = 0
+        else:
+            proposed = max(proposed, damage_floor(event))
+        applied = self.player.apply_damage(proposed)
         event.damage = applied
         if self.player.health == 0 and self.player.player_character is not None:
             self.is_game_over = True

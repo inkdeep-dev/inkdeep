@@ -269,9 +269,9 @@ class FakeModel(ModelClient):
             # still clamps it to the per-event cap.
             damage = self.damage
         else:
-            # By default only a critical failure hurts the hero, so a long fake
-            # playtest stays survivable without hiding the damage path.
-            damage = 1 if verdict == "critical failure" else 0
+            # A failed action always costs health; a critical failure proposes
+            # the per-event cap. The service enforces its own floor anyway.
+            damage = 3 if verdict == "critical failure" else 1
         return {
             "success": success,
             "outcome": self._outcome(self._player_action(prompt), success),
@@ -285,14 +285,16 @@ class FakeModel(ModelClient):
 
     @staticmethod
     def _player_action(prompt: str) -> str | None:
-        match = _PLAYER_ACTION_PATTERN.search(prompt)
-        if not match:
+        # Recent history also carries `player_action` blocks, and the action
+        # being resolved comes last.
+        matches = _PLAYER_ACTION_PATTERN.findall(prompt)
+        if not matches:
             return None
         # The prompt JSON-encodes the action inside the block, so undo that.
         try:
-            action = json.loads(match.group(1))
+            action = json.loads(matches[-1])
         except ValueError:
-            action = match.group(1)
+            action = matches[-1]
         return action.strip() if isinstance(action, str) and action.strip() else None
 
     @staticmethod

@@ -2,6 +2,9 @@ import random
 
 import pytest
 
+from agent.dungeon_master import DungeonMaster
+from agent.fake import FakeModel
+from db.repository import InMemoryRepository
 from db.snapshot import game_from_dict, game_to_dict
 from game.core import Game
 from game.randomness import (
@@ -172,3 +175,49 @@ def test_snapshot_without_seed_restores_none() -> None:
     restored = game_from_dict(payload)
 
     assert restored.rng_seed is None
+
+
+def _seeded_service(seed: int | None) -> GameService:
+    return GameService(
+        repository=InMemoryRepository(),
+        dungeon_master=DungeonMaster(FakeModel()),
+        max_floors=3,
+        max_rerolls=1,
+        rng_seed=seed,
+    )
+
+
+def _first_floor(service: GameService) -> tuple[str, object]:
+    game = service.create_game("fantasy", "Mira")
+    snapshot = service.snapshot(game)
+    service.select_scenario(game.game_id, 0, snapshot["scenarioOptionSetId"])
+    snapshot = service.snapshot(game)
+    service.select_character(game.game_id, 0, snapshot["characterOptionSetId"])
+    event = game.current_event
+    assert event is not None
+    event_id = str(event.event_id)
+    service.make_choice(game.game_id, "Cross carefully")
+    assert game.current_event is not None
+    return event_id, game.current_event.roll
+
+
+def test_fixed_seed_replays_the_same_run() -> None:
+    first_id, first_roll = _first_floor(_seeded_service(160))
+    second_id, second_roll = _first_floor(_seeded_service(160))
+
+    assert first_id == second_id
+    assert first_roll == second_roll
+
+
+def test_seeded_games_start_from_the_configured_seed() -> None:
+    service = _seeded_service(160)
+    game = service.create_game("fantasy", "Mira")
+
+    assert game.rng_seed == 160
+
+
+def test_unseeded_games_keep_random_encounter_ids() -> None:
+    first_id, _ = _first_floor(_seeded_service(None))
+    second_id, _ = _first_floor(_seeded_service(None))
+
+    assert first_id != second_id

@@ -1,6 +1,7 @@
 import hashlib
 import json
 import logging
+import uuid
 from copy import deepcopy
 from functools import wraps
 from typing import Callable, TypeVar
@@ -116,6 +117,7 @@ class GameService:
         max_rerolls: int = 3,
         max_turns: int = 40,
         max_action_length: int = MAX_CHOICE_LENGTH,
+        rng_seed: int | None = None,
     ) -> None:
         self.repository = repository
         self.dungeon_master = dungeon_master
@@ -123,6 +125,9 @@ class GameService:
         self.max_rerolls = max_rerolls
         self.max_turns = max_turns
         self.max_action_length = max_action_length
+        # A fixed seed makes a whole run reproducible; ``None`` keeps the
+        # per-game random seed production uses.
+        self.rng_seed = rng_seed
 
     @classmethod
     def build(
@@ -138,6 +143,7 @@ class GameService:
             max_rerolls=settings.max_rerolls,
             max_turns=settings.max_turns,
             max_action_length=settings.max_action_length,
+            rng_seed=settings.rng_seed,
         )
 
     def _generate(self, operation: Callable[[], T], label: str) -> T:
@@ -181,7 +187,7 @@ class GameService:
         scenario = self._require_scenario(game)
         character = self._require_character(game)
         target_floor = game.current_floor if floor is None else floor
-        return self._generate(
+        event = self._generate(
             lambda: self.dungeon_master.create_event(
                 scenario=scenario,
                 character=character,
@@ -192,6 +198,29 @@ class GameService:
             ),
             "the next encounter",
         )
+        self._pin_event_id(game, event, target_floor)
+        return event
+
+    def _pin_event_id(self, game: Game, event: Event, floor: int) -> None:
+        """Derive a stable event id when the service runs on a fixed seed.
+
+        Rolls and loot draw their sub-seed from the event id, so a random uuid
+        would keep a seeded run from being reproducible. Production keeps the
+        uuid; seeded runs derive it from the state that produced the encounter.
+        """
+        if self.rng_seed is None:
+            return
+        material = ":".join(
+            [
+                str(game.ensure_rng_seed()),
+                "event",
+                str(floor),
+                str(len(game.event_history)),
+                str(game.turn_count),
+                event.event_description or "",
+            ]
+        )
+        event.event_id = uuid.uuid5(uuid.NAMESPACE_OID, material)
 
     def create_game(self, mode: str, hero_name: str) -> Game:
         if mode not in {"fantasy", "fun"}:
@@ -215,7 +244,10 @@ class GameService:
             max_rerolls=self.max_rerolls,
             scenario_options=scenarios,
         )
-        game.ensure_rng_seed()
+        if self.rng_seed is not None:
+            game.rng_seed = self.rng_seed
+        else:
+            game.ensure_rng_seed()
         return self._save(game)
 
     def get_game(self, game_id: UUID) -> Game:
@@ -323,6 +355,7 @@ class GameService:
         game.is_game_over = False
         game.epilogue = None
         game.turn_count = 0
+        self._pin_event_id(game, event, 1)
         return self._save(game)
 
     @_serialize_mutation
@@ -361,6 +394,7 @@ class GameService:
                 player_prompt=player_choice,
                 roll=roll,
                 items=list(game.player.inventory),
+                history=game.event_history,
             ),
             "the action outcome",
         )
@@ -539,6 +573,11 @@ class GameService:
                 "lastOutcomeSuccess": None
                 if is_complete
                 else (event.event_success if event else None),
+                "lastDamage": (
+                    event.damage
+                    if not is_complete and event and event.event_outcome
+                    else None
+                ),
                 "lastRoll": (
                     event.roll.as_dict()
                     if not is_complete and event and event.roll is not None

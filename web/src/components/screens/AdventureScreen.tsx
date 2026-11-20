@@ -52,6 +52,7 @@ export const AdventureScreen: React.FC = () => {
         textMuted: 'text-fantasy-textMuted',
         font: 'fantasy-font',
         button: 'bg-fantasy-primaryStrong text-white hover:brightness-95',
+        damage: 'text-amber-200',
         inputButton: 'border-fantasy-primary/60 bg-transparent text-fantasy-text hover:bg-fantasy-primary/25 hover:text-white'
       };
     } else {
@@ -62,6 +63,7 @@ export const AdventureScreen: React.FC = () => {
         textMuted: 'text-fun-textMuted',
         font: 'fun-font',
         button: 'bg-fun-primaryStrong text-white hover:brightness-95',
+        damage: 'text-amber-700',
         inputButton: 'border-fun-primary/60 bg-transparent text-fun-text hover:bg-fun-primary/20 hover:text-fun-text'
       };
     }
@@ -231,6 +233,14 @@ export const AdventureScreen: React.FC = () => {
                     <p className={`${classes.text} leading-relaxed mt-2 break-words`}>
                       {gameState.lastOutcome}
                     </p>
+                    {typeof gameState.lastDamage === 'number' && gameState.lastDamage > 0 && (
+                      <p
+                        role="status"
+                        className={`mt-2 text-sm font-medium ${classes.damage}`}
+                      >
+                        Lost {gameState.lastDamage} health.
+                      </p>
+                    )}
                   </div>
                   <div className="text-center">
                     <Button

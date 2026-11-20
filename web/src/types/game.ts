@@ -79,6 +79,8 @@ export interface GameState {
   lastOutcome?: string;
   lastChoice?: string;
   lastOutcomeSuccess?: boolean;
+  /** Health the last resolved action cost; null until an action resolves. */
+  lastDamage?: number | null;
   lastRoll?: RollResult | null;
   difficulty?: number | null;
   eventRarity?: Rarity | null;

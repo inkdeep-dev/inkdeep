@@ -28,6 +28,9 @@ export default defineConfig({
         INK_DEEP_STORAGE: "memory",
         INK_DEEP_FAKE_DELAY_MS: "0",
         RATE_LIMIT_ENABLED: "false",
+        // A fixed seed makes the dice, loot, and encounter ids identical on
+        // every run, so a full adventure cannot die to an unlucky roll.
+        INK_DEEP_RNG_SEED: "160",
       },
     },
     {

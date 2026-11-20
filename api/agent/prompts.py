@@ -121,10 +121,12 @@ ACTION_RESOLUTION = (
     "Write a short dramatic outcome in one to three sentences that follows logically from "
     "the scenario, hero, encounter, action, and roll. A failure must fail forward: the story "
     "still advances through a cost, a complication, or an alternate path. On a critical "
-    "success or failure, lean into the drama without killing the hero outright. Only propose "
-    "damage for a critical failure or an explicitly dangerous choice; most outcomes deal "
-    "none. Damage is a small integer from 0 to 3, and the game service clamps it before it "
-    "is applied. Return only a JSON object with the keys \"success\" (true or false, "
+    "success or failure, lean into the drama without killing the hero outright. A "
+    "success never costs health, so propose damage 0. A failed action always costs the "
+    "hero something: propose 1 for an ordinary failure, and 2 or 3 for a critical "
+    "failure or an explicitly dangerous choice. Damage is a small integer from 0 to 3, "
+    "and the game service enforces the minimum and clamps the rest before it is "
+    "applied. Return only a JSON object with the keys \"success\" (true or false, "
     'matching the roll), "outcome" (the narrative), and "damage" (the small integer). '
     "Do not include markdown fences or any other text."
 )

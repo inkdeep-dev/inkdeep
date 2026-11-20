@@ -80,6 +80,8 @@ def test_settings_load_fake_model_options(monkeypatch) -> None:
         ("INK_DEEP_FAKE_DELAY_MS", "-1", "must be a non-negative integer"),
         ("INK_DEEP_FAKE_DELAY_MS", "soon", "must be a non-negative integer"),
         ("INK_DEEP_FAKE_FAIL_MODE", "explode", "INK_DEEP_FAKE_FAIL_MODE must be one of"),
+        ("INK_DEEP_RNG_SEED", "-3", "INK_DEEP_RNG_SEED must be a non-negative integer"),
+        ("INK_DEEP_RNG_SEED", "soon", "INK_DEEP_RNG_SEED must be a non-negative integer"),
     ],
 )
 def test_settings_reject_invalid_model_options(monkeypatch, name, value, message) -> None:
@@ -90,3 +92,25 @@ def test_settings_reject_invalid_model_options(monkeypatch, name, value, message
             get_settings()
     finally:
         get_settings.cache_clear()
+
+
+def test_settings_load_a_fixed_seed(monkeypatch) -> None:
+    monkeypatch.setenv("INK_DEEP_RNG_SEED", "160")
+    get_settings.cache_clear()
+    try:
+        settings = get_settings()
+    finally:
+        get_settings.cache_clear()
+
+    assert settings.rng_seed == 160
+
+
+def test_settings_leave_the_seed_random_by_default(monkeypatch) -> None:
+    monkeypatch.delenv("INK_DEEP_RNG_SEED", raising=False)
+    get_settings.cache_clear()
+    try:
+        settings = get_settings()
+    finally:
+        get_settings.cache_clear()
+
+    assert settings.rng_seed is None

@@ -19,7 +19,7 @@ from agent.prompts import (
     SCENARIO_OPTIONS_GENERATION,
 )
 from agent.settings import Settings
-from game.core import STAT_BUDGET, STATS
+from game.core import MAX_DAMAGE_PER_EVENT, STAT_BUDGET, STATS
 
 
 def make_settings(**overrides) -> Settings:
@@ -76,12 +76,14 @@ def test_fake_model_repeats_prompt_derived_payloads() -> None:
     ):
         assert model.get_response(prompt) == model.get_response(prompt)
     assert model.calls == [
-        call for prompt in (
+        call
+        for prompt in (
             CHARACTER_OPTIONS_GENERATION,
             EVENT_GENERATION_JSON,
             ACTION_RESOLUTION,
             EPILOGUE_GENERATION,
-        ) for call in (prompt, prompt)
+        )
+        for call in (prompt, prompt)
     ]
 
 
@@ -165,9 +167,7 @@ def test_fake_model_success_echoes_the_action_and_proposes_no_damage(
 ) -> None:
     action = "Sprint across the swaying planks"
 
-    resolution = json.loads(
-        FakeModel(damage=2).get_response(_resolution_prompt(verdict, action))
-    )
+    resolution = json.loads(FakeModel(damage=2).get_response(_resolution_prompt(verdict, action)))
 
     assert resolution["success"] is True
     assert action in resolution["outcome"]
@@ -188,27 +188,42 @@ def test_fake_model_failure_differs_from_success_and_can_deal_damage() -> None:
     assert failure["damage"] == 2
 
 
-def test_fake_model_plain_failure_fails_forward_without_damage() -> None:
+def test_fake_model_echoes_the_current_action_not_a_history_one() -> None:
+    earlier = "Cross carefully"
+    current = "Offer the ferryman a coin"
+    prompt = (
+        f"{ACTION_RESOLUTION}\n"
+        "Recent events:\n"
+        f'- <event>"A rusted bridge groans above a chasm."</event> '
+        f'Outcome: <outcome>"The hero crosses."</outcome> '
+        f"Player action: <player_action>{json.dumps(earlier)}</player_action>\n"
+        f"Dice: d20 rolled 12 +0 = 12 against DC 10: success.\n"
+        f"Player Action: <player_action>{json.dumps(current)}</player_action>"
+    )
+
+    resolution = json.loads(FakeModel().get_response(prompt))
+
+    assert current in resolution["outcome"]
+    assert earlier not in resolution["outcome"]
+
+
+def test_fake_model_plain_failure_costs_health() -> None:
     action = "Wait and listen"
 
-    resolution = json.loads(
-        FakeModel().get_response(_resolution_prompt("failure", action))
-    )
+    resolution = json.loads(FakeModel().get_response(_resolution_prompt("failure", action)))
 
     assert resolution["success"] is False
     assert action in resolution["outcome"]
-    assert resolution["damage"] == 0
+    assert resolution["damage"] == 1
 
 
-def test_fake_model_critical_failure_proposes_damage() -> None:
+def test_fake_model_critical_failure_costs_more() -> None:
     resolution = json.loads(
-        FakeModel().get_response(
-            _resolution_prompt("critical failure", "Prise the gate open")
-        )
+        FakeModel().get_response(_resolution_prompt("critical failure", "Prise the gate open"))
     )
 
     assert resolution["success"] is False
-    assert resolution["damage"] == 1
+    assert resolution["damage"] == MAX_DAMAGE_PER_EVENT
 
 
 def test_fake_model_honours_an_explicit_damage_override() -> None:
