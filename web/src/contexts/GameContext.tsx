@@ -446,6 +446,37 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [gameState, recoverGame, handleRateLimit, isRateLimitActive, withWait, applyGameState]);
 
+  const purchaseItem = useCallback(async (itemId: string) => {
+    if (!gameState) return false;
+    const generation = gameGeneration.current;
+
+    try {
+      // Purchases never call the model, so they skip the minigame host.
+      const updatedState = await gameApi.purchaseItem(gameState.uuid, itemId);
+      if (generation !== gameGeneration.current) return false;
+      applyGameState(updatedState);
+      const bought = updatedState.shop?.find((item) => item.id === itemId);
+      toast({
+        title: 'Purchase Complete',
+        description: bought
+          ? `${bought.name} is now in your inventory.`
+          : 'The item is now in your inventory.',
+      });
+      return true;
+    } catch (error) {
+      if (generation !== gameGeneration.current) return false;
+      console.error('Failed to buy item:', error);
+      toast({
+        title: 'Purchase Failed',
+        description: error instanceof Error
+          ? error.message
+          : 'The shop could not complete that purchase.',
+        variant: 'destructive',
+      });
+      return false;
+    }
+  }, [gameState, applyGameState]);
+
   const nextFloor = useCallback(async () => {
     if (!gameState) return false;
     if (isRateLimitActive()) return false;
@@ -510,6 +541,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     selectCharacter,
     makeChoice,
     nextFloor,
+    purchaseItem,
     collectMinigameCoins,
     startOver
   };

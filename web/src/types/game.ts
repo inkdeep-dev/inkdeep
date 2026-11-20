@@ -23,6 +23,17 @@ export interface Item {
   kind: ItemKind;
 }
 
+export interface ShopItem {
+  id: string;
+  name: string;
+  description: string;
+  rarity: Rarity;
+  kind: ItemKind;
+  price: number;
+  unique: boolean;
+  owned: boolean;
+}
+
 export interface GameOptions {
   mode: GameMode;
   heroName: string;
@@ -45,6 +56,7 @@ export interface GameState {
   characterDescription: string;
   items: Item[];
   coins?: number;
+  shop?: ShopItem[];
   maxRerolls: number;
   currentRerolls: number;
   scenarioOptionSetId: string;
@@ -85,6 +97,8 @@ export interface GameContextType {
   selectCharacter: (index: number) => Promise<void>;
   makeChoice: (choice: string) => Promise<boolean>;
   nextFloor: () => Promise<boolean>;
+  /** Buy a catalog item by its id; resolves false when the purchase is rejected. */
+  purchaseItem: (itemId: string) => Promise<boolean>;
   startOver: () => void;
   /** Report coins collected during a wait; they are banked when the request ends. */
   collectMinigameCoins: (count?: number) => void;

@@ -8,6 +8,7 @@ from api.schemas import (
     ChoiceRequest,
     CreateGameRequest,
     GameStateResponse,
+    PurchaseRequest,
     RewardRequest,
     SelectIndexRequest,
 )
@@ -18,6 +19,7 @@ from game.service import (
     GameNotFound,
     GameService,
     GameStateError,
+    ShopItemNotFound,
 )
 
 router = APIRouter(prefix="/api")
@@ -36,6 +38,8 @@ def _respond(
             headers={"Retry-After": str(exc.retry_after)},
         ) from exc
     except GameNotFound as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ShopItemNotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except GameStateError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -139,6 +143,21 @@ def claim_reward(
     return _respond(
         service,
         lambda: service.claim_reward(game_id, request.token, request.coins),
+    )
+
+
+@router.post(
+    "/games/{game_id}/shop/purchase",
+    response_model=GameStateResponse,
+)
+def purchase_item(
+    game_id: UUID,
+    request: PurchaseRequest,
+    service: GameService = Depends(get_game_service),
+) -> GameStateResponse:
+    return _respond(
+        service,
+        lambda: service.purchase_item(game_id, request.item_id),
     )
 
 

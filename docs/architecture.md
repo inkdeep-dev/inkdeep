@@ -34,6 +34,7 @@ The browser owns presentation and screen navigation. The API owns game state and
 - `src/components/StatBlock.tsx` lists the selected hero's six ability scores and their d20 modifiers. It sits inside a collapsed `Ability scores` toggle so the action controls stay above the fold on small screens; `src/components/StatBadge.tsx` names the ability a suggested option checks.
 - `src/minigames/` holds wait-time minigames. `registry.ts` lists every game and rotates through them, so the host never names one directly; `FallingCoins.tsx` is the first entry.
 - `src/components/MinigameHost.tsx` shows the active minigame as a fixed overlay after a model request has been in flight for 700 ms, closes it when the request ends or after the game's own duration, and offers Skip. `src/components/CoinIndicator.tsx` shows the coin balance on the adventure screen.
+- `src/components/ShopDrawer.tsx` is the shop drawer opened beside the coin balance. It renders the server catalog with prices, rarity, and owned state, disables unaffordable entries, asks for confirmation, and refuses to send a second purchase while one is in flight.
 - `src/utils/api.ts` is the typed client. It uses `/api` by default, or `VITE_API_URL`, and aborts requests after 120 seconds. Error responses are surfaced through the API's `detail` field.
 - `src/types/game.ts` defines the JSON contract. Keep it in sync with `api/api/schemas.py`.
 
@@ -52,6 +53,7 @@ The browser owns presentation and screen navigation. The API owns game state and
 - Every hero carries the six D&D-style abilities in `Character.stats`. The model proposes scores from the character description and `normalize_stats` makes them fair: values are clamped to 8–16 and shifted one point at a time until they total the shared budget of 72, so normalization is deterministic and never min-maxes a hero. Scores left out by the model absorb the remaining budget.
 - Suggested options may name the ability they test in `Event.option_stats`, aligned by index with `options`. A length mismatch drops the tags rather than misattributing them. Selecting a tagged option adds that ability's modifier (`(score - 10) // 2`) to the d20 roll; free text rolls with `+0`.
 - `Player.coins` starts at `0`. Coins are a bonus on top of the turn: the frontend plays a minigame while a request is in flight and banks what was collected through `POST /api/games/{uuid}/reward`. `clamp_reward` caps a single grant, and `Game.claim_reward` remembers the wait token, so a retried or duplicated claim adds nothing. A claim never calls the model, so it does not consume rate-limit budget, and a failed claim never interrupts the game.
+- `game/shop.py` holds the fixed shop catalog. Every entry has a stable slug id, a name, a description, an item rarity, an optional `unique` flag, and a price taken from `SHOP_PRICES`, so prices scale with rarity without a separate balancing table. `GameService.purchase_item` runs under the mutation lock (and rolls back on failure), which keeps coin deduction and the granted item atomic: a purchase either spends the coins and adds the item, or changes nothing. Unique goods can be owned once; consumables can be bought repeatedly. The catalog, including the per-game `owned` flag, is part of every state snapshot, so the shop needs no extra round trip.
 - Encounters may propose one item reward. The parser validates and truncates it; the service rolls the drop chance from the encounter rarity and draws the final item rarity from the seeded table, so the model's rarity hint never decides loot. A reward is granted only when the event succeeds.
 - `DungeonMaster` builds prompts, calls the model, and parses scenario, character, encounter, resolution, and epilogue output.
 - `agent/prompts.py` contains prompt templates. `agent/parsing.py` tolerates JSON fences, embedded JSON, and a few plain-text fallbacks.
@@ -110,6 +112,7 @@ All game endpoints return the same `GameStateResponse` shape.
 | `POST` | `/api/games/{uuid}/choice` | `{ "choice": "..." }` | Resolve the active encounter |
 | `POST` | `/api/games/{uuid}/next-floor` | — | Advance or finish the adventure |
 | `POST` | `/api/games/{uuid}/reward` | `{ "token": "...", "coins": 3 }` | Bank coins won while waiting; the token makes the call idempotent |
+| `POST` | `/api/games/{uuid}/shop/purchase` | `{ "itemId": "silver-lockpick" }` | Buy one catalog item; returns `404` for an unknown id and `409` for insufficient coins or a duplicate unique item |
 | `GET` | `/` | — | Welcome message |
 | `GET` | `/health` | — | `{"status": "ok"}` |
 
@@ -125,6 +128,7 @@ Important response fields:
 - `eventRarity`, `difficulty`, `lastRoll` — the server draws the encounter rarity (common, uncommon, rare, epic, legendary); rarer encounters raise the difficulty class by 0–4, and the dice roll against that value.
 - `items` — inventory entries granted by successfully resolved encounters.
 - `coins` — the coin balance; `0` for games created before coins existed.
+- `shop` — the static catalog with `id`, `name`, `description`, `rarity`, `kind`, `price`, `unique`, and the per-game `owned` flag.
 - `lastChoice`, `lastOutcome`, `lastOutcomeSuccess`, `isGameComplete`.
 
 <!-- coderabbit-ai-generated:v1 -->
@@ -136,8 +140,8 @@ Error responses use a JSON object with a `detail` field:
 <!-- /coderabbit-ai-generated:v1 -->
 
 - `429` — a model-call guardrail was exceeded. `detail` is a safe message and `Retry-After` is the minimum number of seconds to wait.
-- `404` — unknown game.
-- `409` — illegal state transition, stale option set, or an action already in progress.
+- `404` — unknown game or unknown shop item.
+- `409` — illegal state transition, stale option set, an action already in progress, or a rejected shop purchase (insufficient coins or a duplicate unique item).
 <!-- coderabbit-ai-generated:v1 -->
 
 <!-- coderabbit-ai-generated-section:v1:de8e2232217fe7347e4a6f067c38c339e436b2ee47caad9e95c78b42001ccb2f -->
