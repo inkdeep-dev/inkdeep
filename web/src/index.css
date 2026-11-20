@@ -135,3 +135,19 @@
   60% { content: '..'; }
   80%, 100% { content: '...'; }
 }
+
+/* Wait-time minigame: coins descend through the 8rem tall arena. */
+@keyframes coin-fall {
+  from { transform: translateY(-1.5rem); }
+  to { transform: translateY(7.5rem); }
+}
+
+.coin-fall {
+  animation: coin-fall 1.6s linear forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coin-fall {
+    animation: none;
+  }
+}

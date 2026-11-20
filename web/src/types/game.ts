@@ -44,6 +44,7 @@ export interface GameState {
   scenarioDescription: string;
   characterDescription: string;
   items: Item[];
+  coins?: number;
   maxRerolls: number;
   currentRerolls: number;
   scenarioOptionSetId: string;
@@ -72,6 +73,8 @@ export interface GameContextType {
   gameMode: GameMode;
   currentScreen: 'landing' | 'setup' | 'loading' | 'scenario' | 'character' | 'adventure';
   rateLimitedUntil: number | null;
+  /** True while a model-backed request is in flight; drives the minigame host. */
+  isWaiting: boolean;
   setGameMode: (mode: GameMode) => void;
   setCurrentScreen: (screen: GameContextType['currentScreen']) => void;
   startGame: (options: GameOptions) => Promise<void>;
@@ -83,4 +86,6 @@ export interface GameContextType {
   makeChoice: (choice: string) => Promise<boolean>;
   nextFloor: () => Promise<boolean>;
   startOver: () => void;
+  /** Report coins collected during a wait; they are banked when the request ends. */
+  collectMinigameCoins: (count?: number) => void;
 }

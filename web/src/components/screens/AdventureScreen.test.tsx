@@ -37,6 +37,7 @@ const renderScreen = (state: Partial<GameState>) => {
     gameMode: "fantasy",
     currentScreen: "adventure",
     rateLimitedUntil: null,
+    isWaiting: false,
     setGameMode: vi.fn(),
     setCurrentScreen: vi.fn(),
     startGame: vi.fn(),
@@ -48,6 +49,7 @@ const renderScreen = (state: Partial<GameState>) => {
     makeChoice: vi.fn().mockResolvedValue(true),
     nextFloor: vi.fn().mockResolvedValue(true),
     startOver: vi.fn(),
+    collectMinigameCoins: vi.fn(),
   };
   context.game = game;
   return render(<AdventureScreen />);
@@ -159,5 +161,28 @@ describe("AdventureScreen ability scores", () => {
     renderScreen({ stats: statBlock, optionStats: [] });
 
     expect(document.querySelector("[data-stat]")).toBeNull();
+  });
+});
+
+describe("AdventureScreen coin balance", () => {
+  beforeEach(() => {
+    context.game = null;
+  });
+
+  it("shows the player's coins in the top row next to Start over", () => {
+    renderScreen({ coins: 42 });
+
+    const indicator = screen.getByTestId("coin-indicator");
+
+    expect(indicator).toHaveTextContent("42");
+    expect(indicator.compareDocumentPosition(screen.getByRole("button", { name: "Start over" }))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
+  });
+
+  it("treats a missing balance as zero", () => {
+    renderScreen({});
+
+    expect(screen.getByTestId("coin-count")).toHaveTextContent("0");
   });
 });

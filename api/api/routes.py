@@ -8,6 +8,7 @@ from api.schemas import (
     ChoiceRequest,
     CreateGameRequest,
     GameStateResponse,
+    RewardRequest,
     SelectIndexRequest,
 )
 from game.core import Game
@@ -123,6 +124,21 @@ def make_choice(
     return _respond(
         service,
         lambda: service.make_choice(game_id, request.choice),
+    )
+
+
+@router.post(
+    "/games/{game_id}/reward",
+    response_model=GameStateResponse,
+)
+def claim_reward(
+    game_id: UUID,
+    request: RewardRequest,
+    service: GameService = Depends(get_game_service),
+) -> GameStateResponse:
+    return _respond(
+        service,
+        lambda: service.claim_reward(game_id, request.token, request.coins),
     )
 
 

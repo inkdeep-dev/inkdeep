@@ -142,6 +142,25 @@ def stat_modifier(value: int) -> int:
     return (int(value) - 10) // 2
 
 
+# Wait-time minigames pay a few coins per round. The server never trusts the
+# claimed amount, so the cap is the only thing keeping the balance sane.
+MAX_REWARD_COINS = 50
+# Claim tokens are remembered so a retried request cannot credit twice. Only
+# the most recent tokens are kept, which is plenty for in-flight retries.
+MAX_REWARD_TOKENS = 200
+
+
+def clamp_reward(value: object) -> int:
+    """Clamp a claimed minigame reward to the creditable range."""
+    if isinstance(value, bool):
+        return 0
+    try:
+        coins = int(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return 0
+    return max(0, min(MAX_REWARD_COINS, coins))
+
+
 @dataclass
 class Scenario:
     """
@@ -204,10 +223,16 @@ class Player:
     player_character: Character | None = None
     player_id: uuid.UUID = field(default_factory=uuid.uuid4)
     inventory: list[Item] = field(default_factory=list)
+    coins: int = 0
 
     def add_item(self, item: Item) -> Item:
         self.inventory.append(item)
         return item
+
+    def add_coins(self, amount: int) -> int:
+        """Credit a non-negative amount and return the new balance."""
+        self.coins = max(0, self.coins + max(0, int(amount)))
+        return self.coins
 
     def find_item(self, identifier: str) -> Item | None:
         """Find an item by id or case-insensitive name."""
@@ -285,7 +310,25 @@ class Game:
     epilogue: str | None = None
     game_id: uuid.UUID = field(default_factory=uuid.uuid4)
     rng_seed: int | None = None
+    reward_tokens: list[str] = field(default_factory=list)
     mutation_lock: Lock = field(default_factory=Lock, init=False, repr=False, compare=False)
+
+    def claim_reward(self, token: str, coins: int) -> int:
+        """Credit a minigame reward once, returning what was actually credited.
+
+        The token makes the claim idempotent: a retried or duplicated request
+        earns nothing after the first success. Older tokens are dropped so the
+        remembered set cannot grow without bound.
+        """
+        key = (token or "").strip()
+        if not key or key in self.reward_tokens:
+            return 0
+        self.reward_tokens.append(key)
+        del self.reward_tokens[:-MAX_REWARD_TOKENS]
+        amount = clamp_reward(coins)
+        if amount:
+            self.player.add_coins(amount)
+        return amount
 
     def ensure_rng_seed(self) -> int:
         """Return the game's random seed, creating one for older sessions."""

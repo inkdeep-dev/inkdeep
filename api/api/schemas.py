@@ -63,6 +63,13 @@ class ChoiceRequest(ApiModel):
         return normalized
 
 
+class RewardRequest(ApiModel):
+    """A minigame payout. ``coins`` is clamped server-side."""
+
+    token: str = Field(min_length=1, max_length=128)
+    coins: int = Field(ge=0)
+
+
 class ItemResponse(ApiModel):
     id: str
     name: str
@@ -87,6 +94,7 @@ class GameStateResponse(ApiModel):
     scenario_description: str = ""
     character_description: str = ""
     items: list[ItemResponse] = Field(default_factory=list)
+    coins: int = 0
     max_rerolls: int
     current_rerolls: int
     scenario_option_set_id: str
