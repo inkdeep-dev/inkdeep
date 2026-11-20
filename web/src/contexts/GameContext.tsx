@@ -182,7 +182,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     bankCoins(uuid, token, coins);
   }, [bankCoins]);
 
-  /** Run a model-backed request while the minigame host may show a game. */
+  /** Run an adventure action while the minigame host may show a game. */
   const withWait = useCallback(
     <T,>(run: () => Promise<T>): Promise<T> => {
       beginWait();
@@ -290,7 +290,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setCurrentScreen('loading');
     
     try {
-      const newGameState = await withWait(() => gameApi.createGame(options));
+      // Only adventure actions run the wait minigame; setup is covered by the
+      // loading screen and coins cannot be spent before a hero exists.
+      const newGameState = await gameApi.createGame(options);
       if (generation !== gameGeneration.current) return;
       applyGameState(newGameState);
       saveGameId(newGameState.uuid);
@@ -314,7 +316,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
       setCurrentScreen('setup');
     }
-  }, [handleRateLimit, isRateLimitActive, withWait, applyGameState]);
+  }, [handleRateLimit, isRateLimitActive, applyGameState]);
 
   const rerollScenarios = useCallback(async () => {
     if (!gameState || gameState.currentRerolls >= gameState.maxRerolls) return;
@@ -323,7 +325,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const generation = gameGeneration.current;
     setCurrentScreen('loading');
     try {
-      const updatedState = await withWait(() => gameApi.rerollScenarios(gameState.uuid));
+      const updatedState = await gameApi.rerollScenarios(gameState.uuid);
       if (generation !== gameGeneration.current) return;
       applyGameState(updatedState);
       setRateLimitedUntil(null);
@@ -341,7 +343,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       await recoverGame(gameState.uuid, 'scenario', generation);
     }
-  }, [gameState, recoverGame, handleRateLimit, isRateLimitActive, withWait, applyGameState]);
+  }, [gameState, recoverGame, handleRateLimit, isRateLimitActive, applyGameState]);
 
   const rerollCharacters = useCallback(async () => {
     if (!gameState || gameState.currentRerolls >= gameState.maxRerolls) return;
@@ -350,7 +352,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const generation = gameGeneration.current;
     setCurrentScreen('loading');
     try {
-      const updatedState = await withWait(() => gameApi.rerollCharacters(gameState.uuid));
+      const updatedState = await gameApi.rerollCharacters(gameState.uuid);
       if (generation !== gameGeneration.current) return;
       applyGameState(updatedState);
       setRateLimitedUntil(null);
@@ -368,7 +370,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       await recoverGame(gameState.uuid, 'character', generation);
     }
-  }, [gameState, recoverGame, handleRateLimit, isRateLimitActive, withWait, applyGameState]);
+  }, [gameState, recoverGame, handleRateLimit, isRateLimitActive, applyGameState]);
 
   const selectScenario = useCallback(async (index: number) => {
     if (!gameState || !gameState.scenarios) return;
@@ -377,8 +379,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const generation = gameGeneration.current;
     setCurrentScreen('loading');
     try {
-      const updatedState = await withWait(() =>
-        gameApi.selectScenario(gameState.uuid, index, gameState.scenarioOptionSetId)
+      const updatedState = await gameApi.selectScenario(
+        gameState.uuid,
+        index,
+        gameState.scenarioOptionSetId
       );
       if (generation !== gameGeneration.current) return;
       applyGameState(updatedState);
@@ -393,7 +397,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       await recoverGame(gameState.uuid, 'scenario', generation);
     }
-  }, [gameState, recoverGame, handleRateLimit, isRateLimitActive, withWait, applyGameState]);
+  }, [gameState, recoverGame, handleRateLimit, isRateLimitActive, applyGameState]);
 
   const selectCharacter = useCallback(async (index: number) => {
     if (!gameState || !gameState.characters) return;
@@ -402,8 +406,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const generation = gameGeneration.current;
     setCurrentScreen('loading');
     try {
-      const updatedState = await withWait(() =>
-        gameApi.selectCharacter(gameState.uuid, index, gameState.characterOptionSetId)
+      const updatedState = await gameApi.selectCharacter(
+        gameState.uuid,
+        index,
+        gameState.characterOptionSetId
       );
       if (generation !== gameGeneration.current) return;
       applyGameState(updatedState);
@@ -418,7 +424,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       await recoverGame(gameState.uuid, 'character', generation);
     }
-  }, [gameState, recoverGame, handleRateLimit, isRateLimitActive, withWait, applyGameState]);
+  }, [gameState, recoverGame, handleRateLimit, isRateLimitActive, applyGameState]);
 
   const makeChoice = useCallback(async (choice: string) => {
     if (!gameState) return false;

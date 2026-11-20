@@ -11,6 +11,7 @@ const api = vi.hoisted(() => ({
   makeChoice: vi.fn(),
   claimReward: vi.fn(),
   purchaseItem: vi.fn(),
+  selectScenario: vi.fn(),
 }));
 
 vi.mock("../utils/api", () => ({ gameApi: api }));
@@ -66,6 +67,7 @@ beforeEach(() => {
   api.makeChoice.mockReset();
   api.claimReward.mockReset();
   api.purchaseItem.mockReset();
+  api.selectScenario.mockReset();
   api.getGame.mockResolvedValue(state());
   api.claimReward.mockResolvedValue(state({ coins: 0 }));
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -94,6 +96,49 @@ describe("GameContext wait minigame", () => {
     });
 
     expect(result.current.isWaiting).toBe(false);
+  });
+
+  it("does not run the minigame while creating a game", async () => {
+    const pending = deferred<GameState>();
+    api.createGame.mockReturnValue(pending.promise);
+    const { result } = await renderGame();
+
+    let started!: Promise<void>;
+    act(() => {
+      started = result.current.startGame({ mode: "fantasy", heroName: "Mira" });
+    });
+
+    expect(result.current.isWaiting).toBe(false);
+
+    await act(async () => {
+      pending.resolve(state({ coins: 0 }));
+      await started;
+    });
+
+    expect(result.current.isWaiting).toBe(false);
+    expect(api.claimReward).not.toHaveBeenCalled();
+  });
+
+  it("does not run the minigame while selecting a scenario", async () => {
+    api.getGame.mockResolvedValue(state({ scenarios: ["A drowned city.", "A red moon.", "A fortress."] }));
+    const pending = deferred<GameState>();
+    api.selectScenario.mockReturnValue(pending.promise);
+    const { result } = await renderGame();
+
+    let selected!: Promise<void>;
+    act(() => {
+      selected = result.current.selectScenario(0);
+    });
+
+    expect(result.current.isWaiting).toBe(false);
+
+    await act(async () => {
+      pending.resolve(state({ characterDescription: "" }));
+      await selected;
+    });
+
+    expect(result.current.isWaiting).toBe(false);
+    expect(api.claimReward).not.toHaveBeenCalled();
   });
 
   it("banks the coins collected during the wait exactly once", async () => {
