@@ -95,7 +95,7 @@ pnpm test:e2e
 - `api/pyproject.toml` is the active Python dependency definition.
 - `api/requirements.txt` is preserved from the source snapshot; its `generativeai` entry is legacy.
 - `compose.yaml` builds the API and a static nginx-served frontend. The API image runs as a non-root user; web `/api` requests are proxied to the API. The stack defaults to the fake model and SQLite in a named volume, and is still a single-instance local setup with no authentication.
-- The frontend uses pnpm. Playwright runs one browser smoke test against the fake model; broader journey coverage is still planned.
+- The frontend uses pnpm. Playwright runs the play loop and the reroll, stale-option, generation, missing-model, long-text, and mobile paths in Chromium against the deterministic fake model. Cross-browser and visual regression coverage are not included.
 
 ## AI-assisted development
 
