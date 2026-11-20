@@ -329,7 +329,22 @@ class GameService:
         game.current_event = event
         game.event_history.append(event)
         game.turn_count += 1
+        self._grant_reward(game, event)
         return self._save(game)
+
+    @staticmethod
+    def _grant_reward(game: Game, event: Event) -> None:
+        """Grant the event's loot on a success, then retire the candidate.
+
+        The dice decide success. A failed encounter forfeits the reward, and
+        clearing it keeps a resolved event from paying out twice.
+        """
+        if event.reward is not None:
+            if event.event_success:
+                item = game.reward_item(event)
+                if item is not None:
+                    game.player.add_item(item)
+            event.reward = None
 
     @_serialize_mutation
     def next_floor(self, game_id: UUID) -> Game:

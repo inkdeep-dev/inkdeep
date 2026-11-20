@@ -45,6 +45,7 @@ The browser owns presentation and screen navigation. The API owns game state and
 - `GameService` implements the state machine, reroll accounting, option-set validation, mutation locking, and response snapshots.
 - `game/randomness.py` owns seeded dice rolls and rarity draws through `RandomEngine`. Each game carries an internal `rng_seed`, so outcomes are reproducible and stay authoritative over model narration.
 - `game/core.py` defines the domain objects. `Player.inventory` holds server-issued `Item` objects (`id`, `name`, `description`, `rarity`, `kind`), and the service exposes them as `items` in the state snapshot.
+- Encounters may propose one item reward. The parser validates and truncates it; the service rolls the drop chance from the encounter rarity and draws the final item rarity from the seeded table, so the model's rarity hint never decides loot. A reward is granted only when the event succeeds.
 - `DungeonMaster` builds prompts, calls the model, and parses scenario, character, encounter, resolution, and epilogue output.
 - `agent/prompts.py` contains prompt templates. `agent/parsing.py` tolerates JSON fences, embedded JSON, and a few plain-text fallbacks.
 - `agent/factory.py` prefers OpenAI when `OPENAI_API_KEY` is set and falls back to Gemini when `GOOGLE_API_KEY` is set. If neither is present, the API returns `503`.
@@ -113,6 +114,7 @@ Important response fields:
 - `scenarios`, `scenarioOptionSetId`, `characters`, `characterOptionSetId`.
 - `adventureText`, `encounterType`, `options`, `encounterResolved`.
 - `eventRarity`, `difficulty`, `lastRoll` — the server draws the encounter rarity (common, uncommon, rare, epic, legendary); rarer encounters raise the difficulty class by 0–4, and the dice roll against that value.
+- `items` — inventory entries granted by successfully resolved encounters.
 - `lastChoice`, `lastOutcome`, `lastOutcomeSuccess`, `isGameComplete`.
 
 <!-- coderabbit-ai-generated:v1 -->
