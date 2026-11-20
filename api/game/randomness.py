@@ -37,6 +37,15 @@ MAX_DC = 20
 T = TypeVar("T")
 
 
+def parse_rarity(value: object) -> Rarity | None:
+    """Return a normalized rarity, or ``None`` when the value is not one."""
+    if isinstance(value, str):
+        normalized = value.strip().lower()
+        if normalized in RARITIES:
+            return normalized  # type: ignore[return-value]
+    return None
+
+
 def clamp_dc(dc: int) -> int:
     """Clamp a difficulty class to the supported range."""
     return max(MIN_DC, min(MAX_DC, int(dc)))

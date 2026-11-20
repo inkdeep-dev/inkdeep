@@ -1,7 +1,7 @@
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
-from game.core import Character, Event, Game, Player, Scenario
+from game.core import Character, Event, Game, Item, Player, Scenario
 
 SNAPSHOT_VERSION = 1
 
@@ -42,6 +42,27 @@ def _character_from_dict(data: dict[str, Any]) -> Character:
     )
 
 
+def _item_to_dict(item: Item) -> dict[str, Any]:
+    return {
+        "id": str(item.item_id),
+        "name": item.name,
+        "description": item.description,
+        "rarity": item.rarity,
+        "kind": item.kind,
+    }
+
+
+def _item_from_dict(data: dict[str, Any]) -> Item:
+    raw_id = data.get("id") or data.get("item_id")
+    return Item(
+        name=data.get("name", ""),
+        description=data.get("description", ""),
+        rarity=data.get("rarity", "common"),
+        kind=data.get("kind", "treasure"),
+        item_id=UUID(str(raw_id)) if raw_id else uuid4(),
+    )
+
+
 def _player_to_dict(player: Player) -> dict[str, Any]:
     return {
         "player_name": player.player_name,
@@ -51,6 +72,7 @@ def _player_to_dict(player: Player) -> dict[str, Any]:
             if player.player_character is not None
             else None
         ),
+        "inventory": [_item_to_dict(item) for item in player.inventory],
     }
 
 
@@ -62,6 +84,9 @@ def _player_from_dict(data: dict[str, Any]) -> Player:
             _character_from_dict(character_data) if character_data is not None else None
         ),
         player_id=UUID(data["player_id"]),
+        inventory=[
+            _item_from_dict(item) for item in data.get("inventory", []) or []
+        ],
     )
 
 

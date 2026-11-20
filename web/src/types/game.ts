@@ -1,6 +1,18 @@
 
 export type GameMode = 'fantasy' | 'fun';
 
+export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
+
+export type ItemKind = 'tool' | 'weapon' | 'scroll' | 'treasure';
+
+export interface Item {
+  id: string;
+  name: string;
+  description: string;
+  rarity: Rarity;
+  kind: ItemKind;
+}
+
 export interface GameOptions {
   mode: GameMode;
   heroName: string;
@@ -12,6 +24,7 @@ export interface GameState {
   heroName: string;
   scenarioDescription: string;
   characterDescription: string;
+  items: Item[];
   maxRerolls: number;
   currentRerolls: number;
   scenarioOptionSetId: string;

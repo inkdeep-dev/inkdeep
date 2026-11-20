@@ -11,7 +11,7 @@ from agent.dungeon_master import DungeonMaster
 from agent.request_context import check_generation_budget
 from agent.settings import get_settings
 from db.repository import GameNotFoundError, GameRepository
-from game.core import Character, Event, Game, Player, Scenario
+from game.core import Character, Event, Game, Item, Player, Scenario
 from game.input import MAX_CHOICE_LENGTH, MAX_HERO_NAME_LENGTH, sanitize_player_text
 from game.rate_limit import current_game_id
 
@@ -40,6 +40,16 @@ def _option_set_id(options: list[Scenario] | list[Character]) -> str:
         for option in options
     ]
     return hashlib.sha256(json.dumps(identities).encode()).hexdigest()
+
+
+def _item_payload(item: Item) -> dict:
+    return {
+        "id": str(item.item_id),
+        "name": item.name,
+        "description": item.description,
+        "rarity": item.rarity,
+        "kind": item.kind,
+    }
 
 
 def _serialize_mutation(operation):
@@ -377,6 +387,9 @@ class GameService:
                 "characters": [
                     character.character_description or ""
                     for character in character_options
+                ],
+                "items": [
+                    _item_payload(item) for item in game.player.inventory
                 ],
                 "currentFloor": game.current_floor,
                 "maxFloors": game.max_floors,
