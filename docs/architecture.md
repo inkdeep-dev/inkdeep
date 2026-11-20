@@ -30,6 +30,7 @@ The browser owns presentation and screen navigation. The API owns game state and
 - `src/pages/Index.tsx` mounts the game.
 - `src/contexts/GameContext.tsx` holds `gameState`, `gameMode`, and `currentScreen`. It calls `gameApi` and advances screens after successful responses.
 - `src/components/GameContainer.tsx` renders one of `LandingScreen`, `SetupScreen`, `LoadingScreen`, `ScenarioScreen`, `CharacterScreen`, or `AdventureScreen`.
+- `src/components/InventoryPanel.tsx` is the collapsible inventory on the adventure screen; `src/components/ItemAutocompleteInput.tsx` suggests owned item names while the player types an action.
 - `src/utils/api.ts` is the typed client. It uses `/api` by default, or `VITE_API_URL`, and aborts requests after 120 seconds. Error responses are surfaced through the API's `detail` field.
 - `src/types/game.ts` defines the JSON contract. Keep it in sync with `api/api/schemas.py`.
 

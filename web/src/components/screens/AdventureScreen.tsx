@@ -1,10 +1,11 @@
 
 import React, { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { useGame } from '../../contexts/GameContext';
+import { InventoryPanel } from '../InventoryPanel';
+import { ItemAutocompleteInput } from '../ItemAutocompleteInput';
 import { RollIndicator } from '../RollIndicator';
 import { RarityBadge } from '../RarityBadge';
 import { StartOverButton } from '../StartOverButton';
@@ -234,18 +235,18 @@ export const AdventureScreen: React.FC = () => {
                   {hasOptions ? 'Describe your own action:' : 'What do you do?'}
                 </h3>
                 <div className="flex space-x-2">
-                  <Input
-                    type="text"
+                  <ItemAutocompleteInput
+                    value={textInput}
+                    onChange={setTextInput}
+                    onSubmit={handleTextSubmit}
+                    items={gameState.items ?? []}
                     placeholder={
                       hasOptions
                         ? 'Describe something else you want to try...'
                         : 'Describe your action...'
                     }
-                    value={textInput}
-                    onChange={(e) => setTextInput(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleTextSubmit()}
                     disabled={isSubmitting || isRateLimited}
-                    className={`flex-1 ${classes.card} ${classes.text}`}
+                    className={`${classes.card} ${classes.text}`}
                   />
                   <Button
                     onClick={handleTextSubmit}
@@ -259,6 +260,13 @@ export const AdventureScreen: React.FC = () => {
             )}
           </CardContent>
         </Card>
+
+        <InventoryPanel
+          items={gameState.items ?? []}
+          className={`${classes.card} ${classes.text}`}
+          textClassName={classes.text}
+          mutedTextClassName={classes.textMuted}
+        />
       </div>
     </div>
   );
