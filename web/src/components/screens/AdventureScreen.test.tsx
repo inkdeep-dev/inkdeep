@@ -237,3 +237,38 @@ describe("AdventureScreen health", () => {
     );
   });
 });
+
+describe("AdventureScreen outcome damage", () => {
+  beforeEach(() => {
+    context.game = null;
+  });
+
+  const resolved = (overrides: Partial<GameState> = {}) =>
+    renderScreen({
+      encounterResolved: true,
+      options: [],
+      lastOutcome: "The bridge gives way beneath you.",
+      lastChoice: "Cross carefully",
+      ...overrides,
+    });
+
+  it("reports the health a setback cost", () => {
+    resolved({ lastOutcomeSuccess: false, lastDamage: 2 });
+
+    expect(screen.getByRole("heading", { name: "Setback" })).toBeVisible();
+    expect(screen.getByText("Lost 2 health.")).toBeVisible();
+  });
+
+  it("stays quiet when a success costs nothing", () => {
+    resolved({ lastOutcomeSuccess: true, lastDamage: 0 });
+
+    expect(screen.getByRole("heading", { name: "Success" })).toBeVisible();
+    expect(screen.queryByText(/^Lost \d+ health\.$/)).toBeNull();
+  });
+
+  it("stays quiet when the snapshot has no damage figure", () => {
+    resolved({ lastOutcomeSuccess: false, lastDamage: null });
+
+    expect(screen.queryByText(/^Lost \d+ health\.$/)).toBeNull();
+  });
+});

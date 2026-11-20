@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from api.dependencies import get_game_service
 from api.main import app
+from game.core import MAX_DAMAGE_PER_EVENT
 from game.service import GameService
 
 
@@ -41,6 +42,8 @@ def test_adventure_api_flow(client: TestClient) -> None:
     assert body["encounterType"] == "combat"
     assert len(body["options"]) == 3
     assert body["encounterResolved"] is False
+    assert body["lastDamage"] is None
+    health_before = body["health"]
 
     response = client.post(f"/api/games/{game_id}/choice", json={"choice": "Cross carefully"})
     assert response.status_code == 200
@@ -55,6 +58,13 @@ def test_adventure_api_flow(client: TestClient) -> None:
     # The dice, not the model, decide the result.
     assert roll["success"] is body["lastOutcomeSuccess"]
     assert roll["total"] == roll["die"] + roll["modifier"]
+    # A setback costs health; the snapshot reports the amount the service applied.
+    if body["lastOutcomeSuccess"]:
+        assert body["lastDamage"] == 0
+        assert body["health"] == health_before
+    else:
+        assert 1 <= body["lastDamage"] <= MAX_DAMAGE_PER_EVENT
+        assert body["health"] == health_before - body["lastDamage"]
 
     response = client.post(f"/api/games/{game_id}/next-floor")
     assert response.status_code == 200

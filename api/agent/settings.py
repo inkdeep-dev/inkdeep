@@ -85,6 +85,10 @@ class Settings:
     model: str = DEFAULT_MODEL
     fake_delay_ms: int = DEFAULT_FAKE_DELAY_MS
     fake_fail_mode: str = DEFAULT_FAKE_FAIL_MODE
+    # When set, every game starts from this seed instead of a random one. The
+    # dice, loot, and encounter ids become reproducible, which the end-to-end
+    # fake-model runs need in order to be repeatable.
+    rng_seed: int | None = None
 
 
 @lru_cache
@@ -126,6 +130,19 @@ def get_settings() -> Settings:
             "INK_DEEP_FAKE_FAIL_MODE must be one of "
             f"{sorted(VALID_FAKE_FAIL_MODES)}, got {fake_fail_mode!r}"
         )
+    seed_raw = _env("INK_DEEP_RNG_SEED")
+    rng_seed: int | None = None
+    if seed_raw is not None:
+        try:
+            rng_seed = int(seed_raw.strip())
+        except ValueError as exc:
+            raise ValueError(
+                f"INK_DEEP_RNG_SEED must be a non-negative integer, got {seed_raw!r}"
+            ) from exc
+        if rng_seed < 0:
+            raise ValueError(
+                f"INK_DEEP_RNG_SEED must be a non-negative integer, got {seed_raw!r}"
+            )
     return Settings(
         openai_base_url=_env(
             "OPENAI_BASE_URL",
@@ -188,4 +205,5 @@ def get_settings() -> Settings:
         model=model,
         fake_delay_ms=fake_delay_ms,
         fake_fail_mode=fake_fail_mode,
+        rng_seed=rng_seed,
     )
