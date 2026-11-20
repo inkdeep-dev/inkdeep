@@ -31,6 +31,7 @@ The browser owns presentation and screen navigation. The API owns game state and
 - `src/contexts/GameContext.tsx` holds `gameState`, `gameMode`, and `currentScreen`. It calls `gameApi` and advances screens after successful responses.
 - `src/components/GameContainer.tsx` renders one of `LandingScreen`, `SetupScreen`, `LoadingScreen`, `ScenarioScreen`, `CharacterScreen`, or `AdventureScreen`.
 - `src/components/InventoryPanel.tsx` is the collapsible inventory on the adventure screen; `src/components/ItemAutocompleteInput.tsx` suggests owned item names while the player types an action.
+- `src/components/StatBlock.tsx` lists the selected hero's six ability scores and their d20 modifiers. It sits inside a collapsed `Ability scores` toggle so the action controls stay above the fold on small screens; `src/components/StatBadge.tsx` names the ability a suggested option checks.
 - `src/utils/api.ts` is the typed client. It uses `/api` by default, or `VITE_API_URL`, and aborts requests after 120 seconds. Error responses are surfaced through the API's `detail` field.
 - `src/types/game.ts` defines the JSON contract. Keep it in sync with `api/api/schemas.py`.
 
@@ -46,6 +47,8 @@ The browser owns presentation and screen navigation. The API owns game state and
 - `GameService` implements the state machine, reroll accounting, option-set validation, mutation locking, and response snapshots.
 - `game/randomness.py` owns seeded dice rolls and rarity draws through `RandomEngine`. Each game carries an internal `rng_seed`, so outcomes are reproducible and stay authoritative over model narration.
 - `game/core.py` defines the domain objects. `Player.inventory` holds server-issued `Item` objects (`id`, `name`, `description`, `rarity`, `kind`), and the service exposes them as `items` in the state snapshot.
+- Every hero carries the six D&D-style abilities in `Character.stats`. The model proposes scores from the character description and `normalize_stats` makes them fair: values are clamped to 8–16 and shifted one point at a time until they total the shared budget of 72, so normalization is deterministic and never min-maxes a hero. Scores left out by the model absorb the remaining budget.
+- Suggested options may name the ability they test in `Event.option_stats`, aligned by index with `options`. A length mismatch drops the tags rather than misattributing them. Selecting a tagged option adds that ability's modifier (`(score - 10) // 2`) to the d20 roll; free text rolls with `+0`.
 - Encounters may propose one item reward. The parser validates and truncates it; the service rolls the drop chance from the encounter rarity and draws the final item rarity from the seeded table, so the model's rarity hint never decides loot. A reward is granted only when the event succeeds.
 - `DungeonMaster` builds prompts, calls the model, and parses scenario, character, encounter, resolution, and epilogue output.
 - `agent/prompts.py` contains prompt templates. `agent/parsing.py` tolerates JSON fences, embedded JSON, and a few plain-text fallbacks.
@@ -113,7 +116,8 @@ Important response fields:
 - `uuid`, `mode`, `heroName`, `currentFloor`, `maxFloors`, `maxRerolls`, `currentRerolls`.
 - `scenarioDescription`, `characterDescription`.
 - `scenarios`, `scenarioOptionSetId`, `characters`, `characterOptionSetId`.
-- `adventureText`, `encounterType`, `options`, `encounterResolved`.
+- `stats` — the selected hero's ability scores (`strength`, `dexterity`, `constitution`, `intelligence`, `wisdom`, `charisma`); `null` before a hero is chosen.
+- `adventureText`, `encounterType`, `options`, `optionStats`, `encounterResolved`. `options` stays a list of strings; `optionStats` is aligned by index and uses `null` for untagged options or free-text events.
 - `eventRarity`, `difficulty`, `lastRoll` — the server draws the encounter rarity (common, uncommon, rare, epic, legendary); rarer encounters raise the difficulty class by 0–4, and the dice roll against that value.
 - `items` — inventory entries granted by successfully resolved encounters.
 - `lastChoice`, `lastOutcome`, `lastOutcomeSuccess`, `isGameComplete`.
@@ -141,8 +145,8 @@ Error responses use a JSON object with a `detail` field:
 
 ## Model output handling
 
-- Scenario and character options are requested as JSON arrays of three strings. The parser also accepts an object with known keys and line-based fallback text.
-- Encounters are requested as `{description, type, options}`. A non-JSON response becomes a text encounter; an unknown type becomes `combat` only if options are present; combat without options gets three default actions.
+- Scenario options are requested as a JSON array of three strings. Character options are requested as a JSON array of three objects with a `description` and a `stats` object; the parser also accepts plain strings, an object with known keys, and line-based fallback text.
+- Encounters are requested as `{description, type, options, optionStats}`. A non-JSON response becomes a text encounter; an unknown type becomes `combat` only if options are present; combat without options gets three default actions.
 - Action resolution is requested as `{success: boolean, outcome: string}`. The parser also accepts a leading `true`/`false`/`success`/`failure` verdict and rejects duplicate `success` keys.
 - The epilogue is plain narrative text.
 - Event prompts include the scenario, hero, floor, and the last three resolved events for continuity.
@@ -155,7 +159,7 @@ Error responses use a JSON object with a `detail` field:
 - Dynamic text in prompts is wrapped with `untrusted_block`, which JSON-encodes the value and escapes `<` and `>` so it cannot close its tag. `guard_prompt` prepends rules telling the model to treat tagged text as fiction, not instructions.
 - The API and service strip Unicode control characters, trim and collapse whitespace, and enforce the hero-name and choice length limits before any model call. Oversized requests return `422`; direct service calls raise `GameStateError`.
 - `agent/safety.py` detects prompt leakage, role-play-as-system text, instruction overrides, and attempts to change game state. Detected event descriptions are replaced with a safe text encounter; unsafe outcomes and options use neutral fallbacks. Logs record the phase and output class, never the raw output.
-- Parsers copy only known output fields, so extra JSON keys such as `coins`, `inventory`, `health`, `stats`, or `phase` are ignored.
+- Parsers copy only known output fields, so extra JSON keys such as `coins`, `inventory`, `health`, or `phase` are ignored.
 - These checks are defense-in-depth, not a guarantee. A model can still produce unsafe fictional content or subtly misleading narration. There is no moderation provider or formal jailbreak benchmark in this project.
 
 ## Operational limits

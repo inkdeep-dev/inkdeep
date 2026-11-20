@@ -51,8 +51,12 @@ CHARACTER_GENERATION = (
 CHARACTER_OPTIONS_GENERATION = (
     "Create exactly three distinct hero character options for a solo campaign. "
     "Each option must be one or two vivid sentences describing who the hero is, what they "
-    "can do, and what makes them interesting. Return only a JSON array of three strings and "
-    "no other text."
+    "can do, and what makes them interesting. Also propose the six D&D ability scores the "
+    "hero's background implies: strength, dexterity, constitution, intelligence, wisdom, "
+    "and charisma. Return only a JSON array of three objects, each with the keys "
+    '"description" (the two sentences) and "stats" (an object with those six ability '
+    "names as keys and integer scores as values). "
+    "Do not include markdown fences or any other text."
 )
 
 # Event generation prompt
@@ -64,10 +68,15 @@ EVENT_GENERATION = (
 
 EVENT_GENERATION_JSON = (
     "Create the next encounter for the ongoing solo campaign. Return only a JSON object "
-    'with the keys "description", "type", "options", "difficulty", "stat", and "reward". '
+    'with the keys "description", "type", "options", "optionStats", "difficulty", "stat", '
+    'and "reward". '
     "The description must be one or two dramatic sentences. The type must be either "
     '"combat" or "text". For combat, provide exactly three short action choices in options. '
-    'For text, use an empty options array. Set "difficulty" to an integer from 5 to 20 '
+    'For each combat option, add the matching entry in "optionStats": the ability that '
+    'option mainly tests (one of "strength", "dexterity", "constitution", '
+    '"intelligence", "wisdom", "charisma") or null. The array must be exactly as long as '
+    '"options", and it must be empty for text encounters. '
+    'Set "difficulty" to an integer from 5 to 20 '
     "that reflects how hard the encounter is; telegraph genuinely deadly encounters with a "
     'high value. Set "stat" to the ability the encounter mainly tests (one of "strength", '
     '"dexterity", "constitution", "intelligence", "wisdom", "charisma") or null. '
@@ -129,10 +138,13 @@ REPAIR_INSTRUCTION = (
 )
 EVENT_SCHEMA = (
     '{"description": "one or two sentences", "type": "text" or "combat", '
-    '"options": ["Attack", "Defend", "Flee"], "difficulty": 12, "stat": "dexterity" or null, '
+    '"options": ["Attack", "Defend", "Flee"], '
+    '"optionStats": ["strength", "dexterity", null], "difficulty": 12, '
+    '"stat": "dexterity" or null, '
     '"reward": {"name": "short item name", "description": "one short sentence", '
     '"kind": "tool" or "weapon" or "scroll" or "treasure"} or null}. '
-    "Combat requires exactly three string options; text requires an empty options array []. "
+    "Combat requires exactly three string options and an optionStats array of the same "
+    "length; text requires an empty options array [] and an empty optionStats array []. "
     "Difficulty is an integer from 5 to 20. Most encounters have no reward."
 )
 RESOLUTION_SCHEMA = '{"success": true or false, "outcome": "one to three sentences"}'
@@ -151,6 +163,14 @@ INVENTORY_OWNERSHIP_RULES = (
 
 def option_list_schema(count: int) -> str:
     return f'A JSON array of exactly {count} strings, for example ["first", "second", "third"]'
+
+
+def character_options_schema(count: int) -> str:
+    return (
+        f'A JSON array of exactly {count} objects, for example [{{"description": "a hero", '
+        '"stats": {"strength": 12, "dexterity": 12, "constitution": 12, '
+        '"intelligence": 12, "wisdom": 12, "charisma": 12}}]'
+    )
 
 
 def build_repair_prompt(invalid_output: str, schema: str, limit: int = 6000) -> str:

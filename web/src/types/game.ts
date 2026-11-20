@@ -5,6 +5,16 @@ export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
 
 export type ItemKind = 'tool' | 'weapon' | 'scroll' | 'treasure';
 
+export type Stat =
+  | 'strength'
+  | 'dexterity'
+  | 'constitution'
+  | 'intelligence'
+  | 'wisdom'
+  | 'charisma';
+
+export type Stats = Record<Stat, number>;
+
 export interface Item {
   id: string;
   name: string;
@@ -40,11 +50,13 @@ export interface GameState {
   characterOptionSetId: string;
   scenarios?: string[];
   characters?: string[];
+  stats?: Stats | null;
   currentFloor: number;
   maxFloors: number;
   adventureText?: string;
   encounterType?: 'text' | 'combat';
   options?: string[];
+  optionStats?: (Stat | null)[];
   isGameComplete?: boolean;
   lastOutcome?: string;
   lastChoice?: string;

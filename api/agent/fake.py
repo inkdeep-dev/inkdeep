@@ -23,7 +23,37 @@ CHARACTER_OPTIONS = (
     "A retired duelist with a borrowed sword.",
     "A cheerful smuggler with a haunted map.",
 )
+# Each hero option ships its own stat block, so the fake covers the object
+# payload the character-options prompt asks for.
+CHARACTER_STATS = (
+    {
+        "strength": 8,
+        "dexterity": 10,
+        "constitution": 10,
+        "intelligence": 16,
+        "wisdom": 14,
+        "charisma": 14,
+    },
+    {
+        "strength": 15,
+        "dexterity": 14,
+        "constitution": 13,
+        "intelligence": 10,
+        "wisdom": 10,
+        "charisma": 10,
+    },
+    {
+        "strength": 10,
+        "dexterity": 15,
+        "constitution": 11,
+        "intelligence": 12,
+        "wisdom": 10,
+        "charisma": 14,
+    },
+)
 EVENT_DESCRIPTION = "A rusted bridge groans above a bottomless chasm."
+EVENT_OPTIONS = ("Cross carefully", "Cut the ropes", "Call out")
+EVENT_OPTION_STATS = ("dexterity", "strength", None)
 INVALID_JSON_RESPONSE = "This response is deliberately not valid JSON."
 
 
@@ -67,13 +97,19 @@ class FakeModel(ModelClient):
         if "three distinct scenario options" in lowered:
             return self._json_list(SCENARIO_OPTIONS)
         if "three distinct hero character options" in lowered:
-            return self._json_list(CHARACTER_OPTIONS)
+            return self._json_object(
+                [
+                    {"description": description, "stats": stats}
+                    for description, stats in zip(CHARACTER_OPTIONS, CHARACTER_STATS)
+                ]
+            )
         if "create the next encounter" in lowered:
             return self._json_object(
                 {
                     "description": EVENT_DESCRIPTION,
                     "type": "combat",
-                    "options": ["Cross carefully", "Cut the ropes", "Call out"],
+                    "options": list(EVENT_OPTIONS),
+                    "optionStats": list(EVENT_OPTION_STATS),
                 }
             )
         if "generate a bizarre or dramatic event" in lowered:
@@ -104,7 +140,7 @@ class FakeModel(ModelClient):
         return json.dumps(list(values))
 
     @staticmethod
-    def _json_object(value: dict[str, object]) -> str:
+    def _json_object(value: object) -> str:
         import json
 
         return json.dumps(value)

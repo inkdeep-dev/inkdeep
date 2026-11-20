@@ -11,7 +11,15 @@ from agent.dungeon_master import DungeonMaster
 from agent.request_context import check_generation_budget
 from agent.settings import get_settings
 from db.repository import GameNotFoundError, GameRepository
-from game.core import Character, Event, Game, Item, Player, Scenario
+from game.core import (
+    STATS,
+    Character,
+    Event,
+    Game,
+    Item,
+    Player,
+    Scenario,
+)
 from game.input import MAX_CHOICE_LENGTH, MAX_HERO_NAME_LENGTH, sanitize_player_text
 from game.rate_limit import current_game_id
 
@@ -315,7 +323,10 @@ class GameService:
 
         scenario = self._require_scenario(game)
         character = self._require_character(game)
-        roll = game.action_roll(game.current_event)
+        # A suggested option names the ability it tests; free text stays neutral.
+        stat = game.current_event.stat_for_option(player_choice)
+        modifier = character.modifier(stat) if stat is not None else 0
+        roll = game.action_roll(game.current_event, modifier=modifier)
         event = self._generate(
             lambda: self.dungeon_master.resolve_action(
                 scenario=scenario,
@@ -412,6 +423,14 @@ class GameService:
                 "items": [
                     _item_payload(item) for item in game.player.inventory
                 ],
+                "stats": (
+                    {
+                        stat: game.player.player_character.stats[stat]
+                        for stat in STATS
+                    }
+                    if game.player.player_character
+                    else None
+                ),
                 "currentFloor": game.current_floor,
                 "maxFloors": game.max_floors,
                 "adventureText": game.epilogue
@@ -419,6 +438,9 @@ class GameService:
                 else (event.event_description if event else None),
                 "encounterType": None if is_complete else (event.event_type if event else None),
                 "options": [] if is_complete else (list(event.options) if event else []),
+                "optionStats": (
+                    [] if is_complete else (list(event.option_stats) if event else [])
+                ),
                 "isGameComplete": is_complete,
                 "lastOutcome": None if is_complete else (event.event_outcome if event else None),
                 "lastChoice": None if is_complete else (event.player_input if event else None),

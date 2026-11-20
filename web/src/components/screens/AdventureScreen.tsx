@@ -8,6 +8,8 @@ import { InventoryPanel } from '../InventoryPanel';
 import { ItemAutocompleteInput } from '../ItemAutocompleteInput';
 import { RollIndicator } from '../RollIndicator';
 import { RarityBadge } from '../RarityBadge';
+import { StatBadge } from '../StatBadge';
+import { StatBlock } from '../StatBlock';
 import { StartOverButton } from '../StartOverButton';
 
 export const AdventureScreen: React.FC = () => {
@@ -115,6 +117,22 @@ export const AdventureScreen: React.FC = () => {
                 <span className="font-semibold">Your Hero:</span>{' '}
                 {gameState.characterDescription}
               </p>
+              {gameState.stats && (
+                <details className="group mt-2">
+                  <summary
+                    className={`${classes.text} flex w-fit cursor-pointer list-none items-center gap-1 text-xs font-semibold [&::-webkit-details-marker]:hidden`}
+                  >
+                    Ability scores
+                    <span
+                      aria-hidden="true"
+                      className="transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
+                    >
+                      ▾
+                    </span>
+                  </summary>
+                  <StatBlock stats={gameState.stats} className={`${classes.text} mt-2`} />
+                </details>
+              )}
             </CardContent>
           </Card>
         </div>
@@ -211,16 +229,20 @@ export const AdventureScreen: React.FC = () => {
                       Suggested actions:
                     </h3>
                     <div className="grid gap-3 md:grid-cols-2">
-                      {gameState.options?.map((option, index) => (
-                        <Button
-                          key={index}
-                          onClick={() => void submitChoice(option)}
-                          disabled={isSubmitting || isRateLimited}
-                          className={`${classes.button} text-white p-4 h-auto w-full whitespace-normal [overflow-wrap:anywhere] text-left leading-relaxed transition-all duration-300 hover:scale-105`}
-                        >
-                          {option}
-                        </Button>
-                      ))}
+                      {gameState.options?.map((option, index) => {
+                        const optionStat = gameState.optionStats?.[index] ?? null;
+                        return (
+                          <Button
+                            key={index}
+                            onClick={() => void submitChoice(option)}
+                            disabled={isSubmitting || isRateLimited}
+                            className={`${classes.button} text-white p-4 h-auto w-full flex-wrap gap-2 whitespace-normal [overflow-wrap:anywhere] text-left leading-relaxed transition-all duration-300 hover:scale-105`}
+                          >
+                            <span>{option}</span>
+                            {optionStat && <StatBadge stat={optionStat} />}
+                          </Button>
+                        );
+                      })}
                     </div>
                     <div className="flex items-center gap-3">
                       <div className="h-px flex-1 bg-current opacity-20" />

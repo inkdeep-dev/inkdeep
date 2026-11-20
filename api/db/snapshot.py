@@ -1,7 +1,16 @@
 from typing import Any
 from uuid import UUID, uuid4
 
-from game.core import Character, Event, Game, Item, Player, Scenario, coerce_stat
+from game.core import (
+    Character,
+    Event,
+    Game,
+    Item,
+    Player,
+    Scenario,
+    coerce_stat,
+    normalize_stats,
+)
 from game.randomness import RollResult, parse_rarity
 
 SNAPSHOT_VERSION = 1
@@ -32,6 +41,7 @@ def _character_to_dict(character: Character) -> dict[str, Any]:
         "character_name": character.character_name,
         "character_description": character.character_description,
         "character_id": str(character.character_id),
+        "stats": dict(character.stats),
     }
 
 
@@ -40,6 +50,8 @@ def _character_from_dict(data: dict[str, Any]) -> Character:
         character_name=data.get("character_name", ""),
         character_description=data.get("character_description"),
         character_id=UUID(data["character_id"]),
+        # Older snapshots have no stats; the default block fills the gap.
+        stats=normalize_stats(data.get("stats")),
     )
 
 
@@ -102,6 +114,7 @@ def _event_to_dict(event: Event) -> dict[str, Any]:
         "event_outcome": event.event_outcome,
         "difficulty": event.difficulty,
         "primary_stat": event.primary_stat,
+        "option_stats": list(event.option_stats),
         "rarity": event.rarity,
         "roll": event.roll.as_dict() if event.roll is not None else None,
         "reward": _item_to_dict(event.reward) if event.reward is not None else None,
@@ -119,6 +132,12 @@ def _event_from_dict(data: dict[str, Any]) -> Event:
     event.event_outcome = data.get("event_outcome")
     event.difficulty = int(data.get("difficulty", 10))
     event.primary_stat = coerce_stat(data.get("primary_stat"))
+    raw_option_stats = data.get("option_stats")
+    event.option_stats = (
+        [coerce_stat(value) for value in raw_option_stats]
+        if isinstance(raw_option_stats, list)
+        else []
+    )
     event.rarity = parse_rarity(data.get("rarity")) or "common"
     event.roll = _roll_from_dict(data.get("roll"))
     reward_data = data.get("reward")

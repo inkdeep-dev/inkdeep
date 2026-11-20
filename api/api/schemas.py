@@ -10,6 +10,15 @@ from game.input import (
 )
 from game.randomness import Rarity
 
+StatName = Literal[
+    "strength",
+    "dexterity",
+    "constitution",
+    "intelligence",
+    "wisdom",
+    "charisma",
+]
+
 
 def to_camel(value: str) -> str:
     first, *rest = value.split("_")
@@ -84,11 +93,13 @@ class GameStateResponse(ApiModel):
     character_option_set_id: str
     scenarios: list[str] = Field(default_factory=list)
     characters: list[str] = Field(default_factory=list)
+    stats: dict[StatName, int] | None = None
     current_floor: int
     max_floors: int
     adventure_text: str | None = None
     encounter_type: Literal["text", "combat"] | None = None
     options: list[str] = Field(default_factory=list)
+    option_stats: list[StatName | None] = Field(default_factory=list)
     is_game_complete: bool = False
     last_outcome: str | None = None
     last_choice: str | None = None

@@ -3,7 +3,13 @@ from collections.abc import Callable
 from typing import TypeVar
 
 from agent.clients import ModelClient, ModelClientError, ModelResponseError
-from agent.parsing import ParsedReward, parse_event, parse_resolution, parse_string_list
+from agent.parsing import (
+    ParsedReward,
+    parse_character_options,
+    parse_event,
+    parse_resolution,
+    parse_string_list,
+)
 from agent.prompts import (
     ACTION_RESOLUTION,
     CHARACTER_GENERATION,
@@ -22,6 +28,7 @@ from agent.prompts import (
     SCENARIO_GENERATION,
     SCENARIO_OPTIONS_GENERATION,
     build_repair_prompt,
+    character_options_schema,
     guard_prompt,
     option_list_schema,
     untrusted_block,
@@ -238,21 +245,20 @@ class DungeonMaster:
             + f"\nHero Name: {untrusted_block('hero_name', hero_name)}"
             + f"\nReturn exactly {count} options."
         )
-        descriptions = self._generate_parsed(
+        options = self._generate_parsed(
             prompt,
             phase="character options",
-            parser=lambda text: parse_string_list(
-                text,
-                expected=count,
-                keys=("characters",),
-            ),
-            schema=option_list_schema(count),
+            parser=lambda text: parse_character_options(text, expected=count),
+            schema=character_options_schema(count),
         )
         characters = []
-        for description in descriptions:
-            character = Character(character_name=hero_name)
+        for option in options:
+            character = Character(
+                character_name=hero_name,
+                stats=option.stats,
+            )
             character.character_description = self._safe_text(
-                description,
+                option.description,
                 phase="character options",
                 fallback=SAFE_OPTION_FALLBACK,
             )
@@ -322,6 +328,7 @@ class DungeonMaster:
         # Rarer encounters are harder; the bonus is applied by the service.
         event.difficulty = clamp_dc(base_difficulty + RARITY_DC_BONUS[event_rarity])
         event.primary_stat = coerce_stat(payload.stat)
+        event.option_stats = list(payload.option_stats)
         event.reward = self._event_reward(payload.reward)
         return event
 

@@ -3,7 +3,7 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from game.core import ItemKind, coerce_item_kind
+from game.core import ItemKind, Stat, coerce_item_kind, coerce_stat
 from game.randomness import Rarity, parse_rarity
 
 # Loot text comes from the model, so it is bounded before it enters game state.
@@ -85,6 +85,59 @@ def parse_string_list(
     return strings[:expected]
 
 
+@dataclass(frozen=True)
+class ParsedCharacterOption:
+    """One hero option: a description plus its proposed ability scores."""
+
+    description: str
+    stats: dict[str, object]
+
+
+def _parse_character_entry(value: object) -> ParsedCharacterOption:
+    if isinstance(value, str):
+        return ParsedCharacterOption(description=value.strip(), stats={})
+    if isinstance(value, dict):
+        description = value.get("description") or value.get("character")
+        if not isinstance(description, str) or not description.strip():
+            raise ValueError("Character option description must be a string")
+        raw_stats = value.get("stats")
+        # The service normalizes scores; the parser only checks the container.
+        stats = raw_stats if isinstance(raw_stats, dict) else {}
+        return ParsedCharacterOption(description=description.strip(), stats=stats)
+    raise ValueError("Character options must be strings or objects")
+
+
+def parse_character_options(
+    text: str, *, expected: int = 3
+) -> list[ParsedCharacterOption]:
+    """Parse hero options, accepting both plain strings and objects with stats."""
+    try:
+        data = extract_json(text)
+    except ValueError:
+        data = None
+
+    values: list[Any] | None = None
+    if isinstance(data, list):
+        values = data
+    elif isinstance(data, dict):
+        candidate = data.get("characters")
+        if isinstance(candidate, list):
+            values = candidate
+    if values is None:
+        values = _fallback_lines(text)
+
+    options = [
+        option
+        for option in (_parse_character_entry(value) for value in values)
+        if option.description
+    ]
+    if len(options) < expected:
+        raise ValueError(
+            f"Expected at least {expected} options, received {len(options)}"
+        )
+    return options[:expected]
+
+
 def _coerce_difficulty(value: object) -> int | None:
     """Read a difficulty hint, ignoring anything that is not a plain number."""
     if isinstance(value, bool):
@@ -154,6 +207,18 @@ class ParsedEvent:
     stat: str | None = None
     rarity: Rarity | None = None
     reward: ParsedReward | None = None
+    option_stats: tuple[Stat | None, ...] = ()
+
+
+def _parse_option_stats(raw_stats: object, options: list[str]) -> tuple[Stat | None, ...]:
+    """Align one ability tag per option, dropping the list on a mismatch.
+
+    Nothing depends on the tags, so a malformed or misaligned list never
+    invalidates the encounter: the options simply roll without a modifier.
+    """
+    if not isinstance(raw_stats, list) or len(raw_stats) != len(options):
+        return ()
+    return tuple(coerce_stat(value) for value in raw_stats)
 
 
 def parse_event(text: str) -> ParsedEvent:
@@ -206,6 +271,10 @@ def parse_event(text: str) -> ParsedEvent:
         stat=stat,
         rarity=parse_rarity(raw_rarity),
         reward=reward,
+        option_stats=_parse_option_stats(
+            data.get("optionStats", data.get("option_stats")),
+            options,
+        ),
     )
 
 
