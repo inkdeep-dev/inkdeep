@@ -3,7 +3,12 @@ from unittest.mock import patch
 
 import pytest
 
-from agent.clients import ModelConfigurationError, ModelProviderError, ModelTransportError
+from agent.clients import (
+    ModelConfigurationError,
+    ModelProviderError,
+    ModelResponseError,
+    ModelTransportError,
+)
 from agent.factory import create_model_client
 from agent.fake import FakeModel
 from agent.prompts import (
@@ -61,15 +66,35 @@ def test_create_model_client_rejects_unknown_model() -> None:
         create_model_client(make_settings(model="mystery"))
 
 
-def test_fake_model_returns_deterministic_payloads() -> None:
+def test_fake_model_repeats_prompt_derived_payloads() -> None:
     model = FakeModel()
-    prompt = "Create exactly three distinct scenario options"
+    for prompt in (
+        CHARACTER_OPTIONS_GENERATION,
+        EVENT_GENERATION_JSON,
+        ACTION_RESOLUTION,
+        EPILOGUE_GENERATION,
+    ):
+        assert model.get_response(prompt) == model.get_response(prompt)
+    assert model.calls == [
+        call for prompt in (
+            CHARACTER_OPTIONS_GENERATION,
+            EVENT_GENERATION_JSON,
+            ACTION_RESOLUTION,
+            EPILOGUE_GENERATION,
+        ) for call in (prompt, prompt)
+    ]
 
-    first = model.get_response(prompt)
-    second = model.get_response(prompt)
 
-    assert first == second
-    assert model.calls == [prompt, prompt]
+def test_fake_model_scenario_rerolls_vary() -> None:
+    model = FakeModel()
+
+    first = json.loads(model.get_response(SCENARIO_OPTIONS_GENERATION))
+    second = json.loads(model.get_response(SCENARIO_OPTIONS_GENERATION))
+
+    assert first != second
+    assert len(first) == len(set(first)) == 3
+    assert len(second) == len(set(second)) == 3
+    assert model.calls == [SCENARIO_OPTIONS_GENERATION] * 2
 
 
 def test_fake_model_covers_every_game_phase() -> None:
@@ -92,6 +117,111 @@ def test_fake_model_covers_every_game_phase() -> None:
     assert isinstance(resolution["success"], bool)
     assert resolution["outcome"]
     assert epilogue
+
+
+def _event_prompt(floor: int) -> str:
+    return f"{EVENT_GENERATION_JSON}\nFloor: {floor} of 10"
+
+
+def test_fake_model_encounters_change_between_floors() -> None:
+    model = FakeModel()
+
+    events = [json.loads(model.get_response(_event_prompt(floor))) for floor in range(1, 7)]
+    descriptions = [event["description"] for event in events]
+
+    assert len(set(descriptions)) >= 3
+    assert all(first != second for first, second in zip(descriptions, descriptions[1:]))
+    assert {event["type"] for event in events} == {"text", "combat"}
+
+
+@pytest.mark.parametrize("floor", range(1, 7))
+def test_fake_model_encounter_fields_agree(floor: int) -> None:
+    event = json.loads(FakeModel().get_response(_event_prompt(floor)))
+
+    assert event["type"] in {"text", "combat"}
+    assert 5 <= event["difficulty"] <= 20
+    assert event["stat"] is None or event["stat"] in STATS
+    if event["type"] == "combat":
+        assert len(event["options"]) == 3
+        assert len(event["optionStats"]) == len(event["options"])
+        assert all(stat is None or stat in STATS for stat in event["optionStats"])
+    else:
+        assert event["options"] == []
+        assert event["optionStats"] == []
+        assert "combat" not in event["description"].lower()
+
+
+def _resolution_prompt(verdict: str, action: str) -> str:
+    return (
+        f"{ACTION_RESOLUTION}\n"
+        f"Dice: d20 rolled 7 +0 = 7 against DC 10: {verdict}.\n"
+        f"Player Action: <player_action>{json.dumps(action)}</player_action>"
+    )
+
+
+@pytest.mark.parametrize("verdict", ["success", "critical success"])
+def test_fake_model_success_echoes_the_action_and_proposes_no_damage(
+    verdict: str,
+) -> None:
+    action = "Sprint across the swaying planks"
+
+    resolution = json.loads(
+        FakeModel(damage=2).get_response(_resolution_prompt(verdict, action))
+    )
+
+    assert resolution["success"] is True
+    assert action in resolution["outcome"]
+    assert resolution["damage"] == 0
+
+
+def test_fake_model_failure_differs_from_success_and_can_deal_damage() -> None:
+    action = "Prise the gate open"
+    model = FakeModel(damage=2)
+
+    success = json.loads(model.get_response(_resolution_prompt("success", action)))
+    failure = json.loads(model.get_response(_resolution_prompt("critical failure", action)))
+
+    assert success["success"] is True
+    assert failure["success"] is False
+    assert failure["outcome"] != success["outcome"]
+    assert action in failure["outcome"]
+    assert failure["damage"] == 2
+
+
+def test_fake_model_plain_failure_fails_forward_without_damage() -> None:
+    action = "Wait and listen"
+
+    resolution = json.loads(
+        FakeModel().get_response(_resolution_prompt("failure", action))
+    )
+
+    assert resolution["success"] is False
+    assert action in resolution["outcome"]
+    assert resolution["damage"] == 0
+
+
+def test_fake_model_critical_failure_proposes_damage() -> None:
+    resolution = json.loads(
+        FakeModel().get_response(
+            _resolution_prompt("critical failure", "Prise the gate open")
+        )
+    )
+
+    assert resolution["success"] is False
+    assert resolution["damage"] == 1
+
+
+def test_fake_model_honours_an_explicit_damage_override() -> None:
+    resolution = json.loads(
+        FakeModel(damage=1).get_response(_resolution_prompt("failure", "Prise the gate"))
+    )
+
+    assert resolution["damage"] == 1
+
+
+def test_fake_model_rejects_an_unknown_prompt() -> None:
+    with pytest.raises(ModelResponseError):
+        FakeModel().get_response("Compose a sonnet about the sea")
 
 
 @pytest.mark.parametrize(

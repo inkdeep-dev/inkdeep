@@ -106,9 +106,15 @@ To call a different API directly from the browser, set `VITE_API_URL` to the API
 
 ## Fake model
 
-Set `INK_DEEP_MODEL=fake` to use a deterministic model client that needs no provider key. It returns fixed scenarios, characters, encounters, resolutions, and epilogues for local UI work and tests. Do not enable it in a deployed environment.
+Set `INK_DEEP_MODEL=fake` to use a deterministic model client that needs no provider key. It returns valid payloads for every phase — scenario options, characters, encounters, resolutions, and epilogues — for local UI work and tests. Do not enable it in a deployed environment.
 
-`INK_DEEP_FAKE_DELAY_MS` adds latency to each call, and `INK_DEEP_FAKE_FAIL_MODE` can force `timeout`, `invalid-json`, `http-500`, or `http-502` failures to exercise error handling.
+The fake is a test double, not a storyteller. It derives each payload from the prompt and a per-instance call counter:
+
+- Scenario options rotate through a fixed pool, so a reroll returns a different set while an identical prompt in a fresh instance returns the same set.
+- Encounters cycle one scene per floor (`Floor: N of M`), alternating combats with three `optionStats`-tagged actions and story scenes with no options, so consecutive floors differ.
+- Resolutions read the `Dice:` verdict in the prompt: success costs no health, and a critical failure proposes bounded damage. Each outcome echoes the player's action when the prompt includes it.
+
+Because it is fixed, fake-mode playtests cannot judge prose quality, scene variety beyond the small pool, or model-driven balance. Use a real provider for that. `INK_DEEP_FAKE_DELAY_MS` adds latency to each call, and `INK_DEEP_FAKE_FAIL_MODE` can force `timeout`, `invalid-json`, `http-500`, or `http-502` failures to exercise error handling.
 
 ## Configuration
 

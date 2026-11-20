@@ -41,9 +41,21 @@ def _ready_game(service: GameService, seed: int | None = None) -> Game:
     return game
 
 
+def _failing_seed(game: Game) -> int:
+    """Find a seed whose first roll fails, so the fake model proposes damage."""
+    event = game.current_event
+    assert event is not None
+    for seed in range(2000):
+        game.rng_seed = seed
+        if not game.action_roll(event).success:
+            return seed
+    raise AssertionError("no seed produced a failed roll")
+
+
 def _defeated_game(service: GameService, fake_model: FakeModel) -> Game:
     fake_model.damage = MAX_DAMAGE_PER_EVENT
-    game = _ready_game(service, seed=11)
+    game = _ready_game(service)
+    game.rng_seed = _failing_seed(game)
     game.player.health = 1
     service.repository.save_game(game)
     service.make_choice(game.game_id, "Cross the bridge")
@@ -95,7 +107,8 @@ def test_make_choice_applies_clamped_damage(
     game_service: GameService, fake_model: FakeModel
 ) -> None:
     fake_model.damage = 99
-    game = _ready_game(game_service, seed=11)
+    game = _ready_game(game_service)
+    game.rng_seed = _failing_seed(game)
     before = game.player.health
     assert before is not None
 
@@ -112,7 +125,8 @@ def test_damage_can_reach_zero_and_end_the_game(
     game_service: GameService, fake_model: FakeModel
 ) -> None:
     fake_model.damage = MAX_DAMAGE_PER_EVENT
-    game = _ready_game(game_service, seed=11)
+    game = _ready_game(game_service)
+    game.rng_seed = _failing_seed(game)
     game.player.health = 1
     game_service.repository.save_game(game)
 

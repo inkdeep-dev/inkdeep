@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import {
   ENCOUNTER_OPTIONS,
-  OUTCOME_TEXT,
+  OUTCOME_PATTERN,
   expectOutcome,
   ownActionInput,
   reachEncounter,
@@ -40,7 +40,7 @@ test("recovers from a generation failure and retries successfully", async ({ pag
   await page.unroute(CHOICE_ROUTE);
   await page.getByRole("button", { name: "Act" }).click();
 
-  await expectOutcome(page);
-  await expect(page.getByText(OUTCOME_TEXT)).toHaveCount(1);
+  await expectOutcome(page, "Charge across the bridge");
+  await expect(page.getByText(OUTCOME_PATTERN)).toHaveCount(1);
   await expect(page.getByRole("button", { name: ENCOUNTER_OPTIONS[0] })).toHaveCount(0);
 });
