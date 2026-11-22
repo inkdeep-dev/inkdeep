@@ -1,6 +1,6 @@
 # Vision
 
-Inkdeep is a zero-prep, AI-run solo dungeon crawler. A player names a hero, chooses a scenario and a character, and then plays through a short adventure where the dungeon master, encounters, outcomes, and epilogue are generated on demand.
+Inkdeep is a zero-prep, AI-run solo dungeon crawler. A player names a hero, picks a classic archetype, and then descends through a short adventure where the dungeon master, encounters, outcomes, and epilogue are generated on demand.
 
 ## Who it is for
 
@@ -10,19 +10,18 @@ Inkdeep is a zero-prep, AI-run solo dungeon crawler. A player names a hero, choo
 
 ## Product pillars
 
-1. **Emergent but coherent.** Every run is unique, while the scenario, hero, recent events, and floor count keep the story grounded.
+1. **Emergent but coherent.** Every run is unique, while the fixed dungeon premise, hero, recent events, and floor count keep the story grounded.
 2. **Choice matters.** Players can use a suggested action or write their own. Actions resolve into a success or setback and shape the next encounter.
 3. **Low friction.** No account, install, or preparation is needed to start a run.
-4. **Distinct tone.** Fantasy mode plays the premise straight; Fun mode embraces absurd, non-fantasy settings.
+4. **Distinct tone.** Fantasy mode plays the dungeon straight; Fun mode turns the same dungeon into something absurd.
 5. **Visible craftsmanship.** The project is intentionally AI-assisted, with reviewable changes, tests, and a documented workflow.
 
 ## Experience loop
 
 1. Pick Fantasy or Fun mode and enter a hero name.
-2. Choose one of three generated scenarios, with a limited number of rerolls.
-3. Choose one of three generated heroes, sharing the same reroll budget.
-4. Resolve encounters across the configured number of floors, using suggested actions or free-form input.
-5. Read the generated epilogue after the final floor.
+2. Choose one of three classic hero archetypes, with a limited number of rerolls.
+3. Resolve encounters across the configured number of floors, using suggested actions or free-form input.
+4. Read the generated epilogue after the final floor.
 
 ## Current non-goals
 
@@ -36,7 +35,7 @@ Inkdeep is a zero-prep, AI-run solo dungeon crawler. A player names a hero, choo
 ## Success signals
 
 - A player can finish a run without reloading or losing the current state.
-- The story stays consistent with the chosen scenario, hero, and recent events.
+- The story stays consistent with the fixed dungeon premise, the hero, and recent events.
 - Provider failures produce a clear error and do not corrupt the game state.
 - The API contract stays stable between the backend and frontend.
 - Contributors can set up, test, and review a change from the documentation.

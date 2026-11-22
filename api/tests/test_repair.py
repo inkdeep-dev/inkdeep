@@ -42,11 +42,6 @@ class ScriptedModel:
 
 def _ready_game(service: GameService):
     game = service.create_game("fantasy", "Mira")
-    service.select_scenario(
-        game.game_id,
-        0,
-        service.snapshot(game)["scenarioOptionSetId"],
-    )
     service.select_character(
         game.game_id,
         0,
@@ -173,24 +168,6 @@ def test_persistent_malformed_response_returns_502_without_state_change(game_ser
         app.dependency_overrides.clear()
 
 
-def test_scenario_option_repair_uses_expected_count_schema():
-    model = ScriptedModel(
-        '["Only one"]',
-        json.dumps(["First", "Second", "Third"]),
-    )
-    dm = DungeonMaster(model)
-    scenarios = dm.create_scenario_options()
-
-    assert [scenario.scenario_description for scenario in scenarios] == [
-        "First",
-        "Second",
-        "Third",
-    ]
-    repair_prompt = model.calls[1]
-    assert REPAIR_INSTRUCTION in repair_prompt
-    assert "exactly 3 strings" in repair_prompt
-
-
 def test_event_repair_uses_event_schema():
     valid_event = json.dumps(
         {
@@ -239,44 +216,6 @@ def test_repair_prompt_does_not_repeat_the_original_prompt():
     assert '"outcome"' in repair_prompt
 
 
-@pytest.mark.parametrize("kind", ["scenario", "character"])
-def test_valid_option_strings_do_not_trigger_repair(kind):
-    model = ScriptedModel('["First", "Second", "Third"]')
-    dm = DungeonMaster(model)
-    if kind == "scenario":
-        options = dm.create_scenario_options()
-        descriptions = [option.scenario_description for option in options]
-    else:
-        options = dm.create_character_options(Scenario(), "Mira")
-        descriptions = [option.character_description for option in options]
-    assert descriptions == ["First", "Second", "Third"]
-    assert len(model.calls) == 1
-
-
-@pytest.mark.parametrize("kind", ["scenarios", "characters"])
-def test_non_string_repaired_options_return_502_without_state_change(game_service, kind):
-    game = game_service.create_game("fantasy", "Mira")
-    if kind == "characters":
-        game_service.select_scenario(
-            game.game_id, 0, game_service.snapshot(game)["scenarioOptionSetId"]
-        )
-    before = game_service.snapshot(game)
-    app.dependency_overrides[get_game_service] = lambda: game_service
-    try:
-        with TestClient(app) as client:
-            with patch.object(
-                game_service.dungeon_master.model,
-                "get_response",
-                side_effect=['["Only one"]', '[null, null, null]'],
-            ) as call:
-                response = client.post(f"/api/games/{game.game_id}/reroll-{kind}")
-            assert response.status_code == 502
-            assert call.call_count == 2
-            assert client.get(f"/api/games/{game.game_id}").json() == before
-    finally:
-        app.dependency_overrides.clear()
-
-
 @pytest.mark.parametrize("provider_failure", [False, True])
 def test_concurrent_model_failures_have_isolated_request_ids(
     game_service, caplog, provider_failure
@@ -294,13 +233,24 @@ def test_concurrent_model_failures_have_isolated_request_ids(
         with TestClient(app) as client, caplog.at_level(
             logging.WARNING, logger="agent.dungeon_master"
         ), patch.object(game_service.dungeon_master.model, "get_response", fail_model):
-            def make_request(_):
+            # Creation no longer touches the model, so build two games first and
+            # let their hero choices race through the model double. A direct
+            # service call keeps the option-set ids honest for each game.
+            first = game_service.create_game("fantasy", "Private hero")
+            second = game_service.create_game("fantasy", "Private hero")
+            option_sets = {
+                first.game_id: game_service.snapshot(first)["characterOptionSetId"],
+                second.game_id: game_service.snapshot(second)["characterOptionSetId"],
+            }
+
+            def make_request(game_id):
                 return client.post(
-                    "/api/games", json={"mode": "fantasy", "heroName": "Private hero"}
+                    f"/api/games/{game_id}/select-character",
+                    json={"index": 0, "optionSetId": option_sets[game_id]},
                 )
 
             with ThreadPoolExecutor(max_workers=2) as pool:
-                responses = list(pool.map(make_request, range(2)))
+                responses = list(pool.map(make_request, list(option_sets)))
         assert [response.status_code for response in responses] == [502, 502]
     finally:
         app.dependency_overrides.clear()

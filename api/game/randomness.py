@@ -54,6 +54,11 @@ REWARD_DROP_CHANCE: Final[dict[Rarity, float]] = {
 MIN_DC = 5
 MAX_DC = 20
 
+# Each step of floors adds a point of difficulty, up to a cap. The ramp lives
+# here with the other numeric tuning so the service and the model agree on it.
+FLOOR_DC_STEP = 3
+MAX_FLOOR_DC_BONUS = 4
+
 T = TypeVar("T")
 
 
@@ -69,6 +74,17 @@ def parse_rarity(value: object) -> Rarity | None:
 def clamp_dc(dc: int) -> int:
     """Clamp a difficulty class to the supported range."""
     return max(MIN_DC, min(MAX_DC, int(dc)))
+
+
+def floor_dc_bonus(floor: int) -> int:
+    """Extra difficulty the dungeon adds on deeper floors.
+
+    The first floor is unchanged, then every ``FLOOR_DC_STEP`` floors add a
+    point until the cap, so a long run keeps escalating without making the last
+    floors unwinnable.
+    """
+    depth = max(1, int(floor))
+    return min(MAX_FLOOR_DC_BONUS, (depth - 1) // FLOOR_DC_STEP)
 
 
 def derive_seed(seed: int, *parts: object) -> int:

@@ -5,15 +5,11 @@ from typing import TypeVar
 from agent.clients import ModelClient, ModelClientError, ModelResponseError
 from agent.parsing import (
     ParsedReward,
-    parse_character_options,
     parse_event,
     parse_resolution_detail,
-    parse_string_list,
 )
 from agent.prompts import (
     ACTION_RESOLUTION,
-    CHARACTER_GENERATION,
-    CHARACTER_OPTIONS_GENERATION,
     DETERMINE_EVENT_OUTCOME,
     DETERMINE_EVENT_SUCCESS,
     EPILOGUE_GENERATION,
@@ -25,12 +21,8 @@ from agent.prompts import (
     MAX_INVENTORY_DESCRIPTION_LENGTH,
     MAX_INVENTORY_PROMPT_ITEMS,
     RESOLUTION_SCHEMA,
-    SCENARIO_GENERATION,
-    SCENARIO_OPTIONS_GENERATION,
     build_repair_prompt,
-    character_options_schema,
     guard_prompt,
-    option_list_schema,
     untrusted_block,
 )
 from agent.request_context import (
@@ -47,7 +39,14 @@ from agent.safety import (
     is_meta_instruction,
 )
 from game.core import Character, Event, Item, Scenario, coerce_stat
-from game.randomness import RARITY_DC_BONUS, Rarity, RollResult, clamp_dc, parse_rarity
+from game.randomness import (
+    RARITY_DC_BONUS,
+    Rarity,
+    RollResult,
+    clamp_dc,
+    floor_dc_bonus,
+    parse_rarity,
+)
 from game.rate_limit import reserve_model_call
 
 T = TypeVar("T")
@@ -168,117 +167,12 @@ class DungeonMaster:
             lines.append(entry)
         return "\nRecent events:\n" + "\n".join(lines)
 
-    def _scenario_from_description(
-        self,
-        description: str,
-        funny_mode: bool,
-    ) -> Scenario:
-        scenario = Scenario(funny_mode=funny_mode)
-        scenario.scenario_description = description
-        return scenario
-
-    def create_scenario(self, funny_mode: bool = False) -> Scenario:
-        """
-        Creates a scenario for the game.
-        :param funny_mode: If True, the scenario will be humorous and absurd.
-        :return: A Scenario object with the generated scenario description.
-        """
-        prompt = SCENARIO_GENERATION
-        if funny_mode:
-            prompt += " " + FUNNY_MODE
-        response = self._call_model(prompt, phase="scenario")
-        description = self._safe_text(
-            response.strip(),
-            phase="scenario",
-            fallback=SAFE_NARRATIVE_FALLBACK,
-        )
-        return self._scenario_from_description(description, funny_mode)
-
-    def create_scenario_options(
-        self,
-        funny_mode: bool = False,
-        count: int = 3,
-    ) -> list[Scenario]:
-        prompt = SCENARIO_OPTIONS_GENERATION + f"\nReturn exactly {count} options."
-        if funny_mode:
-            prompt += " " + FUNNY_MODE
-        descriptions = self._generate_parsed(
-            prompt,
-            phase="scenario options",
-            parser=lambda text: parse_string_list(text, expected=count),
-            schema=option_list_schema(count),
-        )
-        return [
-            self._scenario_from_description(
-                self._safe_text(
-                    description,
-                    phase="scenario options",
-                    fallback=SAFE_OPTION_FALLBACK,
-                ),
-                funny_mode,
-            )
-            for description in descriptions
-        ]
-
-    def create_character(self, scenario: Scenario, character_name: str) -> Character:
-        """
-        Creates a character for the game based on the provided scenario.
-        :param scenario: The scenario in which the character will exist.
-        :param character_name: The name of the character.
-        :return: A Character object with the generated character description.
-        """
-        prompt = guard_prompt(
-            CHARACTER_GENERATION
-            + f"\nScenario: {untrusted_block('scenario', scenario.scenario_description)}"
-            + f"\nCharacter Name: {untrusted_block('hero_name', character_name)}"
-        )
-        response = self._call_model(prompt, phase="character")
-        character = Character(character_name=character_name)
-        character.character_description = self._safe_text(
-            response.strip(),
-            phase="character",
-            fallback=SAFE_NARRATIVE_FALLBACK,
-        )
-        return character
-
-    def create_character_options(
-        self,
-        scenario: Scenario,
-        hero_name: str,
-        count: int = 3,
-    ) -> list[Character]:
-        prompt = guard_prompt(
-            CHARACTER_OPTIONS_GENERATION
-            + f"\nScenario: {untrusted_block('scenario', scenario.scenario_description)}"
-            + f"\nHero Name: {untrusted_block('hero_name', hero_name)}"
-            + f"\nReturn exactly {count} options."
-        )
-        options = self._generate_parsed(
-            prompt,
-            phase="character options",
-            parser=lambda text: parse_character_options(text, expected=count),
-            schema=character_options_schema(count),
-        )
-        characters = []
-        for option in options:
-            character = Character(
-                character_name=hero_name,
-                stats=option.stats,
-            )
-            character.character_description = self._safe_text(
-                option.description,
-                phase="character options",
-                fallback=SAFE_OPTION_FALLBACK,
-            )
-            characters.append(character)
-        return characters
-
     def create_event(
         self,
         scenario: Scenario,
         character: Character,
         floor: int = 1,
-        max_floors: int = 10,
+        max_floors: int = 15,
         history: list[Event] | None = None,
         rarity: Rarity = "common",
     ) -> Event:
@@ -293,11 +187,13 @@ class DungeonMaster:
         :return: An Event object with the generated event description.
         """
         event_rarity = parse_rarity(rarity) or "common"
+        tone = f"\nTone: {FUNNY_MODE}" if scenario.funny_mode else ""
         prompt = guard_prompt(
             EVENT_GENERATION_JSON
             + f"\nScenario: {untrusted_block('scenario', scenario.scenario_description)}"
             + f"\nHero: {untrusted_block('hero', character.character_description)}"
             + f"\nFloor: {floor} of {max_floors}"
+            + tone
             + f"\nEncounter rarity: {event_rarity} — "
             + EVENT_RARITY_GUIDANCE[event_rarity]
             + self._event_history_text(history)
@@ -333,8 +229,11 @@ class DungeonMaster:
         base_difficulty = clamp_dc(
             payload.difficulty if payload.difficulty is not None else 10
         )
-        # Rarer encounters are harder; the bonus is applied by the service.
-        event.difficulty = clamp_dc(base_difficulty + RARITY_DC_BONUS[event_rarity])
+        # Rarer encounters are harder, and the dungeon itself gets deeper; both
+        # bonuses are applied here so the service and the prompt agree.
+        event.difficulty = clamp_dc(
+            base_difficulty + RARITY_DC_BONUS[event_rarity] + floor_dc_bonus(floor)
+        )
         event.primary_stat = coerce_stat(payload.stat)
         event.option_stats = list(payload.option_stats)
         event.reward = self._event_reward(payload.reward)

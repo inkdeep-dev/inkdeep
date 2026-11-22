@@ -1,6 +1,7 @@
 import hashlib
 import json
 import logging
+import random
 import uuid
 from copy import deepcopy
 from functools import wraps
@@ -12,6 +13,7 @@ from agent.dungeon_master import DungeonMaster
 from agent.request_context import check_generation_budget
 from agent.settings import get_settings
 from db.repository import GameNotFoundError, GameRepository
+from game.archetypes import draw_archetypes
 from game.core import (
     STATS,
     Character,
@@ -22,6 +24,8 @@ from game.core import (
     Scenario,
 )
 from game.input import MAX_CHOICE_LENGTH, MAX_HERO_NAME_LENGTH, sanitize_player_text
+from game.premise import build_scenario
+from game.randomness import derive_seed
 from game.rate_limit import current_game_id
 from game.shop import SHOP_CATALOG, find_shop_item
 
@@ -113,7 +117,7 @@ class GameService:
         self,
         repository: GameRepository,
         dungeon_master: DungeonMaster,
-        max_floors: int = 10,
+        max_floors: int = 15,
         max_rerolls: int = 3,
         max_turns: int = 40,
         max_action_length: int = MAX_CHOICE_LENGTH,
@@ -222,6 +226,29 @@ class GameService:
         )
         event.event_id = uuid.uuid5(uuid.NAMESPACE_OID, material)
 
+    def _draw_character_options(
+        self,
+        game: Game,
+        exclude: tuple[str, ...] = (),
+    ) -> list[Character]:
+        """Offer three classic archetypes the player has not just seen.
+
+        The draw is seeded from the game seed and the reroll count, so a fixed
+        seed run always shows the same hands and a reroll cannot loop back to
+        the same three heroes.
+        """
+        rng = random.Random(
+            derive_seed(
+                game.ensure_rng_seed(),
+                "character-options",
+                game.current_rerolls,
+            )
+        )
+        return [
+            archetype.to_character(game.player.player_name)
+            for archetype in draw_archetypes(rng, count=3, exclude=exclude)
+        ]
+
     def create_game(self, mode: str, hero_name: str) -> Game:
         if mode not in {"fantasy", "fun"}:
             raise GameStateError("Mode must be either 'fantasy' or 'fun'")
@@ -231,23 +258,18 @@ class GameService:
         if len(hero_name) > MAX_HERO_NAME_LENGTH:
             raise GameStateError("Hero name is too long")
 
-        scenarios = self._generate(
-            lambda: self.dungeon_master.create_scenario_options(
-                funny_mode=mode == "fun",
-            ),
-            "scenario options",
-        )
         game = Game(
             mode=mode,
             player=Player(player_name=hero_name),
             max_floors=self.max_floors,
             max_rerolls=self.max_rerolls,
-            scenario_options=scenarios,
+            scenario=build_scenario(mode == "fun"),
         )
         if self.rng_seed is not None:
             game.rng_seed = self.rng_seed
         else:
             game.ensure_rng_seed()
+        game.character_options = self._draw_character_options(game)
         return self._save(game)
 
     def get_game(self, game_id: UUID) -> Game:
@@ -257,53 +279,18 @@ class GameService:
 
     @_serialize_mutation
     def reroll_scenarios(self, game_id: UUID) -> Game:
-        game = self._find(game_id)
-        self._reroll_allowed(game)
-        if game.current_event is not None or game.current_floor > 1:
-            raise GameStateError("Scenarios can no longer be rerolled")
-
-        scenarios = self._generate(
-            lambda: self.dungeon_master.create_scenario_options(
-                funny_mode=game.mode == "fun",
-            ),
-            "scenario options",
-        )
-        game.scenario_options = scenarios
-        game.scenario = None
-        game.player.player_character = None
-        game.character_options = []
-        game.current_rerolls += 1
-        return self._save(game)
+        # The premise is the same dungeon for every run now, so there is nothing
+        # to reroll. The route stays for older clients and answers 409.
+        self._find(game_id)
+        raise GameStateError("The dungeon is fixed; there are no scenarios to reroll")
 
     @_serialize_mutation
     def select_scenario(self, game_id: UUID, index: int, option_set_id: str) -> Game:
-        game = self._find(game_id)
-        if option_set_id != _option_set_id(game.scenario_options):
-            raise GameStateError("Scenario options have changed; reload before selecting")
-        if index < 0 or index >= len(game.scenario_options):
-            raise GameStateError("Scenario index is out of range")
-
-        scenario = game.scenario_options[index]
-        characters = self._generate(
-            lambda: self.dungeon_master.create_character_options(
-                scenario=scenario,
-                hero_name=game.player.player_name,
-            ),
-            "character options",
+        # Kept only so a stale client gets a clear conflict instead of a 404.
+        self._find(game_id)
+        raise GameStateError(
+            "The dungeon is fixed; choose a hero instead of a scenario"
         )
-        game.scenario = scenario
-        game.scenario_options = []
-        game.player.player_character = None
-        game.player.health = None
-        game.character_options = characters
-        game.current_floor = 1
-        game.current_event = None
-        game.event_history = []
-        game.is_game_complete = False
-        game.is_game_over = False
-        game.epilogue = None
-        game.turn_count = 0
-        return self._save(game)
 
     @_serialize_mutation
     def reroll_characters(self, game_id: UUID) -> Game:
@@ -312,16 +299,13 @@ class GameService:
         if game.current_event is not None or game.player.player_character is not None:
             raise GameStateError("Characters can no longer be rerolled")
 
-        scenario = self._require_scenario(game)
-        characters = self._generate(
-            lambda: self.dungeon_master.create_character_options(
-                scenario=scenario,
-                hero_name=game.player.player_name,
-            ),
-            "character options",
+        seen = tuple(
+            character.archetype
+            for character in game.character_options
+            if character.archetype
         )
-        game.character_options = characters
         game.current_rerolls += 1
+        game.character_options = self._draw_character_options(game, exclude=seen)
         return self._save(game)
 
     @_serialize_mutation
@@ -346,7 +330,7 @@ class GameService:
             "the first encounter",
         )
         game.player.player_character = character
-        game.player.reset_health()
+        game.reset_health()
         game.character_options = []
         game.current_floor = 1
         game.current_event = event
@@ -502,7 +486,7 @@ class GameService:
             is_complete = game.is_game_complete
             # A defeat is terminal too: the encounter shows no further options.
             is_terminal = is_complete or game.is_game_over
-            max_health = game.player.max_health
+            max_health = game.max_health
             health = (
                 game.player.health
                 if game.player.health is not None

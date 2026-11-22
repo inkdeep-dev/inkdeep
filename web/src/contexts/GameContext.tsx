@@ -61,10 +61,8 @@ function screenForGameState(game: GameState): GameContextType['currentScreen'] {
   if (game.isGameComplete || game.characterDescription) {
     return 'adventure';
   }
-  if (game.scenarioDescription) {
-    return 'character';
-  }
-  return 'scenario';
+  // The scenario is fixed, so a new game always starts at the hero choice.
+  return 'character';
 }
 
 function isNotFound(error: unknown): boolean {
@@ -319,7 +317,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       applyGameState(newGameState);
       saveGameId(newGameState.uuid);
       setRateLimitedUntil(null);
-      setCurrentScreen('scenario');
+      setCurrentScreen('character');
       toast({
         title: "Adventure Created!",
         description: `Welcome to Inkdeep, ${options.heroName}!`
@@ -339,41 +337,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setCurrentScreen('setup');
     }
   }, [handleRateLimit, isRateLimitActive, applyGameState]);
-
-  const rerollScenarios = useCallback(async () => {
-    if (!gameState || gameState.currentRerolls >= gameState.maxRerolls) return;
-    if (isRateLimitActive()) return;
-    
-    const generation = gameGeneration.current;
-    setCurrentScreen('loading');
-    try {
-      const updatedState = await gameApi.rerollScenarios(gameState.uuid);
-      if (generation !== gameGeneration.current) return;
-      applyGameState(updatedState);
-      setRateLimitedUntil(null);
-      setCurrentScreen('scenario');
-      toast({
-        title: "Scenarios Rerolled!",
-        description: `${gameState.maxRerolls - gameState.currentRerolls - 1} rerolls remaining.`
-      });
-    } catch (error) {
-      if (generation !== gameGeneration.current) return;
-      console.error('Failed to reroll scenarios:', error);
-      if (isRateLimitError(error)) {
-        handleRateLimit(error, 'scenario');
-        return;
-      }
-      const recovery = await recoverGame(gameState.uuid, 'scenario', generation);
-      if (generation !== gameGeneration.current) return;
-      // A missing game is already explained by recoverGame.
-      if (recovery === 'gone') return;
-      toast({
-        title: "Could Not Reroll",
-        description: errorDescription(error, "Could not generate new scenarios. Please try again."),
-        variant: "destructive"
-      });
-    }
-  }, [gameState, recoverGame, handleRateLimit, isRateLimitActive, applyGameState]);
 
   const rerollCharacters = useCallback(async () => {
     if (!gameState || gameState.currentRerolls >= gameState.maxRerolls) return;
@@ -405,41 +368,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       toast({
         title: "Could Not Reroll",
         description: errorDescription(error, "Could not generate new heroes. Please try again."),
-        variant: "destructive"
-      });
-    }
-  }, [gameState, recoverGame, handleRateLimit, isRateLimitActive, applyGameState]);
-
-  const selectScenario = useCallback(async (index: number) => {
-    if (!gameState || !gameState.scenarios) return;
-    if (isRateLimitActive()) return;
-    
-    const generation = gameGeneration.current;
-    setCurrentScreen('loading');
-    try {
-      const updatedState = await gameApi.selectScenario(
-        gameState.uuid,
-        index,
-        gameState.scenarioOptionSetId
-      );
-      if (generation !== gameGeneration.current) return;
-      applyGameState(updatedState);
-      setRateLimitedUntil(null);
-      setCurrentScreen('character');
-    } catch (error) {
-      if (generation !== gameGeneration.current) return;
-      console.error('Failed to select scenario:', error);
-      if (isRateLimitError(error)) {
-        handleRateLimit(error, 'scenario');
-        return;
-      }
-      const recovery = await recoverGame(gameState.uuid, 'scenario', generation);
-      if (generation !== gameGeneration.current) return;
-      // A missing game is already explained by recoverGame.
-      if (recovery === 'gone') return;
-      toast({
-        title: "Could Not Select",
-        description: errorDescription(error, "Could not open that scenario. Please try again."),
         variant: "destructive"
       });
     }
@@ -602,9 +530,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setCurrentScreen,
     startGame,
     setGameState: applyGameState,
-    rerollScenarios,
     rerollCharacters,
-    selectScenario,
     selectCharacter,
     makeChoice,
     nextFloor,

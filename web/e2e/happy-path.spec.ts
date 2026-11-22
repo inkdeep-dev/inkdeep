@@ -6,7 +6,6 @@ import {
   EPILOGUE_TEXT,
   OUTCOME_PATTERN,
   chooseCharacter,
-  chooseScenario,
   createGame,
   encounterForFloor,
   expectFloor,
@@ -16,7 +15,6 @@ import {
 
 test("plays a full adventure from landing to epilogue", async ({ page }) => {
   await createGame(page, "Happy Hero");
-  await chooseScenario(page, 0);
   await chooseCharacter(page, 0, "Happy Hero");
 
   await expectFloor(page, 1);

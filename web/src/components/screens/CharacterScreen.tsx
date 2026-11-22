@@ -70,10 +70,10 @@ export const CharacterScreen: React.FC = () => {
             Who will {gameState.heroName} become in this adventure?
           </p>
           
-          {/* Scenario Description */}
+          {/* The dungeon premise is fixed for every run. */}
           <Card className={`${classes.card} shadow-lg`}>
             <CardContent className="p-6">
-              <h3 className={`text-lg font-semibold ${classes.text} mb-3`}>Your Chosen Scenario</h3>
+              <h3 className={`text-lg font-semibold ${classes.text} mb-3`}>The Dungeon</h3>
               <p className={`${classes.text} leading-relaxed break-words`}>
                 {gameState.scenarioDescription}
               </p>

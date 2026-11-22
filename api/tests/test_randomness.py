@@ -190,7 +190,6 @@ def _seeded_service(seed: int | None) -> GameService:
 def _first_floor(service: GameService) -> tuple[str, object]:
     game = service.create_game("fantasy", "Mira")
     snapshot = service.snapshot(game)
-    service.select_scenario(game.game_id, 0, snapshot["scenarioOptionSetId"])
     snapshot = service.snapshot(game)
     service.select_character(game.game_id, 0, snapshot["characterOptionSetId"])
     event = game.current_event

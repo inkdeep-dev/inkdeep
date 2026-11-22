@@ -11,7 +11,7 @@ DEFAULT_CORS_ORIGINS = (
     "http://127.0.0.1:8080",
 )
 DEFAULT_STORAGE = "memory"
-DEFAULT_MAX_FLOORS = 10
+DEFAULT_MAX_FLOORS = 15
 DEFAULT_MAX_REROLLS = 3
 DEFAULT_SQLITE_PATH = str(Path(__file__).resolve().parents[1] / "inkdeep.db")
 DEFAULT_RATE_LIMIT_ENABLED = True

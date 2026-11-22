@@ -129,7 +129,7 @@ jobs:
             --header 'Content-Type: application/json' \
             --data '{"mode":"fantasy","heroName":"Compose CI"}' \
             http://localhost:8080/api/games)"
-          printf '%s' "$response" | python3 -c 'import json, sys; game = json.load(sys.stdin); assert game["heroName"] == "Compose CI"; assert len(game["scenarios"]) == 3'
+          printf '%s' "$response" | python3 -c 'import json, sys; game = json.load(sys.stdin); assert game["heroName"] == "Compose CI"; assert len(game["characters"]) == 3; assert game["scenarios"] == []'
 
       - name: Show logs
         if: failure()

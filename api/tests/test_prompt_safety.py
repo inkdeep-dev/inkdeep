@@ -273,10 +273,6 @@ def test_oversized_choice_is_rejected_before_model_call(
 ) -> None:
     body = client.post("/api/games", json={"heroName": "Mira"}).json()
     body = client.post(
-        f"/api/games/{body['uuid']}/select-scenario",
-        json={"index": 0, "optionSetId": body["scenarioOptionSetId"]},
-    ).json()
-    body = client.post(
         f"/api/games/{body['uuid']}/select-character",
         json={"index": 0, "optionSetId": body["characterOptionSetId"]},
     ).json()

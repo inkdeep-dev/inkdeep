@@ -106,17 +106,17 @@ To call a different API directly from the browser, set `VITE_API_URL` to the API
 
 ## Fake model
 
-Set `INK_DEEP_MODEL=fake` to use a deterministic model client that needs no provider key. It returns valid payloads for every phase — scenario options, characters, encounters, resolutions, and epilogues — for local UI work and tests. Do not enable it in a deployed environment.
+Set `INK_DEEP_MODEL=fake` to use a deterministic model client that needs no provider key. It returns valid payloads for every model phase — encounters, resolutions, and epilogues — for local UI work and tests. The fixed dungeon premise and the hero archetypes never reach the model, so they need no fake payload. Do not enable it in a deployed environment.
 
 The fake is a test double, not a storyteller. It derives each payload from the prompt and a per-instance call counter:
 
-- Scenario options rotate through a fixed pool, so a reroll returns a different set while an identical prompt in a fresh instance returns the same set.
+- Hero options come from the archetype pool in `api/game/archetypes.py`, not from the model.
 - Encounters cycle one scene per floor (`Floor: N of M`), alternating combats with three `optionStats`-tagged actions and story scenes with no options, so consecutive floors differ.
 - Resolutions read the `Dice:` verdict in the prompt: success costs no health, an ordinary failure proposes one point, and a critical failure proposes the per-event cap. Each outcome echoes the player's action when the prompt includes it.
 
 Because it is fixed, fake-mode playtests cannot judge prose quality, scene variety beyond the small pool, or model-driven balance. Use a real provider for that. `INK_DEEP_FAKE_DELAY_MS` adds latency to each call, and `INK_DEEP_FAKE_FAIL_MODE` can force `timeout`, `invalid-json`, `http-500`, or `http-502` failures to exercise error handling.
 
-Failed actions always cost health, so an unseeded ten-floor fake run dies often enough to make the Playwright happy path flaky. The e2e API is therefore started with `INK_DEEP_RNG_SEED` set to a fixed value (`web/playwright.config.ts`), which makes every game replay the same dice, loot, and encounter ids. Pick a new seed there if the pinned one starts losing a hero after a fake-model change.
+Failed actions always cost health. The pool grows with the run length, but unlucky dice can still end a fifteen-floor fake run early, so the Playwright happy path would be flaky without pinning the dice. The e2e API is therefore started with `INK_DEEP_RNG_SEED` set to a fixed value (`web/playwright.config.ts`), which makes every game replay the same dice, loot, and encounter ids. Pick a new seed there if the pinned one starts losing a hero after a fake-model or balance change.
 
 ## Configuration
 
@@ -133,8 +133,8 @@ Failed actions always cost health, so an unseeded ten-floor fake run dies often 
 | `OPENAI_MAX_TOKENS` | `1200` | Supported by the client but not listed in `.env.example` |
 | `GOOGLE_API_KEY` | unset | Fallback when no OpenAI key is set |
 | `GEMINI_MODEL` | `gemini-2.5-flash-lite` | Gemini fallback model |
-| `MAX_FLOORS` | `10` | Floors per adventure |
-| `MAX_REROLLS` | `3` | Shared scenario/character reroll budget |
+| `MAX_FLOORS` | `15` | Floors per adventure |
+| `MAX_REROLLS` | `3` | Shared hero reroll budget |
 | `MAX_TURNS` | `40` | Per-game action cap |
 | `MAX_ACTION_LENGTH` | `500` | Maximum accepted action length, capped by the Pydantic limit |
 | `RATE_LIMIT_ENABLED` | `true` | Enables the in-process model-call limiter |
@@ -208,7 +208,7 @@ The Playwright config starts every process the suite needs. Stop local servers o
 | Spec | Covers |
 | --- | --- |
 | `smoke.spec.ts` | landing page, API health, and game creation through the Vite proxy |
-| `happy-path.spec.ts` | landing to epilogue across all ten floors, with suggested and free-form actions |
+| `happy-path.spec.ts` | landing to epilogue across all fifteen floors, with suggested and free-form actions |
 | `reroll-limit.spec.ts` | shared reroll budget disabled in the UI and rejected with `409` by the API |
 | `stale-options.spec.ts` | two tabs share one game; the stale option set gets `409` and recovers without a duplicate outcome |
 | `generation-failure.spec.ts` | `502` from a model call, then a successful retry |

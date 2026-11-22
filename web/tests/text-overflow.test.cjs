@@ -68,9 +68,7 @@ function renderScreen(name, gameState, context = {}) {
       useGame: () => ({
         gameState,
         gameMode: 'fantasy',
-        selectScenario: () => {},
         selectCharacter: () => {},
-        rerollScenarios: () => {},
         rerollCharacters: () => {},
         makeChoice: () => {},
         nextFloor: () => {},
@@ -97,24 +95,12 @@ test('character cards wrap a long prebuilt description', () => {
   assert.match(markup, /<p class="[^"]*break-words[^"]*">/);
 });
 
-test('scenario cards wrap a long option', () => {
-  const markup = renderScreen('ScenarioScreen', {
-    heroName: 'Mira',
-    scenarios: [longText],
-    currentRerolls: 0,
-    maxRerolls: 3,
-  });
-  assert.match(markup, new RegExp(longText));
-  assert.match(markup, /class="[^"]*min-w-0[^"]*"/);
-  assert.match(markup, /<p class="[^"]*break-words[^"]*">/);
-});
-
 test('suggested actions wrap instead of inheriting nowrap button text', () => {
   const markup = renderScreen('AdventureScreen', {
     heroName: 'Mira',
     characterDescription: longText,
     currentFloor: 1,
-    maxFloors: 3,
+    maxFloors: 15,
     encounterType: 'combat',
     adventureText: longText,
     options: [longText],
@@ -137,17 +123,18 @@ test('setup screen shows the retry window and disables starting', () => {
   assert.match(markup, /<button[^>]*disabled=""[^>]*>Please wait\.\.\.<\/button>/);
 });
 
-test('scenario screen shows the retry window and disables model actions', () => {
-  const markup = renderScreen('ScenarioScreen', {
+test('character screen shows the retry window and disables model actions', () => {
+  const markup = renderScreen('CharacterScreen', {
     heroName: 'Mira',
-    scenarios: ['A fork in the road.'],
+    characters: ['A rogue'],
+    scenarioDescription: 'A dungeon below the old keep.',
     currentRerolls: 0,
     maxRerolls: 3,
   }, { rateLimitedUntil: Date.now() + 60_000 });
 
   assert.match(markup, /role="status"/);
-  assert.match(markup, /<button[^>]*disabled=""[^>]*>Reroll Scenarios<\/button>/);
-  assert.match(markup, /<button[^>]*disabled=""[^>]*>Choose This Path<\/button>/);
+  assert.match(markup, /<button[^>]*disabled=""[^>]*>Reroll Characters<\/button>/);
+  assert.match(markup, /<button[^>]*disabled=""[^>]*>Become This Hero<\/button>/);
 });
 
 test('adventure screen shows the retry window and disables actions', () => {
@@ -155,7 +142,7 @@ test('adventure screen shows the retry window and disables actions', () => {
     heroName: 'Mira',
     characterDescription: 'A hero',
     currentFloor: 1,
-    maxFloors: 3,
+    maxFloors: 15,
     encounterType: 'combat',
     adventureText: 'A fork in the road.',
     options: ['Go left'],

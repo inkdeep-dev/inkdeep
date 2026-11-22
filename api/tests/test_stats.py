@@ -5,8 +5,8 @@ from fastapi.testclient import TestClient
 
 from agent.clients import ModelClient
 from agent.dungeon_master import DungeonMaster
-from agent.fake import CHARACTER_STATS, FakeModel
-from agent.parsing import parse_character_options, parse_event
+from agent.fake import FakeModel
+from agent.parsing import parse_event
 from api.dependencies import get_game_service
 from api.main import app
 from db.repository import InMemoryRepository
@@ -19,7 +19,6 @@ from game.core import (
     Character,
     Event,
     Game,
-    Scenario,
     normalize_stats,
     stat_modifier,
 )
@@ -35,11 +34,12 @@ def _service(model: ModelClient | None = None) -> GameService:
     )
 
 
+def _offer(game: Game, service: GameService) -> dict:
+    return service.snapshot(game)
+
+
 def _ready_game(service: GameService, character_index: int = 0) -> Game:
     game = service.create_game("fantasy", "Mira")
-    service.select_scenario(
-        game.game_id, 0, service.snapshot(game)["scenarioOptionSetId"]
-    )
     service.select_character(
         game.game_id,
         character_index,
@@ -51,16 +51,6 @@ def _ready_game(service: GameService, character_index: int = 0) -> Game:
 def _current_event(game: Game) -> Event:
     assert game.current_event is not None
     return game.current_event
-
-
-class ScriptedModel(ModelClient):
-    def __init__(self, response: str) -> None:
-        self.response = response
-        self.calls: list[str] = []
-
-    def get_response(self, prompt: str) -> str:
-        self.calls.append(prompt)
-        return self.response
 
 
 # --- normalization ----------------------------------------------------------
@@ -143,61 +133,6 @@ def test_character_modifier_reads_its_own_block() -> None:
     assert character.modifier("dexterity") == -1
 
 
-# --- character option parsing ----------------------------------------------
-
-
-def test_parse_character_options_reads_objects() -> None:
-    payload = json.dumps(
-        [
-            {"description": "A patient archivist.", "stats": {"strength": 8}},
-            {"description": "A retired duelist.", "stats": {"strength": 16}},
-            {"description": "A cheerful smuggler.", "stats": {}},
-        ]
-    )
-
-    options = parse_character_options(payload)
-
-    assert [option.description for option in options] == [
-        "A patient archivist.",
-        "A retired duelist.",
-        "A cheerful smuggler.",
-    ]
-    assert options[1].stats == {"strength": 16}
-
-
-def test_parse_character_options_accepts_plain_strings() -> None:
-    options = parse_character_options('["First", "Second", "Third"]')
-
-    assert [option.description for option in options] == ["First", "Second", "Third"]
-    assert all(option.stats == {} for option in options)
-
-
-def test_parse_character_options_rejects_missing_descriptions() -> None:
-    payload = json.dumps([{"stats": {}}] * 3)
-
-    with pytest.raises(ValueError):
-        parse_character_options(payload)
-
-
-def test_parse_character_options_rejects_a_short_list() -> None:
-    with pytest.raises(ValueError):
-        parse_character_options('["Only one"]')
-
-
-def test_parse_character_options_accepts_a_characters_key() -> None:
-    payload = json.dumps(
-        {
-            "characters": [
-                {"description": "First"},
-                {"description": "Second"},
-                {"description": "Third"},
-            ]
-        }
-    )
-
-    assert len(parse_character_options(payload)) == 3
-
-
 # --- event option stats -----------------------------------------------------
 
 
@@ -261,38 +196,19 @@ def test_event_stat_for_option_ignores_a_misaligned_list() -> None:
     assert event.stat_for_option("Cross carefully") is None
 
 
-# --- generation -------------------------------------------------------------
-
-
-def test_create_character_options_assigns_model_stats() -> None:
-    payload = json.dumps(
-        [
-            {"description": "A patient archivist.", "stats": {"intelligence": 16}},
-            {"description": "A retired duelist.", "stats": {"strength": 16}},
-            {"description": "A cheerful smuggler.", "stats": {"charisma": 16}},
-        ]
-    )
-    dm = DungeonMaster(ScriptedModel(payload))
-
-    characters = dm.create_character_options(Scenario(), "Mira")
-
-    assert [character.character_description for character in characters] == [
-        "A patient archivist.",
-        "A retired duelist.",
-        "A cheerful smuggler.",
-    ]
-    assert characters[0].stats["intelligence"] == 16
-    assert characters[1].stats["strength"] == 16
-    assert all(sum(character.stats.values()) == STAT_BUDGET for character in characters)
-
-
 # --- service ----------------------------------------------------------------
 
 
 def test_suggested_option_applies_the_stat_modifier() -> None:
     service = _service()
-    # The second fake hero has dexterity 14, so the tagged option rolls at +2.
-    game = _ready_game(service, character_index=1)
+    game = service.create_game("fantasy", "Mira")
+    offered = _offer(game, service)["characterStats"]
+    # Pick the nimblest hero on offer so the dexterity option rolls at a bonus.
+    index = max(range(len(offered)), key=lambda i: offered[i]["dexterity"])
+    service.select_character(
+        game.game_id, index, service.snapshot(game)["characterOptionSetId"]
+    )
+    game = service._find(game.game_id)
     event = _current_event(game)
     assert event.option_stats == ["dexterity", "strength", None]
 
@@ -300,12 +216,12 @@ def test_suggested_option_applies_the_stat_modifier() -> None:
 
     roll = _current_event(resolved).roll
     assert roll is not None
-    assert roll.modifier == 2
+    assert roll.modifier == stat_modifier(offered[index]["dexterity"])
 
 
 def test_free_text_action_rolls_without_a_modifier() -> None:
     service = _service()
-    game = _ready_game(service, character_index=1)
+    game = _ready_game(service)
 
     resolved = service.make_choice(game.game_id, "Cross the bridge on all fours")
 
@@ -320,7 +236,9 @@ def test_snapshot_exposes_selected_stats_and_option_stats() -> None:
 
     snapshot = service.snapshot(game)
 
-    assert snapshot["stats"] == CHARACTER_STATS[0]
+    character = game.player.player_character
+    assert character is not None
+    assert snapshot["stats"] == character.stats
     assert snapshot["optionStats"] == ["dexterity", "strength", None]
 
 
@@ -379,20 +297,15 @@ def client(game_service: GameService) -> TestClient:
 def test_api_exposes_per_option_character_stats(client: TestClient) -> None:
     created = client.post("/api/games", json={"heroName": "Mira"}).json()
 
-    # Hero options only exist once a scenario has been chosen.
-    assert created["characters"] == []
-    assert created["characterStats"] == []
-
-    body = client.post(
-        f"/api/games/{created['uuid']}/select-scenario",
-        json={"index": 0, "optionSetId": created["scenarioOptionSetId"]},
-    ).json()
-
-    assert len(body["characterStats"]) == len(body["characters"])
-    assert body["characterStats"][1]["dexterity"] == CHARACTER_STATS[1]["dexterity"]
-    assert body["characterStats"][2]["strength"] == CHARACTER_STATS[2]["strength"]
+    # The fixed dungeon is already set, so hero options exist immediately.
+    assert len(created["characters"]) == 3
+    assert len(created["characterStats"]) == len(created["characters"])
     # Canonical ability order, so the UI can render options side by side.
-    assert list(body["characterStats"][0]) == list(STATS)
+    assert list(created["characterStats"][0]) == list(STATS)
+    assert all(
+        sum(stats.values()) == STAT_BUDGET for stats in created["characterStats"]
+    )
+    body = created
 
     body = client.post(
         f"/api/games/{created['uuid']}/select-character",
@@ -406,19 +319,14 @@ def test_api_exposes_per_option_character_stats(client: TestClient) -> None:
 def test_api_exposes_stats_in_camel_case(client: TestClient) -> None:
     created = client.post("/api/games", json={"heroName": "Mira"}).json()
     game_id = created["uuid"]
-
-    body = client.post(
-        f"/api/games/{game_id}/select-scenario",
-        json={"index": 0, "optionSetId": created["scenarioOptionSetId"]},
-    ).json()
-    assert "stats" not in body or body["stats"] is None
+    assert created["stats"] is None
 
     body = client.post(
         f"/api/games/{game_id}/select-character",
-        json={"index": 1, "optionSetId": body["characterOptionSetId"]},
+        json={"index": 0, "optionSetId": created["characterOptionSetId"]},
     ).json()
 
-    assert body["stats"]["dexterity"] == CHARACTER_STATS[1]["dexterity"]
+    assert body["stats"] == created["characterStats"][0]
     assert sum(body["stats"].values()) == STAT_BUDGET
     assert body["optionStats"][0] == "dexterity"
 

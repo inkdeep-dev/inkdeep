@@ -105,7 +105,7 @@ export const AdventureScreen: React.FC = () => {
 
   return (
     <div className={`min-h-screen ${classes.bg} ${classes.font} p-4`}>
-      <div className="mx-auto grid max-w-6xl gap-6 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start">
+      <div className="mx-auto grid max-w-6xl gap-3 sm:gap-6 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start">
         <div className="flex items-center justify-between gap-2 lg:col-span-2">
           <div className="flex flex-wrap items-center gap-2">
             <CoinIndicator coins={gameState.coins ?? 0} className={classes.text} />
@@ -140,8 +140,8 @@ export const AdventureScreen: React.FC = () => {
           />
         </aside>
 
-        <div className="min-w-0 space-y-6 lg:col-start-2 lg:row-start-2">
-          <div className="text-center space-y-4 animate-fade-in">
+        <div className="min-w-0 space-y-3 sm:space-y-6 lg:col-start-2 lg:row-start-2">
+          <div className="text-center space-y-2 animate-fade-in sm:space-y-4">
             <div className="flex items-center justify-between">
               <h1 className={`text-2xl font-bold ${classes.text}`}>
                 {gameState.heroName}'s Adventure
