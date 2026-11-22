@@ -45,11 +45,11 @@ If startup fails with an SSL initialization error, use `OPENSSL_CONF=/dev/null` 
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `POST` | `/api/games` | Create a game and generate scenario options |
+| `POST` | `/api/games` | Create a game at the fixed premise with three hero options |
 | `GET` | `/api/games/{uuid}` | Fetch state |
-| `POST` | `/api/games/{uuid}/reroll-scenarios` | Replace scenario options |
+| `POST` | `/api/games/{uuid}/reroll-scenarios` | Retired; returns `409` |
 | `POST` | `/api/games/{uuid}/reroll-characters` | Replace character options |
-| `POST` | `/api/games/{uuid}/select-scenario` | Select a scenario |
+| `POST` | `/api/games/{uuid}/select-scenario` | Retired; returns `409` |
 | `POST` | `/api/games/{uuid}/select-character` | Select a hero and start floor 1 |
 | `POST` | `/api/games/{uuid}/choice` | Resolve the active encounter |
 | `POST` | `/api/games/{uuid}/next-floor` | Advance or finish |

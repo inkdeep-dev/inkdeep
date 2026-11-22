@@ -13,8 +13,8 @@ const api = vi.hoisted(() => ({
   makeChoice: vi.fn(),
   claimReward: vi.fn(),
   purchaseItem: vi.fn(),
-  rerollScenarios: vi.fn(),
-  selectScenario: vi.fn(),
+  rerollCharacters: vi.fn(),
+  selectCharacter: vi.fn(),
 }));
 
 vi.mock("../utils/api", async (importOriginal) => {
@@ -73,8 +73,8 @@ beforeEach(() => {
   api.makeChoice.mockReset();
   api.claimReward.mockReset();
   api.purchaseItem.mockReset();
-  api.rerollScenarios.mockReset();
-  api.selectScenario.mockReset();
+  api.rerollCharacters.mockReset();
+  api.selectCharacter.mockReset();
   api.getGame.mockResolvedValue(state());
   api.claimReward.mockResolvedValue(state({ coins: 0 }));
   vi.mocked(toast).mockClear();
@@ -127,21 +127,21 @@ describe("GameContext wait minigame", () => {
     expect(api.claimReward).not.toHaveBeenCalled();
   });
 
-  it("does not run the minigame while selecting a scenario", async () => {
-    api.getGame.mockResolvedValue(state({ scenarios: ["A drowned city.", "A red moon.", "A fortress."] }));
+  it("does not run the minigame while choosing a hero", async () => {
+    api.getGame.mockResolvedValue(state({ characterDescription: "" }));
     const pending = deferred<GameState>();
-    api.selectScenario.mockReturnValue(pending.promise);
+    api.selectCharacter.mockReturnValue(pending.promise);
     const { result } = await renderGame();
 
     let selected!: Promise<void>;
     act(() => {
-      selected = result.current.selectScenario(0);
+      selected = result.current.selectCharacter(0);
     });
 
     expect(result.current.isWaiting).toBe(false);
 
     await act(async () => {
-      pending.resolve(state({ characterDescription: "" }));
+      pending.resolve(state());
       await selected;
     });
 
@@ -382,7 +382,7 @@ describe("GameContext defeat", () => {
 
 describe("GameContext setup errors", () => {
   const SERVER_DETAIL =
-    "Could not generate scenario options: OpenAI request failed with status 401. " +
+    "Could not generate the first encounter: OpenAI request failed with status 401. " +
     "Check the model settings in api/.env: set OPENAI_API_KEY (and OPENAI_BASE_URL) " +
     "or GOOGLE_API_KEY, or set INK_DEEP_MODEL=fake to play without a provider.";
 
@@ -418,15 +418,15 @@ describe("GameContext setup errors", () => {
     });
   });
 
-  it("shows the server message when a scenario reroll fails", async () => {
+  it("shows the server message when a hero reroll fails", async () => {
     api.getGame.mockResolvedValue(
-      state({ scenarios: ["A drowned city.", "A red moon.", "A fortress."], currentRerolls: 2 })
+      state({ characterDescription: "", currentRerolls: 2 })
     );
-    api.rerollScenarios.mockRejectedValue(new ApiError(SERVER_DETAIL, 502));
+    api.rerollCharacters.mockRejectedValue(new ApiError(SERVER_DETAIL, 502));
     const { result } = await renderGame();
 
     await act(async () => {
-      await result.current.rerollScenarios();
+      await result.current.rerollCharacters();
     });
 
     expect(lastToast()).toMatchObject({
@@ -436,14 +436,15 @@ describe("GameContext setup errors", () => {
     });
   });
 
-  it("shows the server message when selecting a scenario fails", async () => {    api.getGame.mockResolvedValue(
-      state({ scenarios: ["A drowned city.", "A red moon.", "A fortress."] })
+  it("shows the server message when selecting a hero fails", async () => {
+    api.getGame.mockResolvedValue(
+      state({ characterDescription: "", characters: ["A patient archivist."] })
     );
-    api.selectScenario.mockRejectedValue(new ApiError(SERVER_DETAIL, 502));
+    api.selectCharacter.mockRejectedValue(new ApiError(SERVER_DETAIL, 502));
     const { result } = await renderGame();
 
     await act(async () => {
-      await result.current.selectScenario(0);
+      await result.current.selectCharacter(0);
     });
 
     expect(lastToast()).toMatchObject({
@@ -455,16 +456,16 @@ describe("GameContext setup errors", () => {
 
   it("does not repeat the error toast when the game is gone", async () => {
     api.getGame.mockResolvedValue(
-      state({ scenarios: ["A drowned city.", "A red moon.", "A fortress."], currentRerolls: 2 })
+      state({ characterDescription: "", currentRerolls: 2 })
     );
-    api.rerollScenarios.mockRejectedValue(new ApiError(SERVER_DETAIL, 502));
+    api.rerollCharacters.mockRejectedValue(new ApiError(SERVER_DETAIL, 502));
     const { result } = await renderGame();
 
     // The reload behind the failed reroll finds that the game no longer exists.
     api.getGame.mockRejectedValue(new ApiError("Game not found", 404));
 
     await act(async () => {
-      await result.current.rerollScenarios();
+      await result.current.rerollCharacters();
     });
 
     // recoverGame reports the missing game once; the reroll adds no second toast.

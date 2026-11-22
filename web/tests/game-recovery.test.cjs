@@ -11,7 +11,7 @@ const source = ts.transpileModule(
 ).outputText;
 
 function provider(initial, api, rateLimitedUntil = undefined) {
-  const states = [initial, 'fantasy', 'scenario', rateLimitedUntil];
+  const states = [initial, 'fantasy', 'character', rateLimitedUntil];
   const notifications = [];
   let hook = 0;
   const react = {
@@ -46,12 +46,10 @@ const initial = {
 };
 
 for (const [operation, snapshot, screen] of [
-  ['selectScenario', { scenarioDescription: 'selected', characters: ['new'] }, 'character'],
   ['selectCharacter', { scenarioDescription: 'selected', characterDescription: 'hero' }, 'adventure'],
   ['nextFloor', { characterDescription: 'hero', currentFloor: 2 }, 'adventure'],
   ['nextFloor', { characterDescription: 'hero', isGameComplete: true }, 'adventure'],
   ['makeChoice', { characterDescription: 'hero', encounterResolved: true }, 'adventure'],
-  ['rerollScenarios', { scenarios: ['new'], scenarioOptionSetId: 'scenarios-2' }, 'scenario'],
   ['rerollCharacters', { scenarioDescription: 'selected', characters: ['new'] }, 'character'],
 ]) {
   test(`${operation} recovers committed state (${JSON.stringify(snapshot)})`, async () => {
@@ -67,9 +65,8 @@ for (const [operation, snapshot, screen] of [
     const argument = operation === 'makeChoice' ? 'Cross carefully' : 0;
     await callbacks[operation](argument);
     const mutationArgs = operation === 'makeChoice' ? [initial.uuid, argument] :
-      operation === 'selectScenario' ? [initial.uuid, 0, initial.scenarioOptionSetId] :
-        operation === 'selectCharacter' ? [initial.uuid, 0, initial.characterOptionSetId] :
-          [initial.uuid];
+      operation === 'selectCharacter' ? [initial.uuid, 0, initial.characterOptionSetId] :
+        [initial.uuid];
     assert.deepEqual(calls, [[operation, ...mutationArgs], ['getGame', initial.uuid, 5_000]]);
     assert.equal(states[0], updated);
     assert.equal(states[2], screen);
@@ -80,7 +77,7 @@ for (const [operation, snapshot, screen] of [
 }
 
 for (const [operation, screen] of [
-  ['selectScenario', 'scenario'], ['selectCharacter', 'character'], ['nextFloor', 'adventure'],
+  ['selectCharacter', 'character'], ['nextFloor', 'adventure'],
 ]) {
   test(`${operation} exits loading when recovery also fails`, async () => {
     const fail = async () => { throw new Error('Offline'); };
@@ -92,21 +89,21 @@ for (const [operation, screen] of [
 }
 
 test('successful selection uses the returned snapshot without reloading', async () => {
-  const updated = { uuid: initial.uuid, scenarioDescription: 'selected' };
+  const updated = { uuid: initial.uuid, characterDescription: 'hero' };
   let reloads = 0;
   const calls = [];
   const { callbacks, states } = provider(initial, {
-    selectScenario: async (...args) => {
+    selectCharacter: async (...args) => {
       calls.push(args);
       return updated;
     },
     getGame: async () => { reloads++; return updated; },
   });
-  await callbacks.selectScenario(0);
+  await callbacks.selectCharacter(0);
   assert.equal(reloads, 0);
-  assert.deepEqual(calls, [[initial.uuid, 0, initial.scenarioOptionSetId]]);
+  assert.deepEqual(calls, [[initial.uuid, 0, initial.characterOptionSetId]]);
   assert.equal(states[0], updated);
-  assert.equal(states[2], 'character');
+  assert.equal(states[2], 'adventure');
 });
 
 test('rate-limited choices keep recovery off and start the retry window', async () => {

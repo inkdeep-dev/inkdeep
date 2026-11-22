@@ -5,7 +5,6 @@ import { MinigameHost } from './MinigameHost';
 import { LandingScreen } from './screens/LandingScreen';
 import { SetupScreen } from './screens/SetupScreen';
 import { LoadingScreen } from './screens/LoadingScreen';
-import { ScenarioScreen } from './screens/ScenarioScreen';
 import { CharacterScreen } from './screens/CharacterScreen';
 import { AdventureScreen } from './screens/AdventureScreen';
 import { DefeatScreen } from './screens/DefeatScreen';
@@ -27,8 +26,6 @@ export const GameContainer: React.FC = () => {
         return <SetupScreen />;
       case 'loading':
         return <LoadingScreen />;
-      case 'scenario':
-        return <ScenarioScreen />;
       case 'character':
         return <CharacterScreen />;
       case 'adventure':

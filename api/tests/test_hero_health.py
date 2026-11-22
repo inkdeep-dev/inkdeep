@@ -19,6 +19,7 @@ from game.core import (
     clamp_damage,
     damage_floor,
     derive_max_health,
+    run_length_health,
 )
 from game.randomness import RollResult
 from game.service import GameService, GameStateError
@@ -34,7 +35,6 @@ def client(game_service: GameService):
 
 def _ready_game(service: GameService, seed: int | None = None) -> Game:
     game = service.create_game("fantasy", "Mira")
-    service.select_scenario(game.game_id, 0, service.snapshot(game)["scenarioOptionSetId"])
     service.select_character(game.game_id, 0, service.snapshot(game)["characterOptionSetId"])
     game = service._find(game.game_id)
     if seed is not None:
@@ -85,6 +85,17 @@ def test_max_health_derives_from_constitution() -> None:
     assert derive_max_health(None) == neutral
 
 
+def test_max_health_grows_with_the_run_length() -> None:
+    short = derive_max_health({"constitution": 12}, 3)
+    standard = derive_max_health({"constitution": 12}, 15)
+
+    assert standard - short == 12
+    assert derive_max_health({"constitution": 12}, None) == short
+    assert derive_max_health({"constitution": 12}, 1) == short
+    # One point per floor past the baseline, never a shrink.
+    assert derive_max_health({"constitution": 12}, 10) - short == 7
+
+
 def test_damage_clamps_to_the_per_event_cap() -> None:
     assert clamp_damage(999, current_health=6, max_health=6) == MAX_DAMAGE_PER_EVENT
     assert clamp_damage(-4, current_health=6, max_health=6) == 0
@@ -111,8 +122,15 @@ def test_choosing_a_character_starts_at_full_health(
 ) -> None:
     game = _ready_game(game_service)
 
-    assert game.player.health == game.player.max_health
-    assert MIN_MAX_HEALTH <= game.player.max_health <= MAX_MAX_HEALTH
+    assert game.player.health == game.max_health
+    assert game.max_health == derive_max_health(
+        game.player.player_character.stats, game.max_floors
+    )
+    # The pool carries the run length on top of the stats-derived value.
+    assert game.max_health == (
+        derive_max_health(game.player.player_character.stats)
+        + run_length_health(game.max_floors)
+    )
 
 
 def test_make_choice_applies_clamped_damage(
@@ -169,7 +187,7 @@ def test_defeat_snapshot_ends_the_encounter(
     assert snapshot["isGameOver"] is True
     assert snapshot["isGameComplete"] is False
     assert snapshot["health"] == 0
-    assert snapshot["maxHealth"] == game.player.max_health
+    assert snapshot["maxHealth"] == game.max_health
     assert snapshot["options"] == []
     assert snapshot["encounterResolved"] is True
     assert snapshot["lastOutcome"]
@@ -184,7 +202,7 @@ def test_health_and_defeat_survive_a_snapshot_round_trip(
 
     assert restored.player.health == 0
     assert restored.is_game_over is True
-    assert restored.player.max_health == game.player.max_health
+    assert restored.max_health == game.max_health
     assert restored.event_history[-1].damage == game.event_history[-1].damage
 
 
@@ -248,7 +266,7 @@ def test_a_new_game_after_defeat_starts_fresh(
 
     assert defeated.is_game_over is True
     assert fresh.is_game_over is False
-    assert fresh.player.health == fresh.player.max_health
+    assert fresh.player.health == fresh.max_health
     assert fresh.game_id != defeated.game_id
 
 
@@ -256,13 +274,9 @@ def test_endpoint_exposes_health_fields(client: TestClient) -> None:
     created = client.post("/api/games", json={"heroName": "Mira"}).json()
     assert created["isGameOver"] is False
 
-    scenario = client.post(
-        f"/api/games/{created['uuid']}/select-scenario",
-        json={"index": 0, "optionSetId": created["scenarioOptionSetId"]},
-    ).json()
     chosen = client.post(
         f"/api/games/{created['uuid']}/select-character",
-        json={"index": 0, "optionSetId": scenario["characterOptionSetId"]},
+        json={"index": 0, "optionSetId": created["characterOptionSetId"]},
     ).json()
 
     assert chosen["health"] == chosen["maxHealth"]
@@ -382,7 +396,7 @@ def test_critical_failure_cannot_kill_a_full_health_hero(
     fake_model.damage = MAX_DAMAGE_PER_EVENT
     game = _ready_game(game_service)
     game.rng_seed = _seed_for_verdict(game, "critical failure")
-    assert game.player.health == game.player.max_health
+    assert game.player.health == game.max_health
 
     game_service.make_choice(game.game_id, "Cross the bridge")
 

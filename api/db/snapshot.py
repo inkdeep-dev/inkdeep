@@ -42,6 +42,7 @@ def _character_to_dict(character: Character) -> dict[str, Any]:
         "character_description": character.character_description,
         "character_id": str(character.character_id),
         "stats": dict(character.stats),
+        "archetype": character.archetype,
     }
 
 
@@ -52,6 +53,7 @@ def _character_from_dict(data: dict[str, Any]) -> Character:
         character_id=UUID(data["character_id"]),
         # Older snapshots have no stats; the default block fills the gap.
         stats=normalize_stats(data.get("stats")),
+        archetype=str(data.get("archetype") or ""),
     )
 
 
@@ -226,7 +228,7 @@ def game_from_dict(payload: dict[str, Any]) -> Game:
             _scenario_from_dict(scenario_data) if scenario_data is not None else None
         ),
         max_rerolls=int(data.get("max_rerolls", 3)),
-        max_floors=int(data.get("max_floors", 10)),
+        max_floors=int(data.get("max_floors", 15)),
         current_rerolls=int(data.get("current_rerolls", 0)),
         current_floor=int(data.get("current_floor", 1)),
         turn_count=int(data.get("turn_count", 0)),

@@ -69,17 +69,12 @@ def test_repository_is_shared():
     assert all(repository is get_repository() for repository in repositories)
 
 
-@pytest.mark.parametrize("operation", ["reroll_scenarios", "reroll_characters", "make_choice"])
+@pytest.mark.parametrize("operation", ["select_character", "make_choice"])
 def test_overlapping_mutation_is_rejected_and_failure_allows_retry(game_service, operation):
     game = game_service.create_game("fantasy", "Mira")
-    if operation != "reroll_scenarios":
-        game_service.select_scenario(
-            game.game_id, 0, game_service.snapshot(game)["scenarioOptionSetId"]
-        )
+    option_set_id = game_service.snapshot(game)["characterOptionSetId"]
     if operation == "make_choice":
-        game_service.select_character(
-            game.game_id, 0, game_service.snapshot(game)["characterOptionSetId"]
-        )
+        game_service.select_character(game.game_id, 0, option_set_id)
     # A second request has its own service, but shares the process repository.
     other = GameService(game_service.repository, game_service.dungeon_master)
     entered, release = Event(), Event()
@@ -90,7 +85,11 @@ def test_overlapping_mutation_is_rejected_and_failure_allows_retry(game_service,
         assert release.wait(5)
         raise ModelClientError("offline")
 
-    args = (game.game_id, "Cross carefully") if operation == "make_choice" else (game.game_id,)
+    args = (
+        (game.game_id, "Cross carefully")
+        if operation == "make_choice"
+        else (game.game_id, 0, option_set_id)
+    )
     with patch.object(game_service.dungeon_master.model, "get_response", side_effect=fail_model):
         with ThreadPoolExecutor(max_workers=1) as pool:
             first = pool.submit(getattr(game_service, operation), *args)
@@ -112,9 +111,6 @@ def test_overlapping_mutation_is_rejected_and_failure_allows_retry(game_service,
 
 def test_invalid_resolution_does_not_mutate_event(game_service):
     game = game_service.create_game("fantasy", "Mira")
-    game_service.select_scenario(
-        game.game_id, 0, game_service.snapshot(game)["scenarioOptionSetId"]
-    )
     game_service.select_character(
         game.game_id, 0, game_service.snapshot(game)["characterOptionSetId"]
     )
@@ -161,9 +157,6 @@ def test_redirect_is_not_followed():
 
 def test_failed_epilogue_leaves_adventure_retryable(game_service):
     game = game_service.create_game("fantasy", "Mira")
-    game_service.select_scenario(
-        game.game_id, 0, game_service.snapshot(game)["scenarioOptionSetId"]
-    )
     game_service.select_character(
         game.game_id, 0, game_service.snapshot(game)["characterOptionSetId"]
     )
@@ -228,21 +221,16 @@ def test_http_error_closes_without_reading_body():
     body.close.assert_called_once()
 
 
-@pytest.mark.parametrize("kind", ["scenario", "character"])
-def test_stale_selection_rejected_after_reroll(game_service, kind):
+def test_stale_selection_rejected_after_reroll(game_service):
     game = game_service.create_game("fantasy", "Mira")
-    if kind == "character":
-        game_service.select_scenario(
-            game.game_id, 0, game_service.snapshot(game)["scenarioOptionSetId"]
-        )
-    key = f"{kind}OptionSetId"
+    key = "characterOptionSetId"
     displayed = game_service.snapshot(game)[key]
-    getattr(game_service, f"reroll_{kind}s")(game.game_id)
+    game_service.reroll_characters(game.game_id)
     current = game_service.snapshot(game)
     with pytest.raises(GameStateError, match="options have changed"):
-        getattr(game_service, f"select_{kind}")(game.game_id, 0, displayed)
+        game_service.select_character(game.game_id, 0, displayed)
     assert game_service.snapshot(game) == current
-    getattr(game_service, f"select_{kind}")(game.game_id, 0, current[key])
+    game_service.select_character(game.game_id, 0, current[key])
 
 
 def test_http_cleanup_error_preserves_status():
@@ -264,9 +252,6 @@ def test_http_cleanup_error_preserves_status():
 @pytest.mark.parametrize("verdicts", ["false, true", "true, false", "true, true"])
 def test_duplicate_verdict_leaves_encounter_retryable(game_service, verdicts):
     game = game_service.create_game("fantasy", "Mira")
-    game_service.select_scenario(
-        game.game_id, 0, game_service.snapshot(game)["scenarioOptionSetId"]
-    )
     game_service.select_character(
         game.game_id, 0, game_service.snapshot(game)["characterOptionSetId"]
     )
@@ -330,9 +315,6 @@ def test_snapshot_pairs_option_ids_with_captured_descriptions(game_service):
 @pytest.mark.parametrize("fail", [False, True])
 def test_recovery_read_waits_for_choice_to_finish(game_service, fail):
     game = game_service.create_game("fantasy", "Mira")
-    game_service.select_scenario(
-        game.game_id, 0, game_service.snapshot(game)["scenarioOptionSetId"]
-    )
     game_service.select_character(
         game.game_id, 0, game_service.snapshot(game)["characterOptionSetId"]
     )

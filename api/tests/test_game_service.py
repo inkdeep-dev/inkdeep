@@ -6,14 +6,11 @@ from game.service import GameService, GameStateError
 def test_game_service_completes_full_adventure(game_service: GameService) -> None:
     game = game_service.create_game("fantasy", "Mira")
     assert game.game_id
-    assert len(game.scenario_options) == 3
     assert game.current_floor == 1
-
-    game = game_service.select_scenario(
-        game.game_id, 0, game_service.snapshot(game)["scenarioOptionSetId"]
-    )
+    # The dungeon is fixed, so creation already leaves the player choosing a hero.
+    assert game.scenario_options == []
     assert game.scenario is not None
-    assert game.scenario.scenario_description == "A silent monastery above the clouds."
+    assert game.scenario.scenario_description.startswith("You descend into the Undermarch")
     assert len(game.character_options) == 3
 
     game = game_service.select_character(
@@ -57,17 +54,17 @@ def test_game_service_completes_full_adventure(game_service: GameService) -> Non
 
 def test_game_service_enforces_reroll_limit(game_service: GameService) -> None:
     game = game_service.create_game("fun", "Bo")
-    game = game_service.reroll_scenarios(game.game_id)
+    game = game_service.reroll_characters(game.game_id)
     assert game.current_rerolls == 1
 
     with pytest.raises(GameStateError, match="No rerolls remaining"):
-        game_service.reroll_scenarios(game.game_id)
+        game_service.reroll_characters(game.game_id)
 
 
 def test_game_service_rejects_invalid_indices(game_service: GameService) -> None:
     game = game_service.create_game("fantasy", "Mira")
 
     with pytest.raises(GameStateError, match="out of range"):
-        game_service.select_scenario(
-            game.game_id, 9, game_service.snapshot(game)["scenarioOptionSetId"]
+        game_service.select_character(
+            game.game_id, 9, game_service.snapshot(game)["characterOptionSetId"]
         )

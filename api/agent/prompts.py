@@ -29,36 +29,6 @@ def untrusted_block(name: str, value: object) -> str:
 
 # === Prompt Templates ===
 
-# Scenario generation prompt
-SCENARIO_GENERATION = (
-    "You are the world's greatest dungeon master. Generate a very short and vivid scenario "
-    "for a solo campaign in one or two sentences. "
-    "It should describe the setting, tone, and nature of the journey."
-)
-
-SCENARIO_OPTIONS_GENERATION = (
-    "You are the world's greatest dungeon master. Create exactly three distinct scenario "
-    "options for a solo campaign. Each option must be one or two vivid sentences that cover "
-    "the setting, the tone, and the journey ahead. Return only a JSON array of three strings "
-    "and no other text."
-)
-
-# Character generation prompt
-CHARACTER_GENERATION = (
-    "Create a unique character for a solo campaign and describe it in one or two sentences."
-)
-
-CHARACTER_OPTIONS_GENERATION = (
-    "Create exactly three distinct hero character options for a solo campaign. "
-    "Each option must be one or two vivid sentences describing who the hero is, what they "
-    "can do, and what makes them interesting. Also propose the six D&D ability scores the "
-    "hero's background implies: strength, dexterity, constitution, intelligence, wisdom, "
-    "and charisma. Return only a JSON array of three objects, each with the keys "
-    '"description" (the two sentences) and "stats" (an object with those six ability '
-    "names as keys and integer scores as values). "
-    "Do not include markdown fences or any other text."
-)
-
 # Event generation prompt
 EVENT_GENERATION = (
     "Generate a bizarre or dramatic event that fits the ongoing solo campaign. "
@@ -166,18 +136,6 @@ INVENTORY_OWNERSHIP_RULES = (
     "refers to an item the player does not own, acknowledge the gap in the fiction; "
     "never grant, assume, or invent an item. Do not turn every action into an item check."
 )
-
-
-def option_list_schema(count: int) -> str:
-    return f'A JSON array of exactly {count} strings, for example ["first", "second", "third"]'
-
-
-def character_options_schema(count: int) -> str:
-    return (
-        f'A JSON array of exactly {count} objects, for example [{{"description": "a hero", '
-        '"stats": {"strength": 12, "dexterity": 12, "constitution": 12, '
-        '"intelligence": 12, "wisdom": 12, "charisma": 12}}]'
-    )
 
 
 def build_repair_prompt(invalid_output: str, schema: str, limit: int = 6000) -> str:

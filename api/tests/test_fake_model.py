@@ -13,13 +13,11 @@ from agent.factory import create_model_client
 from agent.fake import FakeModel
 from agent.prompts import (
     ACTION_RESOLUTION,
-    CHARACTER_OPTIONS_GENERATION,
     EPILOGUE_GENERATION,
     EVENT_GENERATION_JSON,
-    SCENARIO_OPTIONS_GENERATION,
 )
 from agent.settings import Settings
-from game.core import MAX_DAMAGE_PER_EVENT, STAT_BUDGET, STATS
+from game.core import MAX_DAMAGE_PER_EVENT, STATS
 
 
 def make_settings(**overrides) -> Settings:
@@ -31,7 +29,7 @@ def make_settings(**overrides) -> Settings:
         "openai_max_tokens": 1200,
         "google_api_key": None,
         "cors_origins": ["http://localhost:8080"],
-        "max_floors": 10,
+        "max_floors": 15,
         "max_rerolls": 3,
     }
     values.update(overrides)
@@ -69,7 +67,6 @@ def test_create_model_client_rejects_unknown_model() -> None:
 def test_fake_model_repeats_prompt_derived_payloads() -> None:
     model = FakeModel()
     for prompt in (
-        CHARACTER_OPTIONS_GENERATION,
         EVENT_GENERATION_JSON,
         ACTION_RESOLUTION,
         EPILOGUE_GENERATION,
@@ -78,7 +75,6 @@ def test_fake_model_repeats_prompt_derived_payloads() -> None:
     assert model.calls == [
         call
         for prompt in (
-            CHARACTER_OPTIONS_GENERATION,
             EVENT_GENERATION_JSON,
             ACTION_RESOLUTION,
             EPILOGUE_GENERATION,
@@ -87,32 +83,13 @@ def test_fake_model_repeats_prompt_derived_payloads() -> None:
     ]
 
 
-def test_fake_model_scenario_rerolls_vary() -> None:
-    model = FakeModel()
-
-    first = json.loads(model.get_response(SCENARIO_OPTIONS_GENERATION))
-    second = json.loads(model.get_response(SCENARIO_OPTIONS_GENERATION))
-
-    assert first != second
-    assert len(first) == len(set(first)) == 3
-    assert len(second) == len(set(second)) == 3
-    assert model.calls == [SCENARIO_OPTIONS_GENERATION] * 2
-
-
 def test_fake_model_covers_every_game_phase() -> None:
     model = FakeModel()
 
-    scenarios = json.loads(model.get_response(SCENARIO_OPTIONS_GENERATION))
-    characters = json.loads(model.get_response(CHARACTER_OPTIONS_GENERATION))
     event = json.loads(model.get_response(EVENT_GENERATION_JSON))
     resolution = json.loads(model.get_response(ACTION_RESOLUTION))
     epilogue = model.get_response(EPILOGUE_GENERATION)
 
-    assert len(scenarios) == 3
-    assert len(characters) == 3
-    assert all(character["description"] for character in characters)
-    assert all(set(character["stats"]) == set(STATS) for character in characters)
-    assert all(sum(character["stats"].values()) == STAT_BUDGET for character in characters)
     assert event["type"] == "combat"
     assert len(event["options"]) == 3
     assert len(event["optionStats"]) == len(event["options"])
@@ -122,7 +99,7 @@ def test_fake_model_covers_every_game_phase() -> None:
 
 
 def _event_prompt(floor: int) -> str:
-    return f"{EVENT_GENERATION_JSON}\nFloor: {floor} of 10"
+    return f"{EVENT_GENERATION_JSON}\nFloor: {floor} of 15"
 
 
 def test_fake_model_encounters_change_between_floors() -> None:

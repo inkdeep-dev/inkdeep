@@ -32,15 +32,10 @@ def test_game_survives_new_repository_instance(tmp_path, fake_model):
     path = tmp_path / "games.db"
     service = _build_service(path, fake_model)
     game = service.create_game("fantasy", "Mira")
-    selected_scenario = service.select_scenario(
-        game.game_id,
-        0,
-        service.snapshot(game)["scenarioOptionSetId"],
-    )
     started = service.select_character(
         game.game_id,
         0,
-        service.snapshot(selected_scenario)["characterOptionSetId"],
+        service.snapshot(game)["characterOptionSetId"],
     )
     service.make_choice(game.game_id, "Cross carefully")
 
@@ -114,6 +109,9 @@ def test_concurrent_mutations_share_lock_and_persist(tmp_path, fake_model):
         max_rerolls=1,
     )
     game = service.create_game("fantasy", "Mira")
+    service.select_character(
+        game.game_id, 0, service.snapshot(game)["characterOptionSetId"]
+    )
 
     entered, release = Event(), Event()
     original = fake_model.get_response
@@ -125,22 +123,22 @@ def test_concurrent_mutations_share_lock_and_persist(tmp_path, fake_model):
 
     with patch.object(fake_model, "get_response", side_effect=fail_model):
         with ThreadPoolExecutor(max_workers=1) as pool:
-            first = pool.submit(service.reroll_scenarios, game.game_id)
+            first = pool.submit(service.make_choice, game.game_id, "Cross carefully")
             try:
                 assert entered.wait(5)
                 with pytest.raises(GameStateError, match="in progress"):
-                    other.reroll_scenarios(game.game_id)
+                    other.make_choice(game.game_id, "Cross carefully")
             finally:
                 release.set()
             with pytest.raises(GameGenerationError):
                 first.result(timeout=5)
 
-    assert service.get_game(game.game_id).current_rerolls == 0
+    assert service.get_game(game.game_id).event_history == []
     fake_model.get_response = original
-    service.reroll_scenarios(game.game_id)
+    service.make_choice(game.game_id, "Cross carefully")
 
     reopened = SQLiteRepository(path)
-    assert reopened.find_game(game.game_id).current_rerolls == 1
+    assert len(reopened.find_game(game.game_id).event_history) == 1
 
 
 def test_api_reads_game_after_repository_replacement(tmp_path, fake_model):
@@ -270,7 +268,7 @@ def test_sqlite_path_handling(path, tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("operation", [
-    "reroll_scenarios", "select_scenario", "reroll_characters", "select_character",
+    "reroll_characters", "select_character",
     "make_choice", "next_floor", "complete",
 ])
 def test_failed_save_restores_shared_game(operation, tmp_path, fake_model):
@@ -279,13 +277,6 @@ def test_failed_save_restores_shared_game(operation, tmp_path, fake_model):
     path = tmp_path / "games.db"
     service = _build_service(path, fake_model)
     game = service.create_game("fantasy", "Mira")
-    if operation != "select_scenario":
-        service.select_scenario(
-            game.game_id, 0, service.snapshot(game)["scenarioOptionSetId"]
-        )
-    if operation == "reroll_scenarios":
-        game.player.player_character = game.character_options[0]
-        service.repository.save_game(game)
     if operation in {"make_choice", "next_floor", "complete"}:
         service.select_character(
             game.game_id, 0, service.snapshot(game)["characterOptionSetId"]
@@ -297,7 +288,6 @@ def test_failed_save_restores_shared_game(operation, tmp_path, fake_model):
         service.make_choice(game.game_id, "Cross carefully")
 
     arguments = {
-        "select_scenario": (0, service.snapshot(game)["scenarioOptionSetId"]),
         "select_character": (0, service.snapshot(game)["characterOptionSetId"]),
         "make_choice": ("Cross carefully",),
     }.get(operation, ())

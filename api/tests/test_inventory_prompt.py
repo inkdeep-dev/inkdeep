@@ -156,9 +156,6 @@ def test_service_passes_the_inventory_into_resolution() -> None:
         max_rerolls=1,
     )
     game = service.create_game("fantasy", "Mira")
-    service.select_scenario(
-        game.game_id, 0, service.snapshot(game)["scenarioOptionSetId"]
-    )
     service.select_character(
         game.game_id, 0, service.snapshot(game)["characterOptionSetId"]
     )

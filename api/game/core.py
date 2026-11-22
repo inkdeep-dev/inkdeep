@@ -142,11 +142,15 @@ def stat_modifier(value: int) -> int:
     return (int(value) - 10) // 2
 
 
-# Health stays a small, readable pool rather than a large hit-point bag. The
-# constitution modifier nudges it by a couple of points either way.
+# Health stays a compact pool rather than a large hit-point bag. The
+# constitution modifier nudges it by a couple of points either way, and a run
+# longer than a short crawl adds one point per extra floor: the pool grows with
+# the adventure so the deeper floors have room to hurt without ending the run.
 HEALTH_BASE = 6
 MIN_MAX_HEALTH = 4
 MAX_MAX_HEALTH = 10
+# A short run keeps the compact pool; every floor past this adds one point.
+HEALTH_BASELINE_FLOORS = 3
 # One event can only ever cost a few points, so a run of bad rolls cannot erase
 # the hero in a single turn.
 MAX_DAMAGE_PER_EVENT = 3
@@ -156,15 +160,35 @@ MAX_DAMAGE_PER_EVENT = 3
 # staying under the per-event cap.
 FAILURE_DAMAGE_FLOOR = 1
 CRITICAL_FAILURE_DAMAGE_FLOOR = 2
+# The dungeon gets less forgiving well before the last floor, so a long run
+# keeps its teeth once the hero has gear and levels of experience behind them.
+DEEP_FLOOR_THRESHOLD = 8
+DEEP_FAILURE_DAMAGE_FLOOR = 2
+DEEP_CRITICAL_FAILURE_DAMAGE_FLOOR = 3
 
 
-def derive_max_health(stats: dict[Stat, int] | None) -> int:
-    """Derive the hero's health pool from their constitution score."""
+def run_length_health(max_floors: int | None) -> int:
+    """Return the extra health a run of ``max_floors`` floors grants the hero.
+
+    The pool has to cover the damage a full run deals out, so it grows one point
+    per floor beyond ``HEALTH_BASELINE_FLOORS``. A short adventure keeps the
+    compact pool, and a missing or unreadable floor count adds nothing.
+    """
+    try:
+        floors = int(max_floors)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return 0
+    return max(0, floors - HEALTH_BASELINE_FLOORS)
+
+
+def derive_max_health(stats: dict[Stat, int] | None, max_floors: int | None = None) -> int:
+    """Derive the hero's health pool from their constitution and run length."""
     constitution = DEFAULT_STAT_VALUE
     if isinstance(stats, dict):
         constitution = _coerce_stat_value(stats.get("constitution", DEFAULT_STAT_VALUE))
     health = HEALTH_BASE + stat_modifier(constitution)
-    return max(MIN_MAX_HEALTH, min(MAX_MAX_HEALTH, health))
+    pool = max(MIN_MAX_HEALTH, min(MAX_MAX_HEALTH, health))
+    return pool + run_length_health(max_floors)
 
 
 def clamp_damage(
@@ -235,6 +259,9 @@ class Character:
     character_description: str | None = None
     character_id: uuid.UUID = field(default_factory=uuid.uuid4)
     stats: dict[Stat, int] = field(default_factory=default_stats)
+    # The archetype the hero was built from, so a reroll can avoid repeating
+    # the builds already on offer. Empty for heroes from older snapshots.
+    archetype: str = ""
 
     def __post_init__(self) -> None:
         # The model only proposes scores; the budget is enforced here.
@@ -281,23 +308,16 @@ class Player:
     # a chosen hero, and older snapshots load without a health field.
     health: int | None = None
 
-    @property
-    def max_health(self) -> int:
-        """The full health pool implied by the chosen character's stats."""
-        if self.player_character is None:
-            return 0
-        return derive_max_health(self.player_character.stats)
-
-    def reset_health(self) -> int:
-        """Restore the hero to full health, e.g. when a character is chosen."""
-        self.health = self.max_health
+    def reset_health(self, max_health: int) -> int:
+        """Restore the hero to the given pool and return the new health."""
+        self.health = max(0, int(max_health))
         return self.health
 
-    def apply_damage(self, amount: object) -> int:
-        """Apply clamped damage and return how much was actually taken."""
+    def apply_damage(self, amount: object, max_health: int) -> int:
+        """Apply clamped damage against ``max_health`` and return what was taken."""
         if self.player_character is None:
             return 0
-        maximum = self.max_health
+        maximum = max(0, int(max_health))
         current = maximum if self.health is None else max(0, min(maximum, self.health))
         applied = clamp_damage(
             amount,
@@ -381,21 +401,27 @@ class Event(ABC):
         return None
 
 
-def damage_floor(event: "Event") -> int:
+def damage_floor(event: "Event", floor: int = 1) -> int:
     """Return the minimum damage an event's outcome must cost the hero.
 
     Success is free. A plain failure costs one point, and a critical failure
     costs more; the model may propose a higher number, and ``clamp_damage``
-    still caps it.
+    still caps it. From ``DEEP_FLOOR_THRESHOLD`` down, the dungeon charges one
+    point more for both kinds of failure.
     """
     if event.event_success is not False:
         return 0
+    deep = int(floor) >= DEEP_FLOOR_THRESHOLD
     roll = event.roll
     if roll is not None and roll.verdict == "critical failure":
-        return CRITICAL_FAILURE_DAMAGE_FLOOR
+        return (
+            DEEP_CRITICAL_FAILURE_DAMAGE_FLOOR
+            if deep
+            else CRITICAL_FAILURE_DAMAGE_FLOOR
+        )
     # A resolved failure with no roll on record (an older snapshot) still cost
     # the hero something.
-    return FAILURE_DAMAGE_FLOOR
+    return DEEP_FAILURE_DAMAGE_FLOOR if deep else FAILURE_DAMAGE_FLOOR
 
 
 @dataclass
@@ -408,7 +434,7 @@ class Game:
     player: Player = field(default_factory=lambda: Player(player_name="Hero"))
     scenario: Scenario | None = None
     max_rerolls: int = 3
-    max_floors: int = 10
+    max_floors: int = 15
     current_rerolls: int = 0
     current_floor: int = 1
     turn_count: int = 0
@@ -443,20 +469,33 @@ class Game:
             self.player.add_coins(amount)
         return amount
 
+    @property
+    def max_health(self) -> int:
+        """The hero's full pool: their stats plus the length of the run."""
+        character = self.player.player_character
+        if character is None:
+            return 0
+        return derive_max_health(character.stats, self.max_floors)
+
+    def reset_health(self) -> int:
+        """Restore the chosen hero to full health."""
+        return self.player.reset_health(self.max_health)
+
     def apply_event_damage(self, event: Event) -> int:
         """Clamp the event's proposed damage, apply it, and flag defeat.
 
         The service owns the floor: a success never costs health, and a failure
         always costs at least ``damage_floor(event)`` no matter what the model
-        proposed. The event keeps the amount actually taken so the history and
-        snapshot do not echo a number the model invented.
+        proposed. Deeper floors raise that minimum. The event keeps the amount
+        actually taken so the history and snapshot do not echo a number the
+        model invented.
         """
         proposed = event.damage
         if event.event_success:
             proposed = 0
         else:
-            proposed = max(proposed, damage_floor(event))
-        applied = self.player.apply_damage(proposed)
+            proposed = max(proposed, damage_floor(event, self.current_floor))
+        applied = self.player.apply_damage(proposed, self.max_health)
         event.damage = applied
         if self.player.health == 0 and self.player.player_character is not None:
             self.is_game_over = True

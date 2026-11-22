@@ -68,7 +68,6 @@ async function runRestore(harness) {
 }
 
 for (const [phase, snapshot, expectedScreen] of [
-  ['scenario', { scenarios: ['A dark gate'] }, 'scenario'],
   ['character', { scenarioDescription: 'A dark gate', characters: ['A rogue'] }, 'character'],
   ['adventure', { characterDescription: 'A rogue', options: ['Advance'] }, 'adventure'],
   ['epilogue', { characterDescription: 'A rogue', isGameComplete: true }, 'adventure'],
@@ -146,7 +145,7 @@ test('transient restore failure keeps the saved id for a later reload', async ()
 });
 
 test('creating a game stores its id for reloads', async () => {
-  const state = { uuid: GAME_ID, mode: 'fun', scenarios: ['A dark gate'] };
+  const state = { uuid: GAME_ID, mode: 'fun', characters: ['A rogue'] };
   const harness = provider({
     api: { createGame: async () => state },
   });
@@ -155,7 +154,7 @@ test('creating a game stores its id for reloads', async () => {
 
   assert.equal(harness.states[0], state);
   assert.equal(harness.states[1], 'fun');
-  assert.equal(harness.states[2], 'scenario');
+  assert.equal(harness.states[2], 'character');
   assert.equal(harness.storage.getItem(STORAGE_KEY), GAME_ID);
 });
 
@@ -204,7 +203,7 @@ for (const action of ['startGame', 'startOver']) {
       await flush();
       assert.equal(harness.states[0], action === 'startGame' ? NEW_GAME : null);
       assert.equal(harness.states[1], action === 'startGame' ? 'fun' : 'fantasy');
-      assert.equal(harness.states[2], action === 'startGame' ? 'scenario' : 'landing');
+      assert.equal(harness.states[2], action === 'startGame' ? 'character' : 'landing');
       assert.equal(harness.storage.getItem(STORAGE_KEY), action === 'startGame' ? NEW_GAME.uuid : null);
       assert.equal(harness.notifications.length, notices);
     });
@@ -213,9 +212,9 @@ for (const action of ['startGame', 'startOver']) {
 
 const activeGame = {
   uuid: GAME_ID, mode: 'fantasy', characterDescription: 'A rogue',
-  scenarios: ['gate'], characters: ['rogue'], currentRerolls: 0, maxRerolls: 3,
+  characters: ['rogue'], currentRerolls: 0, maxRerolls: 3,
 };
-for (const operation of ['makeChoice', 'nextFloor', 'selectScenario', 'selectCharacter', 'rerollScenarios', 'rerollCharacters']) {
+for (const operation of ['makeChoice', 'nextFloor', 'selectCharacter', 'rerollCharacters']) {
   for (const outcome of ['success', 'failure']) {
     test(`reset invalidates pending ${operation} ${outcome}`, async () => {
       const pending = deferred();
@@ -257,7 +256,7 @@ for (const action of ['startOver', 'startGame']) {
       else pending.reject(Object.assign(new Error(outcome), { status: outcome === 'missing' ? 404 : 503 }));
       await task;
       assert.equal(harness.states[0], action === 'startGame' ? NEW_GAME : null);
-      assert.equal(harness.states[2], action === 'startGame' ? 'scenario' : 'landing');
+      assert.equal(harness.states[2], action === 'startGame' ? 'character' : 'landing');
       assert.equal(harness.storage.getItem(STORAGE_KEY), action === 'startGame' ? NEW_GAME.uuid : null);
       assert.equal(harness.notifications.length, notices);
     });

@@ -1,16 +1,11 @@
 import { expect, type Page } from "@playwright/test";
 
 /**
- * Deterministic values returned by `api/agent/fake.py`.
- *
- * Keep these in sync with the fake model; the tests assert on stable markers
- * only, never on real provider prose.
+ * Stable markers the tests assert on, never real provider prose. Encounters
+ * come from the deterministic fake model; hero options come from the classic
+ * archetype pool in `api/game/archetypes.py`.
  */
-export const CHARACTER_OPTIONS = [
-  "A patient archivist who reads locked books.",
-  "A retired duelist with a borrowed sword.",
-  "A cheerful smuggler with a haunted map.",
-] as const;
+export const HERO_OPTION_PATTERN = /^(Rogue|Sellsword|Knight|Ranger|Cleric|Wizard|Barbarian|Bard): /;
 
 export type FakeEncounter = {
   description: string;
@@ -20,7 +15,6 @@ export type FakeEncounter = {
 
 /**
  * The fake model cycles one encounter per floor, so a run sees scene variety.
- * Scenario options rotate per call instead; the tests never assert their text.
  */
 export const ENCOUNTER_POOL: readonly FakeEncounter[] = [
   {
@@ -67,7 +61,7 @@ export const EPILOGUE_TEXT = "The hero returns changed, and the road behind is q
 
 export const GAME_ID_STORAGE_KEY = "inkdeep.gameId";
 export const DEFAULT_HERO_NAME = "E2E Hero";
-export const DEFAULT_MAX_FLOORS = 10;
+export const DEFAULT_MAX_FLOORS = 15;
 export const DEFAULT_MAX_REROLLS = 3;
 
 /** Matches the free-text box on both option and story encounters. */
@@ -96,7 +90,7 @@ export async function gameIdFromSession(page: Page): Promise<string> {
   return uuid as string;
 }
 
-/** Landing -> setup -> scenario screen. Returns the created game id. */
+/** Landing -> setup -> hero choice. Returns the created game id. */
 export async function createGame(
   page: Page,
   heroName: string = DEFAULT_HERO_NAME,
@@ -110,18 +104,8 @@ export async function createGame(
   await page.getByLabel("Hero Name").fill(heroName);
   await page.getByRole("button", { name: "Embark on Adventure" }).click();
 
-  await expect(page.getByRole("heading", { name: "Choose Your Destiny" })).toBeVisible();
-  return gameIdFromSession(page);
-}
-
-export async function chooseScenario(page: Page, index = 0): Promise<void> {
-  // Scenario options rotate per generation call, so only the shape is stable.
-  await expect(page.getByRole("heading", { name: "Scenario 3" })).toBeVisible();
-  const choose = page.getByRole("button", { name: "Choose This Path" });
-  await expect(choose).toHaveCount(3);
-  await choose.nth(index).click();
-
   await expect(page.getByRole("heading", { name: "Choose Your Hero" })).toBeVisible();
+  return gameIdFromSession(page);
 }
 
 export async function chooseCharacter(
@@ -129,8 +113,11 @@ export async function chooseCharacter(
   index = 0,
   heroName: string = DEFAULT_HERO_NAME,
 ): Promise<void> {
-  await expect(page.getByText(CHARACTER_OPTIONS[index])).toBeVisible();
-  await page.getByRole("button", { name: "Become This Hero" }).nth(index).click();
+  // The archetype draw is seeded, so only the option shape is stable.
+  const become = page.getByRole("button", { name: "Become This Hero" });
+  await expect(become).toHaveCount(3);
+  await expect(page.getByText(HERO_OPTION_PATTERN).nth(index)).toBeVisible();
+  await become.nth(index).click();
 
   await expect(page.getByRole("heading", { name: `${heroName}'s Adventure` })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Suggested actions:" })).toBeVisible();
@@ -147,7 +134,6 @@ export async function reachEncounter(
   heroName: string = DEFAULT_HERO_NAME,
 ): Promise<string> {
   const uuid = await createGame(page, heroName);
-  await chooseScenario(page, 0);
   await chooseCharacter(page, 0, heroName);
   return uuid;
 }

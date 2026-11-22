@@ -22,14 +22,10 @@ function state(overrides: Record<string, unknown>) {
     scenarios: [] as string[],
     characters: [] as string[],
     currentFloor: 0,
-    maxFloors: 10,
+    maxFloors: 15,
     ...overrides,
   };
 }
-
-const scenarioState = state({
-  scenarios: [LONG_PROSE, `${LONG_PROSE} (second)`, `${LONG_PROSE} (third)`],
-});
 
 const characterState = state({
   scenarioDescription: LONG_PROSE,
@@ -52,21 +48,13 @@ const adventureState = state({
 /** Renders unstyled long fixtures through every card screen. */
 async function walkLongTextScreens(page: Page) {
   await page.route("**/api/games", (route) =>
-    route.fulfill({ status: 201, json: scenarioState }),
-  );
-  await page.route("**/api/games/*/select-scenario", (route) =>
-    route.fulfill({ json: characterState }),
+    route.fulfill({ status: 201, json: characterState }),
   );
   await page.route("**/api/games/*/select-character", (route) =>
     route.fulfill({ json: adventureState }),
   );
 
   await createGame(page, LONG_HERO_NAME);
-  await expect(page.getByText(LONG_PROSE, { exact: true })).toBeVisible();
-  await expectNoHorizontalOverflow(page);
-
-  await page.getByRole("button", { name: "Choose This Path" }).first().click();
-  await expect(page.getByRole("heading", { name: "Choose Your Hero" })).toBeVisible();
   await expect(page.getByText(LONG_PROSE, { exact: true }).first()).toBeVisible();
   await expectNoHorizontalOverflow(page);
 

@@ -32,9 +32,6 @@ class FixedRandint:
 
 def _ready_game(service: GameService, seed: int | None = None) -> Game:
     game = service.create_game("fantasy", "Mira")
-    service.select_scenario(
-        game.game_id, 0, service.snapshot(game)["scenarioOptionSetId"]
-    )
     service.select_character(
         game.game_id, 0, service.snapshot(game)["characterOptionSetId"]
     )

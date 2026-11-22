@@ -24,15 +24,11 @@ def test_adventure_api_flow(client: TestClient) -> None:
     body = response.json()
     assert body["heroName"] == "Bo"
     assert body["mode"] == "fun"
-    assert len(body["scenarios"]) == 3
-    game_id = body["uuid"]
-
-    response = client.post(f"/api/games/{game_id}/select-scenario",
-        json={"index": 0, "optionSetId": body["scenarioOptionSetId"]},)
-    assert response.status_code == 200
-    body = response.json()
+    # The dungeon premise is fixed, so there is nothing to choose at setup.
+    assert body["scenarios"] == []
     assert body["scenarioDescription"]
     assert len(body["characters"]) == 3
+    game_id = body["uuid"]
 
     response = client.post(f"/api/games/{game_id}/select-character",
         json={"index": 0, "optionSetId": body["characterOptionSetId"]},)
@@ -97,24 +93,31 @@ def test_invalid_request_returns_422(client: TestClient) -> None:
     assert response.status_code == 422
 
 
-@pytest.mark.parametrize("kind", ["scenario", "character"])
-def test_api_rejects_stale_option_set(client: TestClient, kind: str) -> None:
+def test_api_rejects_stale_option_set(client: TestClient) -> None:
     body = client.post("/api/games", json={"heroName": "Mira"}).json()
     game_id = body["uuid"]
-    if kind == "character":
-        body = client.post(
-            f"/api/games/{game_id}/select-scenario",
-            json={"index": 0, "optionSetId": body["scenarioOptionSetId"]},
-        ).json()
-    displayed = body[f"{kind}OptionSetId"]
-    rerolled = client.post(f"/api/games/{game_id}/reroll-{kind}s")
+    displayed = body["characterOptionSetId"]
+    rerolled = client.post(f"/api/games/{game_id}/reroll-characters")
     assert rerolled.status_code == 200
     response = client.post(
-        f"/api/games/{game_id}/select-{kind}",
+        f"/api/games/{game_id}/select-character",
         json={"index": 0, "optionSetId": displayed},
     )
     assert response.status_code == 409
     assert client.get(f"/api/games/{game_id}").json() == rerolled.json()
     assert client.post(
-        f"/api/games/{game_id}/select-{kind}", json={"index": 0}
+        f"/api/games/{game_id}/select-character", json={"index": 0}
     ).status_code == 422
+
+
+@pytest.mark.parametrize("path", ["select-scenario", "reroll-scenarios"])
+def test_scenario_routes_report_a_fixed_dungeon(
+    client: TestClient, path: str
+) -> None:
+    body = client.post("/api/games", json={"heroName": "Mira"}).json()
+    game_id = body["uuid"]
+    response = client.post(
+        f"/api/games/{game_id}/{path}",
+        json={"index": 0, "optionSetId": body["scenarioOptionSetId"]},
+    )
+    assert response.status_code == 409

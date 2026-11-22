@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import {
   DEFAULT_MAX_REROLLS,
-  chooseScenario,
+  chooseCharacter,
   createGame,
   rerollsRemaining,
 } from "./helpers";
@@ -10,25 +10,23 @@ import {
 test("enforces the shared reroll limit in the UI and the API", async ({ page, request }) => {
   const uuid = await createGame(page, "Reroll Hero");
 
-  const rerollScenarios = page.getByRole("button", { name: "Reroll Scenarios" });
+  const rerollCharacters = page.getByRole("button", { name: "Reroll Characters" });
   await expect(rerollsRemaining(page, DEFAULT_MAX_REROLLS)).toBeVisible();
-  await expect(rerollScenarios).toBeEnabled();
+  await expect(rerollCharacters).toBeEnabled();
 
   for (let remaining = DEFAULT_MAX_REROLLS - 1; remaining >= 0; remaining -= 1) {
-    await rerollScenarios.click();
-    await expect(page.getByText("Scenarios Rerolled!", { exact: true })).toBeVisible();
+    await rerollCharacters.click();
+    await expect(page.getByText("Characters Rerolled!", { exact: true })).toBeVisible();
     await expect(rerollsRemaining(page, remaining)).toBeVisible();
   }
 
-  await expect(rerollScenarios).toBeDisabled();
+  await expect(rerollCharacters).toBeDisabled();
 
-  // Scenario pickers still work with the reroll pool exhausted.
-  await chooseScenario(page, 1);
-  await expect(rerollsRemaining(page, 0)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Reroll Characters" })).toBeDisabled();
+  // Hero picks still work with the reroll pool exhausted.
+  await chooseCharacter(page, 1, "Reroll Hero");
 
   // The API enforces the same limit when the UI is bypassed.
-  const response = await request.post(`/api/games/${uuid}/reroll-scenarios`);
+  const response = await request.post(`/api/games/${uuid}/reroll-characters`);
   expect(response.status()).toBe(409);
   expect(await response.json()).toEqual({ detail: "No rerolls remaining" });
 });

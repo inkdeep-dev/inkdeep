@@ -1,8 +1,4 @@
-import json
-
-import pytest
-
-from agent.parsing import extract_json, parse_event, parse_resolution, parse_string_list
+from agent.parsing import extract_json, parse_event, parse_resolution
 
 
 def test_extract_json_handles_code_fences() -> None:
@@ -11,20 +7,6 @@ def test_extract_json_handles_code_fences() -> None:
 
 def test_extract_json_finds_embedded_object() -> None:
     assert extract_json('Result: {"success": false} done') == {"success": False}
-
-
-def test_parse_string_list_falls_back_to_lines() -> None:
-    text = "1. First option\n2. Second option\n3. Third option"
-    assert parse_string_list(text) == [
-        "First option",
-        "Second option",
-        "Third option",
-    ]
-
-
-def test_parse_string_list_rejects_short_results() -> None:
-    with pytest.raises(ValueError):
-        parse_string_list('["Only one"]')
 
 
 def test_parse_event_supplies_combat_fallback_options() -> None:
@@ -72,11 +54,3 @@ def test_parse_resolution_reads_plain_text() -> None:
     assert success is False
     assert outcome == "False: the lock refuses to turn."
 
-
-@pytest.mark.parametrize("entry", [None, 1, True, {}, [], 1.5])
-@pytest.mark.parametrize("key", [None, "scenarios", "characters", "options", "items"])
-def test_parse_string_list_rejects_non_string_entries(entry, key):
-    values = ["First", "Second", entry]
-    text = json.dumps(values if key is None else {key: values})
-    with pytest.raises(ValueError, match="must be strings"):
-        parse_string_list(text)

@@ -40,8 +40,12 @@ def make_service(error: Exception) -> GameService:
 
 
 def generate_error(service: GameService) -> GameGenerationError:
+    # Creation is model-free now; the first generated content is the encounter.
+    game = service.create_game("fantasy", "Mira")
     with pytest.raises(GameGenerationError) as raised:
-        service.create_game("fantasy", "Mira")
+        service.select_character(
+            game.game_id, 0, service.snapshot(game)["characterOptionSetId"]
+        )
     return raised.value
 
 
@@ -56,7 +60,7 @@ def generate_error(service: GameService) -> GameGenerationError:
 def test_configuration_errors_name_the_settings_to_check(error: Exception) -> None:
     message = str(generate_error(make_service(error)))
 
-    assert message.startswith("Could not generate scenario options:")
+    assert message.startswith("Could not generate the first encounter:")
     assert str(error) in message
     assert MODEL_CONFIG_HINT in message
     assert "OPENAI_API_KEY" in message
@@ -66,7 +70,7 @@ def test_configuration_errors_name_the_settings_to_check(error: Exception) -> No
 def test_provider_errors_keep_their_message_without_a_hint() -> None:
     message = str(generate_error(make_service(ModelProviderError("Model provider request failed"))))
 
-    assert message == "Could not generate scenario options: Model provider request failed"
+    assert message == "Could not generate the first encounter: Model provider request failed"
     assert "OPENAI_API_KEY" not in message
 
 
@@ -88,9 +92,13 @@ def test_api_returns_the_actionable_detail() -> None:
     app.dependency_overrides[get_game_service] = lambda: service
     try:
         with TestClient(app) as client:
-            response = client.post(
+            created = client.post(
                 "/api/games",
                 json={"mode": "fantasy", "heroName": "Mira"},
+            ).json()
+            response = client.post(
+                f"/api/games/{created['uuid']}/select-character",
+                json={"index": 0, "optionSetId": created["characterOptionSetId"]},
             )
     finally:
         app.dependency_overrides.clear()

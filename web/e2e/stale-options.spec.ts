@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import {
+  DEFAULT_MAX_FLOORS,
   ENCOUNTER_OPTIONS,
   GAME_ID_STORAGE_KEY,
   OUTCOME_PATTERN,
@@ -59,7 +60,7 @@ test("recovers from a stale option set without duplicating the encounter", async
 
     // Both tabs can continue the recovered adventure.
     await stalePage.getByRole("button", { name: "Continue to Next Floor" }).click();
-    await expect(stalePage.getByText("Floor 2 of 10")).toBeVisible();
+    await expect(stalePage.getByText(`Floor 2 of ${DEFAULT_MAX_FLOORS}`)).toBeVisible();
   } finally {
     await staleContext.close();
   }

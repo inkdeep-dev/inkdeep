@@ -101,9 +101,6 @@ def _client(service: GameService) -> Iterator[TestClient]:
 
 def _ready_game(service: GameService) -> Game:
     game = service.create_game("fantasy", "Mira")
-    service.select_scenario(
-        game.game_id, 0, service.snapshot(game)["scenarioOptionSetId"]
-    )
     service.select_character(
         game.game_id, 0, service.snapshot(game)["characterOptionSetId"]
     )
@@ -440,13 +437,9 @@ def test_malformed_reward_does_not_break_the_api(reward: object) -> None:
     with _client(service) as client:
         created = client.post("/api/games", json={"heroName": "Mira"}).json()
         game_id = created["uuid"]
-        selected = client.post(
-            f"/api/games/{game_id}/select-scenario",
-            json={"index": 0, "optionSetId": created["scenarioOptionSetId"]},
-        ).json()
         response = client.post(
             f"/api/games/{game_id}/select-character",
-            json={"index": 0, "optionSetId": selected["characterOptionSetId"]},
+            json={"index": 0, "optionSetId": created["characterOptionSetId"]},
         )
 
     assert response.status_code == 200

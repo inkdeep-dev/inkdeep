@@ -18,7 +18,10 @@ test("landing page and deterministic API are available", async ({ page, request 
   const game = await response.json();
   expect(game.uuid).toBeTruthy();
   expect(game.heroName).toBe("Smoke Tester");
-  expect(game.scenarios).toHaveLength(3);
+  // The scenario is fixed: creation returns no options and no model call.
+  expect(game.scenarios).toEqual([]);
   expect(game.scenarioOptionSetId).toBeTruthy();
-  expect(game.characters).toHaveLength(0);
+  expect(game.scenarioDescription).toBeTruthy();
+  expect(game.characters).toHaveLength(3);
+  expect(game.maxFloors).toBe(15);
 });

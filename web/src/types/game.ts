@@ -90,7 +90,7 @@ export interface GameState {
 export interface GameContextType {
   gameState: GameState | null;
   gameMode: GameMode;
-  currentScreen: 'landing' | 'setup' | 'loading' | 'scenario' | 'character' | 'adventure' | 'defeat';
+  currentScreen: 'landing' | 'setup' | 'loading' | 'character' | 'adventure' | 'defeat';
   rateLimitedUntil: number | null;
   /** True while an adventure action is in flight; drives the minigame host. */
   isWaiting: boolean;
@@ -98,9 +98,7 @@ export interface GameContextType {
   setCurrentScreen: (screen: GameContextType['currentScreen']) => void;
   startGame: (options: GameOptions) => Promise<void>;
   setGameState: (state: GameState) => void;
-  rerollScenarios: () => Promise<void>;
   rerollCharacters: () => Promise<void>;
-  selectScenario: (index: number) => Promise<void>;
   selectCharacter: (index: number) => Promise<void>;
   makeChoice: (choice: string) => Promise<boolean>;
   nextFloor: () => Promise<boolean>;

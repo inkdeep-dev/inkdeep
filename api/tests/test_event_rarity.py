@@ -51,9 +51,6 @@ def client(game_service: GameService):
 
 def _ready_game(service: GameService) -> Game:
     game = service.create_game("fantasy", "Mira")
-    service.select_scenario(
-        game.game_id, 0, service.snapshot(game)["scenarioOptionSetId"]
-    )
     service.select_character(
         game.game_id, 0, service.snapshot(game)["characterOptionSetId"]
     )
@@ -285,13 +282,9 @@ def test_api_returns_event_rarity(client: TestClient, game_service: GameService)
     created = client.post("/api/games", json={"heroName": "Mira"}).json()
     game_id = created["uuid"]
 
-    selected = client.post(
-        f"/api/games/{game_id}/select-scenario",
-        json={"index": 0, "optionSetId": created["scenarioOptionSetId"]},
-    ).json()
     body = client.post(
         f"/api/games/{game_id}/select-character",
-        json={"index": 0, "optionSetId": selected["characterOptionSetId"]},
+        json={"index": 0, "optionSetId": created["characterOptionSetId"]},
     ).json()
 
     event = game_service.get_game(UUID(game_id)).current_event

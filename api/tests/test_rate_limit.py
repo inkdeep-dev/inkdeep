@@ -163,13 +163,25 @@ def _set_limiter(config: RateLimitConfig) -> None:
     app.state.rate_limiter = RateLimiter(config)
 
 
+def _choose_hero(client: TestClient, headers: dict | None = None):
+    """Create a game (model-free now) and spend one model call on the hero."""
+    created = client.post(
+        "/api/games", json={"heroName": "Mira"}, headers=headers or {}
+    ).json()
+    return client.post(
+        f"/api/games/{created['uuid']}/select-character",
+        json={"index": 0, "optionSetId": created["characterOptionSetId"]},
+        headers=headers or {},
+    )
+
+
 def test_api_returns_429_with_retry_after(client: TestClient) -> None:
     _set_limiter(RateLimitConfig(calls_per_minute=1, calls_per_game=0))
 
-    first = client.post("/api/games", json={"heroName": "Mira"})
-    second = client.post("/api/games", json={"heroName": "Mira"})
+    first = _choose_hero(client)
+    second = _choose_hero(client)
 
-    assert first.status_code == 201
+    assert first.status_code == 200
     assert second.status_code == 429
     assert second.headers["Retry-After"] == "60"
     assert second.json()["detail"] == MINUTE_RETRY_MESSAGE
@@ -178,25 +190,13 @@ def test_api_returns_429_with_retry_after(client: TestClient) -> None:
 def test_api_sessions_are_isolated(client: TestClient) -> None:
     _set_limiter(RateLimitConfig(calls_per_minute=1, calls_per_game=0))
 
-    first = client.post(
-        "/api/games",
-        json={"heroName": "Mira"},
-        headers={"X-Session-ID": "session-a"},
-    )
-    same = client.post(
-        "/api/games",
-        json={"heroName": "Mira"},
-        headers={"X-Session-ID": "session-a"},
-    )
-    other = client.post(
-        "/api/games",
-        json={"heroName": "Mira"},
-        headers={"X-Session-ID": "session-b"},
-    )
+    first = _choose_hero(client, headers={"X-Session-ID": "session-a"})
+    same = _choose_hero(client, headers={"X-Session-ID": "session-a"})
+    other = _choose_hero(client, headers={"X-Session-ID": "session-b"})
 
-    assert first.status_code == 201
+    assert first.status_code == 200
     assert same.status_code == 429
-    assert other.status_code == 201
+    assert other.status_code == 200
 
 
 def test_api_per_game_limit(client: TestClient) -> None:
@@ -204,15 +204,16 @@ def test_api_per_game_limit(client: TestClient) -> None:
 
     created = client.post("/api/games", json={"heroName": "Mira"}).json()
     game_id = created["uuid"]
-    scenario = client.post(
-        f"/api/games/{game_id}/select-scenario",
-        json={"index": 0, "optionSetId": created["scenarioOptionSetId"]},
+    # Creating a game is free now, so the hero choice spends the game's budget.
+    selected = client.post(
+        f"/api/games/{game_id}/select-character",
+        json={"index": 0, "optionSetId": created["characterOptionSetId"]},
     )
-    assert scenario.status_code == 200
+    assert selected.status_code == 200
 
     limited = client.post(
-        f"/api/games/{game_id}/select-character",
-        json={"index": 0, "optionSetId": scenario.json()["characterOptionSetId"]},
+        f"/api/games/{game_id}/choice",
+        json={"choice": "Cross carefully"},
     )
 
     assert limited.status_code == 429
@@ -225,10 +226,12 @@ def test_repair_attempts_count_against_the_limit(fake_model) -> None:
         repaired = False
 
         def get_response(self, prompt: str) -> str:
-            if "three distinct scenario options" in prompt.lower() and not self.repaired:
+            if "create the next encounter" in prompt.lower() and not self.repaired:
                 self.repaired = True
                 self.calls.append(prompt)
-                return "not valid json"
+                # Valid JSON, invalid event: the parser rejects a bare list
+                # and the dungeon master asks the model to repair it.
+                return "[null, null, null]"
             return super().get_response(prompt)
 
     model = RepairingModel()
@@ -242,7 +245,11 @@ def test_repair_attempts_count_against_the_limit(fake_model) -> None:
     _set_limiter(RateLimitConfig(calls_per_minute=1, calls_per_game=0))
     try:
         with TestClient(app) as client:
-            response = client.post("/api/games", json={"heroName": "Mira"})
+            created = client.post("/api/games", json={"heroName": "Mira"}).json()
+            response = client.post(
+                f"/api/games/{created['uuid']}/select-character",
+                json={"index": 0, "optionSetId": created["characterOptionSetId"]},
+            )
     finally:
         app.dependency_overrides.clear()
 
@@ -274,9 +281,6 @@ def test_service_action_length_limit_avoids_generation(fake_model) -> None:
         max_action_length=5,
     )
     game = service.create_game("fantasy", "Mira")
-    game = service.select_scenario(
-        game.game_id, 0, service.snapshot(game)["scenarioOptionSetId"]
-    )
     service.select_character(
         game.game_id, 0, service.snapshot(game)["characterOptionSetId"]
     )
@@ -297,9 +301,6 @@ def test_turn_limit_stops_further_choices(fake_model) -> None:
         max_turns=1,
     )
     game = service.create_game("fantasy", "Mira")
-    game = service.select_scenario(
-        game.game_id, 0, service.snapshot(game)["scenarioOptionSetId"]
-    )
     game = service.select_character(
         game.game_id, 0, service.snapshot(game)["characterOptionSetId"]
     )

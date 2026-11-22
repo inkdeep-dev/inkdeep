@@ -2,9 +2,8 @@
 
 The fake is a development double, not a storyteller. It still has to behave
 like the real prompt contract, though: every phase gets a valid payload, floors
-get different encounters, a reroll returns different scenario options, and a
-resolution follows the dice and echoes the player's action. Everything is
-derived from the prompt and a per-instance call counter, so a run is
+get different encounters, and a resolution follows the dice and echoes the
+player's action. Everything is derived from the prompt, so a run is
 reproducible while a playtest still sees some variety.
 """
 
@@ -24,51 +23,6 @@ from agent.settings import (
     DEFAULT_FAKE_DELAY_MS,
     DEFAULT_FAKE_FAIL_MODE,
     VALID_FAKE_FAIL_MODES,
-)
-
-# The scenario-options prompt is identical for a fresh game and a reroll, so the
-# fake rotates a fixed pool instead of reading the (absent) game seed.
-SCENARIO_POOL = (
-    "A silent monastery above the clouds.",
-    "A drowned city beneath a red moon.",
-    "A moving fortress in the desert.",
-    "A hollow mountain that breathes once an hour.",
-    "A library where the books read their visitors.",
-    "A caravan of lanterns crossing a frozen sea.",
-)
-SCENARIO_OPTION_COUNT = 3
-CHARACTER_OPTIONS = (
-    "A patient archivist who reads locked books.",
-    "A retired duelist with a borrowed sword.",
-    "A cheerful smuggler with a haunted map.",
-)
-# Each hero option ships its own stat block, so the fake covers the object
-# payload the character-options prompt asks for.
-CHARACTER_STATS = (
-    {
-        "strength": 8,
-        "dexterity": 10,
-        "constitution": 10,
-        "intelligence": 16,
-        "wisdom": 14,
-        "charisma": 14,
-    },
-    {
-        "strength": 15,
-        "dexterity": 14,
-        "constitution": 13,
-        "intelligence": 10,
-        "wisdom": 10,
-        "charisma": 10,
-    },
-    {
-        "strength": 10,
-        "dexterity": 15,
-        "constitution": 11,
-        "intelligence": 12,
-        "wisdom": 10,
-        "charisma": 14,
-    },
 )
 
 
@@ -192,7 +146,6 @@ class FakeModel(ModelClient):
         self.delay_ms = delay_ms
         self.fail_mode = normalized_fail_mode
         self.damage = damage
-        self._scenario_turn = 0
 
     def get_response(self, prompt: str) -> str:
         self.calls.append(prompt)
@@ -208,15 +161,6 @@ class FakeModel(ModelClient):
             raise ModelProviderError(f"Fake model returned HTTP {status}")
 
         lowered = prompt.lower()
-        if "three distinct scenario options" in lowered:
-            return self._json_list(self._scenario_options())
-        if "three distinct hero character options" in lowered:
-            return self._json_object(
-                [
-                    {"description": description, "stats": stats}
-                    for description, stats in zip(CHARACTER_OPTIONS, CHARACTER_STATS)
-                ]
-            )
         if "create the next encounter" in lowered:
             return self._json_object(self._encounter(prompt).payload())
         if "generate a bizarre or dramatic event" in lowered:
@@ -229,25 +173,7 @@ class FakeModel(ModelClient):
             return self._outcome(None, self.success)
         if "epilogue" in lowered:
             return EPILOGUE_TEXT
-        if "generate a very short and vivid scenario" in lowered:
-            return SCENARIO_POOL[0]
-        if "create a unique character" in lowered:
-            return CHARACTER_OPTIONS[0]
         raise ModelResponseError("Fake model received an unexpected prompt")
-
-    def _scenario_options(self) -> list[str]:
-        """Return a rotating window of the scenario pool.
-
-        The create and reroll prompts are byte-identical, so a call counter is
-        the only way a reroll can differ. Consecutive windows differ, and the
-        cycle is longer than the default reroll budget.
-        """
-        start = self._scenario_turn % len(SCENARIO_POOL)
-        self._scenario_turn += 1
-        return [
-            SCENARIO_POOL[(start + offset) % len(SCENARIO_POOL)]
-            for offset in range(SCENARIO_OPTION_COUNT)
-        ]
 
     @staticmethod
     def _encounter(prompt: str) -> FakeEncounter:
@@ -303,10 +229,6 @@ class FakeModel(ModelClient):
         if success:
             return f"{subject} and it works. The way ahead opens."
         return f"{subject} and it fails. The path turns against the hero."
-
-    @staticmethod
-    def _json_list(values: list[str]) -> str:
-        return json.dumps(values)
 
     @staticmethod
     def _json_object(value: object) -> str:
