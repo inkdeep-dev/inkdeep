@@ -1,4 +1,5 @@
 import logging
+import re
 from collections.abc import Callable
 from typing import TypeVar
 
@@ -21,6 +22,8 @@ from agent.prompts import (
     MAX_INVENTORY_DESCRIPTION_LENGTH,
     MAX_INVENTORY_PROMPT_ITEMS,
     RESOLUTION_SCHEMA,
+    SCENE_DESCRIPTION,
+    SCENE_FUNNY_MODE,
     build_repair_prompt,
     guard_prompt,
     untrusted_block,
@@ -50,6 +53,9 @@ from game.randomness import (
 from game.rate_limit import reserve_model_call
 
 T = TypeVar("T")
+
+_WHITESPACE_RE = re.compile(r"\s+")
+MAX_SCENE_LENGTH = 400
 
 
 class DungeonMaster:
@@ -336,6 +342,25 @@ class DungeonMaster:
             phase="epilogue",
             fallback=SAFE_NARRATIVE_FALLBACK,
         )
+
+    def describe_scene(self, description: str, *, funny_mode: bool = False) -> str:
+        """Rewrite an encounter into an empty place for the offline image library.
+
+        This is only called by ``scripts/bootstrap_images.py``; it never runs on
+        a request path.  The result must stay generic so one backdrop can serve
+        many encounters.
+        """
+        tone = f"\nPlace style: {SCENE_FUNNY_MODE}" if funny_mode else ""
+        prompt = guard_prompt(
+            SCENE_DESCRIPTION
+            + tone
+            + f"\nEncounter: {untrusted_block('encounter', description)}"
+        )
+        response = self._call_model(prompt, phase="scene description")
+        scene = _WHITESPACE_RE.sub(" ", response).strip().strip("\"'").strip()
+        if not scene or is_meta_instruction(scene):
+            raise ModelResponseError("Model returned an unusable scene description")
+        return scene[:MAX_SCENE_LENGTH]
 
     def conclude_event(
         self,

@@ -245,3 +245,19 @@ def test_fake_model_applies_configured_delay() -> None:
         FakeModel(delay_ms=250).get_response("Write the epilogue")
 
     sleep.assert_called_once_with(0.25)
+
+
+def test_describe_scene_returns_an_empty_place() -> None:
+    from agent.dungeon_master import DungeonMaster
+
+    dungeon_master = DungeonMaster(FakeModel())
+    serious = dungeon_master.describe_scene(
+        "A rusted bridge groans above a bottomless chasm."
+    )
+    funny = dungeon_master.describe_scene(
+        "A turnstile demands exact change for a snack nobody ordered.",
+        funny_mode=True,
+    )
+
+    assert serious == "An empty stone bridge spans a mist-filled chasm."
+    assert funny == "An empty office corridor under flat fluorescent light."

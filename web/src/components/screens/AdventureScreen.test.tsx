@@ -95,6 +95,60 @@ describe("AdventureScreen rarity badge", () => {
   });
 });
 
+describe("AdventureScreen missing scene art", () => {
+  beforeEach(() => {
+    context.game = null;
+  });
+
+  const requestUrl =
+    "https://github.com/inkdeep-dev/assets/issues/new?title=Encounter+scene";
+
+  it("links to the prefilled GitHub form when no scene matched", () => {
+    renderScreen({
+      encounterImageUrl: null,
+      encounterImageRequestUrl: requestUrl,
+    });
+
+    const link = screen.getByRole("link", {
+      name: /No art for this scene yet/,
+    });
+
+    expect(link).toHaveAttribute("href", requestUrl);
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  it("hides the request once a scene image matched", () => {
+    renderScreen({
+      encounterImageUrl: "/images/scenes/bridge.webp",
+      encounterImageRequestUrl: requestUrl,
+    });
+
+    expect(
+      screen.queryByRole("link", { name: /No art for this scene yet/ })
+    ).toBeNull();
+  });
+
+  it("hides the request when the API sends none", () => {
+    renderScreen({ encounterImageUrl: null, encounterImageRequestUrl: null });
+
+    expect(
+      screen.queryByRole("link", { name: /No art for this scene yet/ })
+    ).toBeNull();
+  });
+
+  it("hides the request in the epilogue", () => {
+    renderScreen({
+      isGameComplete: true,
+      encounterImageRequestUrl: requestUrl,
+    });
+
+    expect(
+      screen.queryByRole("link", { name: /No art for this scene yet/ })
+    ).toBeNull();
+  });
+});
+
 const statBlock = {
   strength: 8,
   dexterity: 15,

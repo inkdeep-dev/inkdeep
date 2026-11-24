@@ -118,6 +118,117 @@ Because it is fixed, fake-mode playtests cannot judge prose quality, scene varie
 
 Failed actions always cost health. The pool grows with the run length, but unlucky dice can still end a fifteen-floor fake run early, so the Playwright happy path would be flaky without pinning the dice. The e2e API is therefore started with `INK_DEEP_RNG_SEED` set to a fixed value (`web/playwright.config.ts`), which makes every game replay the same dice, loot, and encounter ids. Pick a new seed there if the pinned one starts losing a hero after a fake-model or balance change.
 
+## Scene images
+
+Encounter backgrounds are disabled by default. To work on them, install the runtime extra and the offline tooling, then enable the feature:
+
+```bash
+cd api
+
+uv sync --extra images
+uv sync --extra image-bootstrap
+INK_DEEP_IMAGES_ENABLED=true uv run uvicorn api.main:app --reload --port 8000
+```
+
+The embedding model is loaded with `local_files_only=True`, so the API never downloads weights on a request path. Fetch the model once into the cache (or bake it into an image) before enabling the feature:
+
+```bash
+cd api
+
+uv run --extra images python scripts/build_image_embeddings.py --allow-download
+```
+
+The committed library ships with a small starter set; the feature still stays off unless `INK_DEEP_IMAGES_ENABLED=true`, and unmatched encounters keep the gradient fallback. `scripts/bootstrap_images.py` grows the library against a real image provider; each generated image spends provider credits or free-tier quota. Sampling can be exercised for free:
+
+```bash
+cd api
+
+# No image calls, no file writes.
+uv run --extra image-bootstrap python scripts/bootstrap_images.py --fake --dry-run --runs 5
+
+# Real run: uses Cloudflare Workers AI when its credentials are present,
+# otherwise GOOGLE_API_KEY (Gemini) or OPENAI_API_KEY.
+uv run --extra image-bootstrap python scripts/bootstrap_images.py --runs 40 --max-images 60
+```
+
+Cloudflare Workers AI includes a free daily allowance of 10,000 Neurons, enough for roughly 170 `flux-1-schnell` images at the default four steps. The rest of this section only applies if you want that free provider.
+
+#### Cloudflare setup
+
+1. Sign up at <https://dash.cloudflare.com/sign-up/workers-and-pages>. The Workers Free plan needs no card.
+2. Copy the Account ID: **Account home** → `Ctrl/Cmd + K` → `Copy account ID`, or **Workers & Pages** → **Account Details**. It is a 32-character hex string.
+3. Create the token: open **Workers AI** → **Use REST API** → **Create a Workers AI API Token**, or use **My Profile → API Tokens → Create Token → Custom token** with the account permission **Workers AI: Read** and **Workers AI: Edit**. Copy it immediately; Cloudflare shows it once.
+4. Put both values in `api/.env` (gitignored) and never in a commit, issue, or chat:
+
+```dotenv
+CLOUDFLARE_ACCOUNT_ID=your-32-character-account-id
+CLOUDFLARE_API_TOKEN=your-token
+# CLOUDFLARE_IMAGE_MODEL=@cf/black-forest-labs/flux-1-schnell
+```
+
+`.env` is loaded automatically by the bootstrap script. For a one-off run you can export the same two variables in your shell instead. If a token leaks, roll it under **My Profile → API Tokens**.
+
+Start with a small sample to check the style before spending the full daily allowance:
+
+```bash
+cd api
+
+uv run --extra image-bootstrap python scripts/bootstrap_images.py \
+  --provider cloudflare --runs 3 --samples-per-run 2 --max-images 6
+```
+
+`--provider auto` (the default) prefers Cloudflare, then Gemini, then OpenAI, based on which credentials are set. `CLOUDFLARE_IMAGE_MODEL` overrides the model; the default is `@cf/black-forest-labs/flux-1-schnell`, whose weights are Apache 2.0. Entries generated this way record `license: "generated (flux-1-schnell)"`. These variables are read only by the bootstrap script, never by the API.
+
+The script writes WebP files to `web/public/images/scenes/`, appends validated entries to the manifest, and rebuilds the embedding index after each new image. It resumes from the committed manifest, so rerunning it continues coverage instead of duplicating scenes. Each sample is split into the encounter line, which becomes the match prototype, and the empty place where it happens, which becomes the image prompt; duplicates are judged on the place, so several encounters can share one backdrop. Every new entry is tagged with the tone it was sampled in (`fantasy` or `fun`), and coverage is checked per tone, so a funny place is not treated as covered by a dungeon backdrop. Review the generated files before committing them: a backdrop should show only the general place, with no creatures, people, foreground props, or text.
+
+Both tones share one library. The matcher filters candidates to the running game's mode (or entries with no mode), so if only dungeon art is close enough, a funny encounter keeps the gradient instead of borrowing the wrong place. When you add an entry by hand, set `mode` when the art is tone-specific and omit it only if it genuinely fits both.
+
+An older library whose entries were painted from whole encounters can be migrated in place:
+
+```bash
+cd api
+
+uv run --extra image-bootstrap python scripts/bootstrap_images.py \
+  --provider cloudflare --refresh-existing --max-images 40
+```
+
+This keeps every id, file name, and match description, derives a scene for each entry, repaints its WebP, and rewrites `scene`, `alt`, `name`, and the checksum. It also infers a `mode` for untagged entries from their text; that guess is deliberately conservative, so skim the manifest diff and correct any entry it mislabels. Entries that already carry a `scene` are skipped, so an interrupted run (for example on a provider `429`, which the script retries twice with backoff) simply resumes on the next invocation. A tagging-only migration with no repaint is just the same command against an already-painted library. Use `--dry-run` first to print the derived scenes without spending image credits.
+
+When an encounter description misses, the API appends a privacy-safe record to `api/asset_misses.jsonl` (or `INK_DEEP_IMAGE_MISS_LOG`). The adventure screen also shows a small "No art for this scene yet — request it" link on that floor; it opens the same prefilled issue form, and the player submits it on GitHub. List the deduplicated requests with their prefilled issue links:
+
+```bash
+cd api
+
+uv run python scripts/report_image_misses.py
+```
+
+`--json` prints the raw records for a maintainer batch. Filing issues is opt-in and stays a maintainer action:
+
+```bash
+cd api
+
+# Show what would be filed; writes nothing.
+uv run python scripts/report_image_misses.py --create --dry-run --gh gh-inkdeep
+
+# Create the asset labels once, then file up to five new requests.
+uv run python scripts/report_image_misses.py --create --ensure-labels --gh gh-inkdeep
+```
+
+`--create` uses the already-authenticated GitHub CLI, so the script never reads or stores a token. It checks every open and closed issue in `inkdeep-dev/assets` for the hidden `inkdeep-asset-request:<hash>` marker and skips requests that are already filed, including issues a maintainer created from a prefilled link. `--max-create` caps issues per run (default 5), `--repo` changes the target, and `INK_DEEP_GH` sets the CLI executable. Missing labels are an error unless `--ensure-labels` is passed, which creates them explicitly. The API process itself never creates GitHub issues and never needs a GitHub token.
+
+Match quality depends on the embedding model and the wording the dungeon master produces, so the threshold and margin are calibrated offline rather than guessed:
+
+```bash
+cd api
+
+# Needs the model in the cache; --allow-download fetches it once.
+uv run --extra images python scripts/eval_embedders.py
+```
+
+The script scores hand-written paraphrase groups, reports precision/recall at the active threshold, and prints the best-F1 threshold. `--hash` runs the same wiring check with no model download. Update `INK_DEEP_IMAGE_MATCH_THRESHOLD` and `INK_DEEP_IMAGE_MATCH_MARGIN` when the recommendation moves away from the defaults.
+
+The API image installs base dependencies only, so scene images stay off in Docker. A container that should serve art needs a Dockerfile variant that runs `uv sync --extra images` and bakes the embedding model into the image, because the runtime never downloads weights.
+
 ## Configuration
 
 | Variable | Default | Notes |
@@ -133,6 +244,9 @@ Failed actions always cost health. The pool grows with the run length, but unluc
 | `OPENAI_MAX_TOKENS` | `1200` | Supported by the client but not listed in `.env.example` |
 | `GOOGLE_API_KEY` | unset | Fallback when no OpenAI key is set |
 | `GEMINI_MODEL` | `gemini-2.5-flash-lite` | Gemini fallback model |
+| `CLOUDFLARE_ACCOUNT_ID` | unset | Bootstrap only: Workers AI image generation |
+| `CLOUDFLARE_API_TOKEN` | unset | Bootstrap only: token with Workers AI access |
+| `CLOUDFLARE_IMAGE_MODEL` | `@cf/black-forest-labs/flux-1-schnell` | Bootstrap only: Workers AI image model |
 | `MAX_FLOORS` | `15` | Floors per adventure |
 | `MAX_REROLLS` | `3` | Shared hero reroll budget |
 | `MAX_TURNS` | `40` | Per-game action cap |
@@ -144,6 +258,15 @@ Failed actions always cost health. The pool grows with the run length, but unluc
 | `CORS_ORIGINS` | `http://localhost:8080,http://127.0.0.1:8080` | Comma-separated browser origins |
 | `INK_DEEP_STORAGE` | `memory` | `memory` or `sqlite` |
 | `INK_DEEP_SQLITE_PATH` | `api/inkdeep.db` | SQLite file used when storage is `sqlite` |
+| `INK_DEEP_IMAGES_ENABLED` | `false` | Enables encounter scene backgrounds once the library and embedding index validate |
+| `INK_DEEP_IMAGE_LIBRARY` | `api/game/data/image_library.json` | Committed scene manifest |
+| `INK_DEEP_IMAGE_EMBEDDINGS` | `api/game/data/image_embeddings.json` | Committed vector index; must match the manifest checksum |
+| `INK_DEEP_IMAGE_EMBEDDING_MODEL` | `sentence-transformers/all-MiniLM-L6-v2` | Local `fastembed` model |
+| `INK_DEEP_IMAGE_EMBEDDING_DIMENSIONS` | `384` | Must match the committed vectors |
+| `INK_DEEP_IMAGE_EMBEDDING_CACHE` | unset | Model cache directory; must be pre-populated, requests never download |
+| `INK_DEEP_IMAGE_MATCH_THRESHOLD` | `0.45` | Minimum cosine score for a match |
+| `INK_DEEP_IMAGE_MATCH_MARGIN` | `0.05` | Minimum gap over the runner-up |
+| `INK_DEEP_IMAGE_MISS_LOG` | `api/asset_misses.jsonl` | Privacy-safe local miss log; empty disables it |
 
 The API returns `503` when neither provider key is configured and `INK_DEEP_MODEL` is not `fake`.
 

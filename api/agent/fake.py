@@ -113,6 +113,20 @@ ENCOUNTERS = (
 EPILOGUE_TEXT = "The hero returns changed, and the road behind is quiet."
 INVALID_JSON_RESPONSE = "This response is deliberately not valid JSON."
 
+# The fake scene writer keeps the same contract as the real prompt: an empty
+# place, never the encounter's creature or action. Keywords downstream of the
+# encounter text pick a plausible room.
+GENERIC_SCENE = "An empty stone corridor lit by a single distant torch."
+FUNNY_SCENE = "An empty office corridor under flat fluorescent light."
+_SCENE_KEYWORDS = (
+    ("bridge", "An empty stone bridge spans a mist-filled chasm."),
+    ("ferry", "A still underground river runs past a vaulted stone dock."),
+    ("flooded", "A flooded stone stair descends into dark water."),
+    ("sentinel", "A narrow stone archway opens into a torchlit hall."),
+    ("mirrors", "A vaulted stone hall lined with empty alcoves."),
+    ("lighthouse", "A burnt lighthouse interior, its spiral stair open to the sky."),
+)
+
 _FLOOR_PATTERN = re.compile(r"Floor:\s*(\d+)\s+of\s+(\d+)")
 _VERDICT_PATTERN = re.compile(
     r"Dice:[^\n]*?:\s*(critical success|critical failure|success|failure)\."
@@ -167,6 +181,8 @@ class FakeModel(ModelClient):
             return ENCOUNTERS[1].description
         if "resolve the player's action" in lowered:
             return self._json_object(self._resolution(prompt))
+        if "describe the empty place" in lowered:
+            return self._scene(prompt)
         if "determine the outcome of an event" in lowered:
             return "true" if self.success else "false"
         if "conclude the event" in lowered:
@@ -174,6 +190,16 @@ class FakeModel(ModelClient):
         if "epilogue" in lowered:
             return EPILOGUE_TEXT
         raise ModelResponseError("Fake model received an unexpected prompt")
+
+    @staticmethod
+    def _scene(prompt: str) -> str:
+        lowered = prompt.lower()
+        if "office corridors" in lowered:
+            return FUNNY_SCENE
+        for keyword, scene in _SCENE_KEYWORDS:
+            if keyword in lowered:
+                return scene
+        return GENERIC_SCENE
 
     @staticmethod
     def _encounter(prompt: str) -> FakeEncounter:

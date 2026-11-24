@@ -143,6 +143,10 @@ export default {
 						opacity: '1',
 						transform: 'scale(1) rotate(0deg)'
 					}
+				},
+				'scene-in': {
+					from: { opacity: '0' },
+					to: { opacity: '1' }
 				}
 			},
 			animation: {
@@ -150,7 +154,8 @@ export default {
 				'accordion-up': 'accordion-up 0.2s ease-out',
 				'fade-in': 'fade-in 0.5s ease-out',
 				'pulse-glow': 'pulse-glow 2s ease-in-out infinite',
-				'dice-pop': 'dice-pop 0.35s ease-out'
+				'dice-pop': 'dice-pop 0.35s ease-out',
+				'scene-in': 'scene-in 900ms ease-out'
 			}
 		}
 	},

@@ -23,6 +23,23 @@ DEFAULT_MAX_ACTION_LENGTH = 500
 DEFAULT_MODEL = "auto"
 DEFAULT_FAKE_DELAY_MS = 0
 DEFAULT_FAKE_FAIL_MODE = "none"
+DEFAULT_IMAGES_ENABLED = False
+DEFAULT_IMAGE_LIBRARY_PATH = str(
+    Path(__file__).resolve().parents[1] / "game" / "data" / "image_library.json"
+)
+DEFAULT_IMAGE_EMBEDDINGS_PATH = str(
+    Path(__file__).resolve().parents[1] / "game" / "data" / "image_embeddings.json"
+)
+DEFAULT_IMAGE_EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
+DEFAULT_IMAGE_EMBEDDING_DIMENSIONS = 384
+DEFAULT_IMAGE_MATCH_THRESHOLD = 0.45
+DEFAULT_IMAGE_MATCH_MARGIN = 0.05
+DEFAULT_IMAGE_MISS_LOG_PATH = str(
+    Path(__file__).resolve().parents[1] / "asset_misses.jsonl"
+)
+# Bootstrap-only: Cloudflare Workers AI text-to-image, used by
+# ``scripts/bootstrap_images.py --provider cloudflare``. Never called at runtime.
+DEFAULT_CLOUDFLARE_IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell"
 VALID_STORAGE_BACKENDS = {"memory", "sqlite"}
 VALID_MODELS = {"auto", "openai", "gemini", "fake"}
 VALID_FAKE_FAIL_MODES = {"none", "timeout", "invalid-json", "http-500", "http-502"}
@@ -62,6 +79,19 @@ def _env_bool(name: str, default: bool) -> bool:
     raise ValueError(f"{name} must be a boolean, got {raw!r}")
 
 
+def _env_ratio(name: str, default: float) -> float:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        value = float(raw)
+    except ValueError as exc:
+        raise ValueError(f"{name} must be a number between 0 and 1, got {raw!r}") from exc
+    if not 0.0 <= value <= 1.0:
+        raise ValueError(f"{name} must be a number between 0 and 1, got {raw!r}")
+    return value
+
+
 @dataclass(frozen=True)
 class Settings:
     openai_base_url: str
@@ -89,6 +119,21 @@ class Settings:
     # dice, loot, and encounter ids become reproducible, which the end-to-end
     # fake-model runs need in order to be repeatable.
     rng_seed: int | None = None
+    # Encounter images are opt-in and fully disabled until the committed
+    # library and its vectors both validate.
+    images_enabled: bool = DEFAULT_IMAGES_ENABLED
+    image_library_path: str = DEFAULT_IMAGE_LIBRARY_PATH
+    image_embeddings_path: str = DEFAULT_IMAGE_EMBEDDINGS_PATH
+    image_embedding_model: str = DEFAULT_IMAGE_EMBEDDING_MODEL
+    image_embedding_dimensions: int = DEFAULT_IMAGE_EMBEDDING_DIMENSIONS
+    image_embedding_cache_dir: str | None = None
+    image_match_threshold: float = DEFAULT_IMAGE_MATCH_THRESHOLD
+    image_match_margin: float = DEFAULT_IMAGE_MATCH_MARGIN
+    image_miss_log_path: str | None = DEFAULT_IMAGE_MISS_LOG_PATH
+    # Offline library growth only; the API never reads these.
+    cloudflare_account_id: str | None = None
+    cloudflare_api_token: str | None = None
+    cloudflare_image_model: str = DEFAULT_CLOUDFLARE_IMAGE_MODEL
 
 
 @lru_cache
@@ -158,6 +203,12 @@ def get_settings() -> Settings:
         openai_timeout=float(_env("OPENAI_TIMEOUT", default="120") or "120"),
         openai_max_tokens=int(_env("OPENAI_MAX_TOKENS", default="1200") or "1200"),
         google_api_key=_env("GOOGLE_API_KEY"),
+        cloudflare_account_id=_env("CLOUDFLARE_ACCOUNT_ID"),
+        cloudflare_api_token=_env("CLOUDFLARE_API_TOKEN"),
+        cloudflare_image_model=_env(
+            "CLOUDFLARE_IMAGE_MODEL", default=DEFAULT_CLOUDFLARE_IMAGE_MODEL
+        )
+        or DEFAULT_CLOUDFLARE_IMAGE_MODEL,
         gemini_model=_env("GEMINI_MODEL", default=DEFAULT_GEMINI_MODEL) or DEFAULT_GEMINI_MODEL,
         cors_origins=[
             origin.strip()
@@ -206,4 +257,38 @@ def get_settings() -> Settings:
         fake_delay_ms=fake_delay_ms,
         fake_fail_mode=fake_fail_mode,
         rng_seed=rng_seed,
+        images_enabled=_env_bool(
+            "INK_DEEP_IMAGES_ENABLED", DEFAULT_IMAGES_ENABLED
+        ),
+        image_library_path=_env(
+            "INK_DEEP_IMAGE_LIBRARY", default=DEFAULT_IMAGE_LIBRARY_PATH
+        )
+        or DEFAULT_IMAGE_LIBRARY_PATH,
+        image_embeddings_path=_env(
+            "INK_DEEP_IMAGE_EMBEDDINGS", default=DEFAULT_IMAGE_EMBEDDINGS_PATH
+        )
+        or DEFAULT_IMAGE_EMBEDDINGS_PATH,
+        image_embedding_model=_env(
+            "INK_DEEP_IMAGE_EMBEDDING_MODEL",
+            default=DEFAULT_IMAGE_EMBEDDING_MODEL,
+        )
+        or DEFAULT_IMAGE_EMBEDDING_MODEL,
+        image_embedding_dimensions=int(
+            _env(
+                "INK_DEEP_IMAGE_EMBEDDING_DIMENSIONS",
+                default=str(DEFAULT_IMAGE_EMBEDDING_DIMENSIONS),
+            )
+            or DEFAULT_IMAGE_EMBEDDING_DIMENSIONS
+        ),
+        image_embedding_cache_dir=_env("INK_DEEP_IMAGE_EMBEDDING_CACHE"),
+        image_match_threshold=_env_ratio(
+            "INK_DEEP_IMAGE_MATCH_THRESHOLD", DEFAULT_IMAGE_MATCH_THRESHOLD
+        ),
+        image_match_margin=_env_ratio(
+            "INK_DEEP_IMAGE_MATCH_MARGIN", DEFAULT_IMAGE_MATCH_MARGIN
+        ),
+        image_miss_log_path=_env(
+            "INK_DEEP_IMAGE_MISS_LOG", default=DEFAULT_IMAGE_MISS_LOG_PATH
+        )
+        or None,
     )

@@ -131,6 +131,10 @@ def _event_to_dict(event: Event) -> dict[str, Any]:
         "roll": event.roll.as_dict() if event.roll is not None else None,
         "reward": _item_to_dict(event.reward) if event.reward is not None else None,
         "damage": event.damage,
+        "image_id": event.image_id,
+        "image_alt": event.image_alt,
+        "image_url": event.image_url,
+        "image_request_url": event.image_request_url,
     }
 
 
@@ -157,6 +161,15 @@ def _event_from_dict(data: dict[str, Any]) -> Event:
     event.reward = _item_from_dict(reward_data) if isinstance(reward_data, dict) else None
     # Older snapshots have no damage field; unresolved events carry none.
     event.damage = max(0, int(data.get("damage", 0) or 0))
+    # Older snapshots also predate encounter images.
+    image_id = data.get("image_id")
+    event.image_id = str(image_id) if image_id else None
+    image_alt = data.get("image_alt")
+    event.image_alt = str(image_alt) if image_alt else None
+    image_url = data.get("image_url")
+    event.image_url = str(image_url) if image_url else None
+    image_request_url = data.get("image_request_url")
+    event.image_request_url = str(image_request_url) if image_request_url else None
     return event
 
 
