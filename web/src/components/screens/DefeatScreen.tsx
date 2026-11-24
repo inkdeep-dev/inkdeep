@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useGame } from '../../contexts/GameContext';
+import { StaticScreenBackground } from '../StaticScreenBackground';
 
 /**
  * The terminal screen shown when the hero's health reaches zero.
@@ -56,8 +57,9 @@ export const DefeatScreen: React.FC = () => {
   return (
     <div
       data-testid="defeat-screen"
-      className={`min-h-screen ${classes.bg} ${classes.font} p-4`}
+      className={`relative isolate min-h-screen ${classes.bg} ${classes.font} p-4`}
     >
+      <StaticScreenBackground screen="defeat" mode={gameMode} />
       <div className="max-w-2xl mx-auto space-y-6 pt-12 animate-fade-in">
         <div className="text-center space-y-2">
           <h1 className={`text-4xl font-bold ${classes.text}`} data-testid="defeat-title">

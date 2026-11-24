@@ -2,18 +2,14 @@
 import React from 'react';
 import { Button } from '@/components/ui/button';
 import { useGame } from '../../contexts/GameContext';
+import { StaticScreenBackground } from '../StaticScreenBackground';
 
 export const LandingScreen: React.FC = () => {
-  const { setCurrentScreen } = useGame();
+  const { gameMode, setCurrentScreen } = useGame();
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-fantasy-gradient">
-      <div 
-        className="absolute inset-0 bg-cover bg-center opacity-20"
-        style={{
-          backgroundImage: 'url(https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?w=1920&h=1080&fit=crop)',
-        }}
-      />
+    <div className="relative isolate min-h-screen flex items-center justify-center bg-fantasy-gradient">
+      <StaticScreenBackground screen="landing" mode={gameMode} />
       <div className="relative z-10 text-center space-y-8 animate-fade-in">
         <div className="space-y-4">
           <h1 className="text-6xl md:text-8xl font-bold text-fantasy-secondary fantasy-font tracking-wider animate-pulse-glow">

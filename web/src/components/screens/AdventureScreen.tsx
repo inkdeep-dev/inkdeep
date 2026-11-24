@@ -14,6 +14,7 @@ import { StatBadge } from '../StatBadge';
 import { StartOverButton } from '../StartOverButton';
 import { HeroSheet } from '../HeroSheet';
 import { SceneBackground } from '../SceneBackground';
+import { staticScreenArt } from '../../utils/staticScreenArt';
 
 export const AdventureScreen: React.FC = () => {
   const {
@@ -74,6 +75,11 @@ export const AdventureScreen: React.FC = () => {
   const progressPercentage = (gameState.currentFloor / gameState.maxFloors) * 100;
   const isLastFloor = gameState.currentFloor >= gameState.maxFloors;
   const hasOptions = Boolean(gameState.options?.length);
+  // The epilogue is a fixed screen, so give it committed art instead of
+  // leaving the last encounter's backdrop (or a gradient) in place.
+  const epilogueArt = gameState.isGameComplete
+    ? staticScreenArt('epilogue', gameMode)
+    : null;
 
   const submitChoice = async (choice: string) => {
     const trimmed = choice.trim();
@@ -107,8 +113,8 @@ export const AdventureScreen: React.FC = () => {
   return (
     <div className={`relative isolate min-h-screen ${classes.bg} ${classes.font} p-4`}>
       <SceneBackground
-        imageUrl={gameState.encounterImageUrl}
-        imageAlt={gameState.encounterImageAlt}
+        imageUrl={epilogueArt?.url ?? gameState.encounterImageUrl}
+        imageAlt={epilogueArt?.alt ?? gameState.encounterImageAlt}
         mode={gameMode}
       />
       <div className="mx-auto grid max-w-6xl gap-3 sm:gap-6 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start">

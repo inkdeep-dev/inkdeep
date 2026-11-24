@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useGame } from '../../contexts/GameContext';
 import { StartOverButton } from '../StartOverButton';
 import { StatBlock } from '../StatBlock';
+import { StaticScreenBackground } from '../StaticScreenBackground';
 import { Dice1 } from 'lucide-react';
 
 export const CharacterScreen: React.FC = () => {
@@ -55,7 +56,8 @@ export const CharacterScreen: React.FC = () => {
   const rerollsLeft = gameState.maxRerolls - gameState.currentRerolls;
 
   return (
-    <div className={`min-h-screen ${classes.bg} ${classes.font} p-4`}>
+    <div className={`relative isolate min-h-screen ${classes.bg} ${classes.font} p-4`}>
+      <StaticScreenBackground screen="character" mode={gameMode} />
       <div className="max-w-4xl mx-auto space-y-6">
         <div className="flex justify-end">
           <StartOverButton />

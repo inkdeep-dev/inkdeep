@@ -180,6 +180,10 @@ The bootstrap and maintenance scripts are offline tools and are not installed in
 
 Misses go to `asset_misses.jsonl` (configurable, ignored by git) with only model-generated scene text, its hash, the game mode, the best and runner-up scores, the nearest asset id, the embedder name, and the library version. The log never contains the hero name, player input, or the game id. Nothing in the API process opens a GitHub issue or holds a GitHub token; filing is an explicit maintainer action through the authenticated `gh` CLI, which the script invokes without reading its credentials.
 
+## Fixed-screen art
+
+Screens whose layout never changes do not go through the matcher. Landing, setup, loading, hero selection, defeat, and the epilogue read committed files from `web/public/images/static/` through `StaticScreenBackground`, keyed by screen and game mode. The mode split matches the library: a funny run never shows dungeon art, and a fantasy run never shows office art. The landing screen is always presented in the fantasy frame, so it keeps its fantasy art in both modes. Loading reuses the hero-selection art because both screens sit in the same moment of the flow. `StaticScreenBackground` delegates rendering to `SceneBackground`, so these screens get the same preload, crossfade, failure fallback, and mode-aware scrim as encounter art. These files are frontend assets only: they never enter `image_library.json`, the embedding index, or the miss log.
+
 ## Model output handling
 
 - Character options are not model-generated: the service draws three archetypes and returns a description plus stats for each. Encounters are requested as `{description, type, options, optionStats}`. A non-JSON response becomes a text encounter; an unknown type becomes `combat` only if options are present; combat without options gets three default actions.

@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useGame } from '../../contexts/GameContext';
 import { GameMode, GameOptions } from '../../types/game';
+import { StaticScreenBackground } from '../StaticScreenBackground';
 
 export const SetupScreen: React.FC = () => {
   const { startGame, gameMode, setGameMode, rateLimitedUntil } = useGame();
@@ -62,7 +63,8 @@ export const SetupScreen: React.FC = () => {
   const classes = getModeClasses();
 
   return (
-    <div className={`min-h-screen flex items-center justify-center ${classes.bg} ${classes.font} transition-all duration-500`}>
+    <div className={`relative isolate min-h-screen flex items-center justify-center ${classes.bg} ${classes.font} transition-all duration-500`}>
+      <StaticScreenBackground screen="setup" mode={gameMode} />
       <Card className={`w-full max-w-md ${classes.card} shadow-2xl animate-fade-in`}>
         <CardHeader className="text-center space-y-4">
           <CardTitle className={`text-3xl font-bold ${classes.text}`}>
