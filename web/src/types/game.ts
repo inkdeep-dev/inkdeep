@@ -85,6 +85,15 @@ export interface GameState {
   difficulty?: number | null;
   eventRarity?: Rarity | null;
   encounterResolved?: boolean;
+  /** Decorative scene background for the current encounter, when one matched. */
+  encounterImageId?: string | null;
+  encounterImageAlt?: string | null;
+  encounterImageUrl?: string | null;
+  /**
+   * Prefilled GitHub issue form when no scene image matched. Nothing is filed
+   * automatically; the player opens the form and submits it on GitHub.
+   */
+  encounterImageRequestUrl?: string | null;
 }
 
 export interface GameContextType {

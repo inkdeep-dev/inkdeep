@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from agent.clients import ModelClientError
 from agent.request_context import request_id
 from agent.settings import get_settings
-from api.dependencies import get_repository
+from api.dependencies import get_image_matcher, get_repository
 from api.rate_limit import RateLimitMiddleware
 from api.request_budget import RequestBudgetMiddleware
 from api.routes import router
@@ -21,6 +21,9 @@ settings = get_settings()
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     get_repository()
+    # Load the optional embedding model off the request path. It stays fully
+    # off until a validated library and vectors are committed.
+    get_image_matcher()
     yield
 
 

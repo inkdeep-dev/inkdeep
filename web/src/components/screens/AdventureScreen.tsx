@@ -13,6 +13,8 @@ import { ShopDrawer } from '../ShopDrawer';
 import { StatBadge } from '../StatBadge';
 import { StartOverButton } from '../StartOverButton';
 import { HeroSheet } from '../HeroSheet';
+import { SceneBackground } from '../SceneBackground';
+import { staticScreenArt } from '../../utils/staticScreenArt';
 
 export const AdventureScreen: React.FC = () => {
   const {
@@ -73,6 +75,11 @@ export const AdventureScreen: React.FC = () => {
   const progressPercentage = (gameState.currentFloor / gameState.maxFloors) * 100;
   const isLastFloor = gameState.currentFloor >= gameState.maxFloors;
   const hasOptions = Boolean(gameState.options?.length);
+  // The epilogue is a fixed screen, so give it committed art instead of
+  // leaving the last encounter's backdrop (or a gradient) in place.
+  const epilogueArt = gameState.isGameComplete
+    ? staticScreenArt('epilogue', gameMode)
+    : null;
 
   const submitChoice = async (choice: string) => {
     const trimmed = choice.trim();
@@ -104,7 +111,12 @@ export const AdventureScreen: React.FC = () => {
   };
 
   return (
-    <div className={`min-h-screen ${classes.bg} ${classes.font} p-4`}>
+    <div className={`relative isolate min-h-screen ${classes.bg} ${classes.font} p-4`}>
+      <SceneBackground
+        imageUrl={epilogueArt?.url ?? gameState.encounterImageUrl}
+        imageAlt={epilogueArt?.alt ?? gameState.encounterImageAlt}
+        mode={gameMode}
+      />
       <div className="mx-auto grid max-w-6xl gap-3 sm:gap-6 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start">
         <div className="flex items-center justify-between gap-2 lg:col-span-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -183,6 +195,20 @@ export const AdventureScreen: React.FC = () => {
               <p className={`${classes.text} leading-relaxed text-lg break-words`}>
                 {gameState.adventureText}
               </p>
+              {!gameState.isGameComplete &&
+                !gameState.encounterImageUrl &&
+                gameState.encounterImageRequestUrl && (
+                  <p className="mt-3 text-right">
+                    <a
+                      href={gameState.encounterImageRequestUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`text-xs underline underline-offset-2 hover:opacity-80 ${classes.textMuted}`}
+                    >
+                      No art for this scene yet — request it
+                    </a>
+                  </p>
+                )}
             </CardContent>
           </Card>
 

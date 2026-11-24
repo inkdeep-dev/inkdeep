@@ -385,6 +385,15 @@ class Event(ABC):
         # Damage the model proposed for this outcome. The service clamps it and
         # stores the amount actually applied.
         self.damage: int = 0
+        # Fixed scene image chosen offline for this encounter description. It
+        # stays ``None`` whenever the library has no confident match, and the
+        # UI falls back to its gradient.
+        self.image_id: str | None = None
+        self.image_alt: str | None = None
+        self.image_url: str | None = None
+        # Prefilled asset-request form when no image matched.  The UI offers
+        # it as a one-click link; the server never files anything itself.
+        self.image_request_url: str | None = None
 
     def stat_for_option(self, choice: str) -> Stat | None:
         """Return the ability a suggested option tests, if any.

@@ -140,3 +140,11 @@ class GameStateResponse(ApiModel):
     difficulty: int | None = None
     event_rarity: Rarity | None = None
     encounter_resolved: bool = False
+    # Additive and nullable: clients that predate scene images ignore them, and
+    # a miss leaves both empty so the gradient fallback keeps working.
+    encounter_image_id: str | None = None
+    encounter_image_alt: str | None = None
+    encounter_image_url: str | None = None
+    # A miss keeps the image fields empty but offers a prefilled GitHub form
+    # so the player can request the missing scene art themselves.
+    encounter_image_request_url: str | None = None

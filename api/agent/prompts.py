@@ -107,6 +107,26 @@ EPILOGUE_GENERATION = (
     "Return only the narrative text."
 )
 
+# Offline scene-library prompt. Encounter text is specific (creatures, actions,
+# treasure); the painted backdrop has to stay a generic place so one image can
+# serve many encounters without showing the wrong monster.
+SCENE_DESCRIPTION = (
+    "Describe the empty place where the encounter below happens, as a background "
+    "painting. Write one or two plain sentences about the environment only: "
+    "architecture, terrain, weather, light, materials, and colour. Name the kind "
+    "of place (a corridor, crypt, hall, stairway, cavern, rooftop) so similar "
+    "places can be told apart. Never mention any creature, person, monster, "
+    "weapon, treasure, loose object, or action, and never describe the encounter "
+    "itself. Fixed fixtures such as doors, stairs, shelves, and pillars are fine. "
+    "Return only the description text."
+)
+
+SCENE_FUNNY_MODE = (
+    "Keep the place mundane and slightly absurd: office corridors, records "
+    "rooms, waiting areas, stairwells, or supply corridors. No people and no "
+    "loose objects."
+)
+
 REPAIR_INSTRUCTION = (
     "Your previous response could not be parsed. Return only valid JSON that matches the "
     "schema below. Do not include markdown fences, comments, or any other text."

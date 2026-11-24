@@ -1,6 +1,7 @@
 
 import React from 'react';
 import { useGame } from '../../contexts/GameContext';
+import { StaticScreenBackground } from '../StaticScreenBackground';
 
 export const LoadingScreen: React.FC = () => {
   const { gameMode } = useGame();
@@ -26,7 +27,8 @@ export const LoadingScreen: React.FC = () => {
   const classes = getModeClasses();
 
   return (
-    <div className={`min-h-screen flex items-center justify-center ${classes.bg} ${classes.font}`}>
+    <div className={`relative isolate min-h-screen flex items-center justify-center ${classes.bg} ${classes.font}`}>
+      <StaticScreenBackground screen="loading" mode={gameMode} />
       <div className="text-center space-y-8 animate-fade-in">
         <div className="relative">
           <div className={`text-6xl ${classes.accent} animate-spin`}>

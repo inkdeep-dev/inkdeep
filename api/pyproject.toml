@@ -13,6 +13,18 @@ dependencies = [
   "google-generativeai",
 ]
 
+[project.optional-dependencies]
+# Runtime encounter matching. ONNX Runtime, no torch.
+images = [
+  "fastembed>=0.4",
+]
+# Offline library growth only; never installed in the API image.
+image-bootstrap = [
+  "fastembed>=0.4",
+  "pillow>=10",
+  "google-genai>=1.0",
+]
+
 [dependency-groups]
 dev = [
   "httpx",

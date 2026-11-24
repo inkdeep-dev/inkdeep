@@ -23,6 +23,7 @@ from game.core import (
     Player,
     Scenario,
 )
+from game.images import ImageMatcher
 from game.input import MAX_CHOICE_LENGTH, MAX_HERO_NAME_LENGTH, sanitize_player_text
 from game.premise import build_scenario
 from game.randomness import derive_seed
@@ -122,6 +123,7 @@ class GameService:
         max_turns: int = 40,
         max_action_length: int = MAX_CHOICE_LENGTH,
         rng_seed: int | None = None,
+        image_matcher: ImageMatcher | None = None,
     ) -> None:
         self.repository = repository
         self.dungeon_master = dungeon_master
@@ -132,12 +134,16 @@ class GameService:
         # A fixed seed makes a whole run reproducible; ``None`` keeps the
         # per-game random seed production uses.
         self.rng_seed = rng_seed
+        # ``None`` disables encounter images entirely, which is the default
+        # until a validated library and embedder are available.
+        self.image_matcher = image_matcher
 
     @classmethod
     def build(
         cls,
         repository: GameRepository,
         dungeon_master: DungeonMaster,
+        image_matcher: ImageMatcher | None = None,
     ) -> "GameService":
         settings = get_settings()
         return cls(
@@ -148,6 +154,7 @@ class GameService:
             max_turns=settings.max_turns,
             max_action_length=settings.max_action_length,
             rng_seed=settings.rng_seed,
+            image_matcher=image_matcher,
         )
 
     def _generate(self, operation: Callable[[], T], label: str) -> T:
@@ -203,7 +210,34 @@ class GameService:
             "the next encounter",
         )
         self._pin_event_id(game, event, target_floor)
+        self._attach_image(event, game)
         return event
+
+    def _attach_image(self, event: Event, game: Game) -> None:
+        """Attach a committed scene image, never failing the turn.
+
+        A missing library, a below-threshold score, or a broken embedder all
+        leave the event without an image; the UI then keeps its gradient.
+        Matching is limited to the game's tone, so office jokes never get a
+        dungeon backdrop.
+        """
+        if self.image_matcher is None:
+            return
+        try:
+            result = self.image_matcher.match(
+                event.event_description, kind="encounter", mode=game.mode
+            )
+        except Exception:
+            self.logger.exception(
+                "Encounter image matching failed; using the fallback"
+            )
+            return
+        if result.asset is None:
+            event.image_request_url = result.request_url
+            return
+        event.image_id = result.asset.id
+        event.image_alt = result.asset.alt or result.asset.name
+        event.image_url = result.asset.url
 
     def _pin_event_id(self, game: Game, event: Event, floor: int) -> None:
         """Derive a stable event id when the service runs on a fixed seed.
@@ -340,6 +374,7 @@ class GameService:
         game.epilogue = None
         game.turn_count = 0
         self._pin_event_id(game, event, 1)
+        self._attach_image(event, game)
         return self._save(game)
 
     @_serialize_mutation
@@ -572,4 +607,16 @@ class GameService:
                 if is_complete
                 else (event.rarity if event else None),
                 "encounterResolved": bool(is_complete or (event and event.event_outcome)),
+                "encounterImageId": (
+                    None if is_complete or event is None else event.image_id
+                ),
+                "encounterImageAlt": (
+                    None if is_complete or event is None else event.image_alt
+                ),
+                "encounterImageUrl": (
+                    None if is_complete or event is None else event.image_url
+                ),
+                "encounterImageRequestUrl": (
+                    None if is_complete or event is None else event.image_request_url
+                ),
             }
