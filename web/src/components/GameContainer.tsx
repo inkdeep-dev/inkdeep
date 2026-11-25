@@ -1,7 +1,6 @@
 
 import React from 'react';
 import { useGame } from '../contexts/GameContext';
-import { MinigameHost } from './MinigameHost';
 import { LandingScreen } from './screens/LandingScreen';
 import { SetupScreen } from './screens/SetupScreen';
 import { LoadingScreen } from './screens/LoadingScreen';
@@ -40,7 +39,6 @@ export const GameContainer: React.FC = () => {
   return (
     <div className={`min-h-screen w-full transition-all duration-500 ${getModeClasses()}`}>
       {renderScreen()}
-      <MinigameHost />
     </div>
   );
 };

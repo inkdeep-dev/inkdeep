@@ -1,21 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Inkdeep">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#1a1a2e"/>
-      <stop offset="1" stop-color="#0a0a0f"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="50%" cy="42%" r="60%">
-      <stop offset="0" stop-color="#8b5cf6" stop-opacity="0.85"/>
-      <stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#fde68a"/>
-      <stop offset="1" stop-color="#f59e0b"/>
-    </linearGradient>
-  </defs>
-  <rect width="64" height="64" rx="14" fill="url(#bg)"/>
-  <rect width="64" height="64" rx="14" fill="url(#glow)"/>
-  <path d="M18 50V31c0-8.5 6.3-15 14-15s14 6.5 14 15v19" fill="none" stroke="url(#gold)" stroke-width="4.5" stroke-linecap="round"/>
-  <path d="M32 23.5 37.5 32 32 40.5 26.5 32Z" fill="#c4b5fd" stroke="#8b5cf6" stroke-width="1.5" stroke-linejoin="round"/>
-  <path d="M14 50h36" stroke="url(#gold)" stroke-width="4.5" stroke-linecap="round"/>
+  <rect width="64" height="64" rx="13" fill="#171416"/>
+  <!-- Stone arch -->
+  <g fill="none" stroke="#B99458" stroke-linecap="square" stroke-linejoin="miter">
+    <path d="M13 48V30a19 19 0 0 1 38 0v18" stroke-width="4"/>
+    <path d="M17 23l5 3M42 26l5-3M28 11h8" stroke-width="1.4" opacity=".75"/>
+    <path d="M10 49h44M15 54h34M21 59h22" stroke-width="2.5"/>
+  </g>
+  <!-- Keystone and inner threshold -->
+  <path d="M28 12h8l-1.5 7h-5z" fill="#E5C98F"/>
+  <path d="M22 48h20" stroke="#E5C98F" stroke-width="1.5"/>
+  <!-- Light within the deep -->
+  <path d="M32 26l2.2 5.8L40 34l-5.8 2.2L32 42l-2.2-5.8L24 34l5.8-2.2z" fill="#E5C98F"/>
 </svg>

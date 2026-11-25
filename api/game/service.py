@@ -441,18 +441,6 @@ class GameService:
             event.reward = None
 
     @_serialize_mutation
-    def claim_reward(self, game_id: UUID, token: str, coins: int) -> Game:
-        """Credit coins won in a wait-time minigame.
-
-        Rewards are not model calls, so they skip the generation budget. The
-        game itself clamps the amount and ignores a reused token.
-        """
-        game = self._find(game_id)
-        game.claim_reward(token, coins)
-        self.repository.save_game(game)
-        return game
-
-    @_serialize_mutation
     def purchase_item(self, game_id: UUID, item_id: str) -> Game:
         """Buy one catalog item, deducting coins and granting it together.
 

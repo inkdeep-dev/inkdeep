@@ -11,7 +11,7 @@ from game.core import Item, ItemKind
 from game.randomness import Rarity
 
 # Cost of one item at each rarity. The steps stay small enough that a handful
-# of minigame rounds can buy something, and rare goods stay aspirational.
+# of purchases feel reachable, and rare goods stay aspirational.
 SHOP_PRICES: dict[Rarity, int] = {
     "common": 10,
     "uncommon": 20,

@@ -38,7 +38,6 @@ const makeContext = (overrides: Partial<GameContextType> = {}): GameContextType 
   gameMode: "fantasy",
   currentScreen: "defeat",
   rateLimitedUntil: null,
-  isWaiting: false,
   setGameMode: vi.fn(),
   setCurrentScreen: vi.fn(),
   startGame: vi.fn().mockResolvedValue(undefined),
@@ -49,7 +48,6 @@ const makeContext = (overrides: Partial<GameContextType> = {}): GameContextType 
   nextFloor: vi.fn().mockResolvedValue(true),
   purchaseItem: vi.fn().mockResolvedValue(true),
   startOver: vi.fn(),
-  collectMinigameCoins: vi.fn(),
   ...overrides,
 });
 
