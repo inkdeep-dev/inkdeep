@@ -1,15 +1,19 @@
-
 import React, { useEffect, useState } from 'react';
+import { ArrowRight, Moon, Palette } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useGame } from '../../contexts/GameContext';
 import { GameMode, GameOptions } from '../../types/game';
 import { StaticScreenBackground } from '../StaticScreenBackground';
+import { gameTheme } from '../../theme/gameTheme';
+
+/** Name used when the player does not care to type one of their own. */
+const DEFAULT_HERO_NAME = 'Hero';
 
 export const SetupScreen: React.FC = () => {
   const { startGame, gameMode, setGameMode, rateLimitedUntil } = useGame();
-  const [heroName, setHeroName] = useState('');
+  const [heroName, setHeroName] = useState(DEFAULT_HERO_NAME);
   const [now, setNow] = useState(() => Date.now());
 
   const rateLimitSeconds = typeof rateLimitedUntil === 'number'
@@ -40,75 +44,66 @@ export const SetupScreen: React.FC = () => {
     startGame(options);
   };
 
-  const getModeClasses = () => {
-    if (gameMode === 'fantasy') {
-      return {
-        bg: 'bg-fantasy-gradient',
-        card: 'bg-fantasy-surface border-fantasy-accent',
-        text: 'text-fantasy-text',
-        textMuted: 'text-fantasy-textMuted',
-        font: 'fantasy-font'
-      };
-    } else {
-      return {
-        bg: 'bg-fun-gradient',
-        card: 'bg-fun-surface border-fun-accent',
-        text: 'text-fun-text',
-        textMuted: 'text-fun-textMuted',
-        font: 'fun-font'
-      };
-    }
-  };
-
-  const classes = getModeClasses();
+  const classes = gameTheme(gameMode);
 
   return (
-    <div className={`relative isolate min-h-screen flex items-center justify-center ${classes.bg} ${classes.font} transition-all duration-500`}>
+    <div
+      className={`relative isolate flex min-h-screen items-center justify-center p-4 sm:p-6 transition-colors duration-300 ${classes.bg} ${classes.sans}`}
+    >
       <StaticScreenBackground screen="setup" mode={gameMode} />
-      <Card className={`w-full max-w-md ${classes.card} shadow-2xl animate-fade-in`}>
-        <CardHeader className="text-center space-y-4">
-          <CardTitle className={`text-3xl font-bold ${classes.text}`}>
+      <div aria-hidden="true" className={`pointer-events-none fixed inset-0 -z-10 ${classes.scrim}`} />
+      <Card
+        className={`relative z-10 w-full max-w-md rounded-sm motion-reduce:animate-none animate-fade-in ${classes.panel} ${classes.text}`}
+      >
+        <CardHeader className="space-y-3 pb-2 text-center">
+          <p className={`text-[10px] font-medium uppercase tracking-[0.3em] ${classes.accent}`}>
+            Setup
+          </p>
+          <CardTitle className={`text-3xl font-medium leading-tight ${classes.display}`}>
             Prepare Your Journey
           </CardTitle>
-          <p className={`${classes.textMuted}`}>
+          <p className={`text-sm leading-relaxed ${classes.muted}`}>
             Choose your adventure style and name your hero
           </p>
         </CardHeader>
-        
+
         <CardContent className="space-y-6">
-          <div className="space-y-4">
-            <h3 className={`text-lg font-semibold ${classes.text}`}>Adventure Mode</h3>
-            <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-3">
+            <h3 className={`text-[10px] font-medium uppercase tracking-[0.22em] ${classes.muted}`}>
+              Adventure Mode
+            </h3>
+            <div className="grid grid-cols-2 gap-3">
               <Button
-                variant={gameMode === 'fantasy' ? 'default' : 'outline'}
+                variant="outline"
                 onClick={() => handleModeChange('fantasy')}
-                className={`h-20 flex flex-col space-y-2 ${
-                  gameMode === 'fantasy' 
-                    ? 'bg-fantasy-primaryStrong text-white hover:brightness-95'
-                    : 'border-fantasy-primary/60 bg-transparent text-fantasy-text hover:bg-fantasy-primary/25 hover:text-white'
-                } transition-all duration-300`}
+                aria-pressed={gameMode === 'fantasy'}
+                className={`h-20 flex flex-col gap-1.5 rounded-sm border bg-transparent text-[11px] font-medium uppercase tracking-[0.14em] transition-[background-color,border-color,color,transform] duration-200 ease-out active:translate-y-px active:duration-75 motion-reduce:transition-none ${
+                  gameMode === 'fantasy' ? classes.selected : classes.secondary
+                }`}
               >
-                <span className="text-lg font-bold">🌙</span>
+                <Moon aria-hidden="true" strokeWidth={1.5} className="h-5 w-5" />
                 <span>Fantasy Mode</span>
               </Button>
-              
+
               <Button
-                variant={gameMode === 'fun' ? 'default' : 'outline'}
+                variant="outline"
                 onClick={() => handleModeChange('fun')}
-                className={`h-20 flex flex-col space-y-2 ${
-                  gameMode === 'fun' 
-                    ? 'bg-fun-primaryStrong text-white hover:brightness-95'
-                    : 'border-fun-primary/60 bg-transparent text-fun-text hover:bg-fun-primary/20 hover:text-fun-text'
-                } transition-all duration-300`}
+                aria-pressed={gameMode === 'fun'}
+                className={`h-20 flex flex-col gap-1.5 rounded-sm border bg-transparent text-[11px] font-medium uppercase tracking-[0.14em] transition-[background-color,border-color,color,transform] duration-200 ease-out active:translate-y-px active:duration-75 motion-reduce:transition-none ${
+                  gameMode === 'fun' ? classes.selected : classes.secondary
+                }`}
               >
-                <span className="text-lg font-bold">🎨</span>
+                <Palette aria-hidden="true" strokeWidth={1.5} className="h-5 w-5" />
                 <span>Fun Mode</span>
               </Button>
             </div>
           </div>
-          
+
           <div className="space-y-2">
-            <label htmlFor="heroName" className={`text-sm font-medium ${classes.text}`}>
+            <label
+              htmlFor="heroName"
+              className={`text-[10px] font-medium uppercase tracking-[0.22em] ${classes.muted}`}
+            >
               Hero Name
             </label>
             <Input
@@ -117,23 +112,16 @@ export const SetupScreen: React.FC = () => {
               placeholder="Enter your hero's name..."
               value={heroName}
               onChange={(e) => setHeroName(e.target.value)}
-              className={`${classes.card} ${classes.text} border-2 focus:ring-2 ${
-                gameMode === 'fantasy' 
-                  ? 'focus:ring-fantasy-primary border-fantasy-accent' 
-                  : 'focus:ring-fun-primary border-fun-accent'
-              }`}
+              onFocus={(e) => e.currentTarget.select()}
+              className={`h-11 rounded-sm border-2 focus:ring-2 ${classes.field}`}
               maxLength={30}
             />
           </div>
-          
+
           {isRateLimited && (
             <div
               role="status"
-              className={`rounded-lg border p-3 text-sm ${
-                gameMode === 'fantasy'
-                  ? 'border-fantasy-accent bg-fantasy-accent/10 text-fantasy-text'
-                  : 'border-fun-accent bg-fun-accent/10 text-fun-text'
-              }`}
+              className={`rounded-sm border px-4 py-3 text-xs tracking-wide ${classes.notice}`}
             >
               Too many requests. Try again in {rateLimitSeconds}s.
             </div>
@@ -142,13 +130,15 @@ export const SetupScreen: React.FC = () => {
           <Button
             onClick={handleStartGame}
             disabled={!heroName.trim() || isRateLimited}
-            className={`w-full py-3 text-lg font-semibold ${
-              gameMode === 'fantasy'
-                ? 'bg-fantasy-primaryStrong hover:brightness-95'
-                : 'bg-fun-primaryStrong hover:brightness-95'
-            } text-white transition-all duration-300 transform hover:scale-105 disabled:opacity-50 disabled:hover:scale-100`}
+            className={`group/cta h-auto w-full justify-center gap-3 rounded-sm border bg-transparent px-6 py-3 text-[11px] font-medium uppercase tracking-[0.16em] transition-[background-color,border-color,color,transform] duration-200 ease-out active:duration-75 motion-reduce:transition-none ${classes.cta}`}
           >
             {isRateLimited ? 'Please wait...' : 'Embark on Adventure'}
+            <span
+              aria-hidden="true"
+              className="transition-transform duration-200 motion-reduce:transition-none [@media(hover:hover)]:group-hover/cta:translate-x-0.5 group-focus-visible/cta:translate-x-1"
+            >
+              <ArrowRight strokeWidth={1.75} className="h-3.5 w-3.5" />
+            </span>
           </Button>
         </CardContent>
       </Card>

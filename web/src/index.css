@@ -1,4 +1,6 @@
 
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Fredoka:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -102,8 +104,6 @@
 }
 
 /* Custom fonts for different modes */
-@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Fredoka:wght@300;400;500;600;700&display=swap');
-
 .fantasy-font {
   font-family: 'Cinzel', serif;
 }
@@ -112,15 +112,25 @@
   font-family: 'Fredoka', sans-serif;
 }
 
+/* Editorial pairing for the hero selection screen: an elegant serif over a
+   quiet sans. Scoped classes, so the rest of the app keeps its mode fonts. */
+.editorial-serif {
+  font-family: 'Cormorant Garamond', 'Cinzel', serif;
+}
+
+.editorial-sans {
+  font-family: 'Inter', 'Fredoka', sans-serif;
+}
+
 /* Mode-specific styling */
 .fantasy-mode {
-  background: linear-gradient(135deg, #0a0a0f 0%, #1a1a2e 50%, #16213e 100%);
-  color: #e5e7eb;
+  background: linear-gradient(160deg, #0b0a0f 0%, #14101a 45%, #0d0b12 100%);
+  color: #f1e9dc;
 }
 
 .fun-mode {
-  background: linear-gradient(135deg, #fef3c7 0%, #fde68a 50%, #fbbf24 100%);
-  color: #374151;
+  background: linear-gradient(160deg, #faf6ee 0%, #f3ead9 55%, #ece0c9 100%);
+  color: #3b342c;
 }
 
 /* Loading animations */
@@ -147,7 +157,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .coin-fall {
+  .coin-fall,
+  .loading-dots::after {
     animation: none;
   }
 }

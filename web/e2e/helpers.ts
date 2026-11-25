@@ -5,7 +5,7 @@ import { expect, type Page } from "@playwright/test";
  * come from the deterministic fake model; hero options come from the classic
  * archetype pool in `api/game/archetypes.py`.
  */
-export const HERO_OPTION_PATTERN = /^(Rogue|Sellsword|Knight|Ranger|Cleric|Wizard|Barbarian|Bard): /;
+export const HERO_TITLE_PATTERN = /^(Rogue|Sellsword|Knight|Ranger|Cleric|Wizard|Barbarian|Bard)$/;
 
 export type FakeEncounter = {
   description: string;
@@ -116,7 +116,7 @@ export async function chooseCharacter(
   // The archetype draw is seeded, so only the option shape is stable.
   const become = page.getByRole("button", { name: "Become This Hero" });
   await expect(become).toHaveCount(3);
-  await expect(page.getByText(HERO_OPTION_PATTERN).nth(index)).toBeVisible();
+  await expect(page.getByRole("heading", { name: HERO_TITLE_PATTERN }).nth(index)).toBeVisible();
   await become.nth(index).click();
 
   await expect(page.getByRole("heading", { name: `${heroName}'s Adventure` })).toBeVisible();

@@ -1,9 +1,14 @@
 import React from 'react';
+import { HeartPulse } from 'lucide-react';
 
 interface HealthIndicatorProps {
   health?: number;
   maxHealth?: number;
   className?: string;
+  /** Background tint for the indicator, from the screen's theme tokens. */
+  pillClassName?: string;
+  /** Tone for the heart glyph, so the HUD can keep the accent colour. */
+  iconClassName?: string;
 }
 
 /**
@@ -17,21 +22,27 @@ export const HealthIndicator: React.FC<HealthIndicatorProps> = ({
   health = 0,
   maxHealth = 0,
   className = '',
+  pillClassName = 'bg-black/15',
+  iconClassName = '',
 }) => (
   <div
     role="img"
     aria-label={`Health ${health} of ${maxHealth}`}
     data-testid="health-indicator"
-    className={`inline-flex items-center gap-1.5 rounded-full border border-current bg-black/15 px-3 py-1 text-sm font-semibold ${className}`.trim()}
+    className={`inline-flex items-center gap-1.5 px-3 py-2 text-sm font-semibold leading-none ${pillClassName} ${className}`.trim()}
   >
-    <span aria-hidden="true" className="text-base leading-none">
-      ❤️
-    </span>
-    <span aria-hidden="true" data-testid="health-value">
+    <HeartPulse
+      aria-hidden="true"
+      strokeWidth={1.5}
+      className={`h-4 w-4 shrink-0 ${iconClassName}`.trim()}
+    />
+    <span aria-hidden="true" data-testid="health-value" className="tabular-nums">
       {health}
     </span>
-    <span aria-hidden="true">/</span>
-    <span aria-hidden="true" data-testid="health-max">
+    <span aria-hidden="true" className="opacity-45">
+      /
+    </span>
+    <span aria-hidden="true" data-testid="health-max" className="tabular-nums opacity-70">
       {maxHealth}
     </span>
   </div>

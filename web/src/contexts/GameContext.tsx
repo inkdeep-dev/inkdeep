@@ -350,9 +350,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       applyGameState(updatedState);
       setRateLimitedUntil(null);
       setCurrentScreen('character');
+      const rerollsLeft = gameState.maxRerolls - gameState.currentRerolls - 1;
       toast({
         title: "Characters Rerolled!",
-        description: `${gameState.maxRerolls - gameState.currentRerolls - 1} rerolls remaining.`
+        description: `${rerollsLeft} reroll${rerollsLeft === 1 ? '' : 's'} remaining.`
       });
     } catch (error) {
       if (generation !== gameGeneration.current) return;
@@ -483,12 +484,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       applyGameState(updatedState);
       setRateLimitedUntil(null);
 
-      if (updatedState.isGameComplete) {
-        toast({
-          title: "Adventure Complete!",
-          description: `Congratulations on completing all ${updatedState.maxFloors} floors!`
-        });
-      }
+      // The completion screen already marks the end of the run, so no toast.
       return true;
     } catch (error) {
       if (generation !== gameGeneration.current) return false;

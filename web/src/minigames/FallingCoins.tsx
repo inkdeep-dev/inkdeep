@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Coins } from 'lucide-react';
 
 import type { MinigameProps } from './types';
 
@@ -114,7 +115,7 @@ export const FallingCoins: React.FC<MinigameProps> = ({ onCoin }) => {
           style={{ left: `${LANES[coin.lane]}%` }}
           className="coin-fall absolute top-0 -translate-x-1/2 rounded-full p-1 text-lg leading-none transition-transform hover:scale-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
         >
-          <span aria-hidden="true">🪙</span>
+          <Coins aria-hidden="true" strokeWidth={1.75} className="h-5 w-5 text-amber-300" />
         </button>
       ))}
       <div

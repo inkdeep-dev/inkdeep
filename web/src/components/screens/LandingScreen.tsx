@@ -1,41 +1,64 @@
-
 import React from 'react';
+import { ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useGame } from '../../contexts/GameContext';
 import { StaticScreenBackground } from '../StaticScreenBackground';
+import { gameTheme } from '../../theme/gameTheme';
 
+/**
+ * The title screen is the brand's front door, so it keeps the dark editorial
+ * identity in both modes; only the committed art changes behind it.
+ */
 export const LandingScreen: React.FC = () => {
   const { gameMode, setCurrentScreen } = useGame();
+  const classes = gameTheme('fantasy');
 
   return (
-    <div className="relative isolate min-h-screen flex items-center justify-center bg-fantasy-gradient">
+    <div
+      className={`relative isolate flex min-h-screen items-center justify-center ${classes.bg} ${classes.sans}`}
+    >
       <StaticScreenBackground screen="landing" mode={gameMode} />
-      <div className="relative z-10 text-center space-y-8 animate-fade-in">
-        <div className="space-y-4">
-          <h1 className="text-6xl md:text-8xl font-bold text-fantasy-secondary fantasy-font tracking-wider animate-pulse-glow">
+      <div aria-hidden="true" className={`pointer-events-none fixed inset-0 -z-10 ${classes.scrim}`} />
+      <div
+        className={`relative z-10 mx-auto max-w-2xl space-y-10 px-6 py-16 text-center motion-reduce:animate-none animate-fade-in ${classes.text}`}
+      >
+        <div className="space-y-5">
+          <p className={`text-[11px] font-medium uppercase tracking-[0.34em] ${classes.accent}`}>
+            A Solo Text Adventure
+          </p>
+          <h1
+            className={`text-6xl font-medium leading-none tracking-[0.14em] md:text-8xl ${classes.display}`}
+          >
             INKDEEP
           </h1>
-          <p className="text-xl md:text-2xl text-fantasy-text font-medium">
+          <span aria-hidden="true" className={`mx-auto block h-px w-16 ${classes.rule}`} />
+          <p className={`text-lg leading-snug md:text-xl ${classes.muted}`}>
             The First Fully Auto-Generated Dungeon Crawler
           </p>
-          <p className="text-lg text-fantasy-textMuted max-w-2xl mx-auto leading-relaxed">
-            Embark on an endless adventure where every story, character, and encounter 
-            is uniquely crafted by artificial intelligence. No two journeys are ever the same.
+          <p className={`mx-auto max-w-xl text-sm leading-relaxed md:text-base ${classes.muted}`}>
+            Embark on an endless adventure where every story, character, and encounter is uniquely
+            crafted by artificial intelligence. No two journeys are ever the same.
           </p>
         </div>
-        
-        <div className="pt-8">
+
+        <div>
           <Button
             onClick={() => setCurrentScreen('setup')}
-            className="bg-fantasy-primaryStrong hover:brightness-95 text-white px-12 py-6 text-xl font-semibold rounded-lg shadow-2xl transform hover:scale-105 transition-all duration-300 fantasy-font"
+            className={`group/cta h-auto justify-center gap-3 rounded-sm border bg-transparent px-10 py-4 text-[12px] font-medium uppercase tracking-[0.18em] transition-[background-color,border-color,color,transform] duration-200 ease-out active:duration-75 motion-reduce:transition-none ${classes.cta}`}
           >
             Start Your Adventure
+            <span
+              aria-hidden="true"
+              className="transition-transform duration-200 motion-reduce:transition-none [@media(hover:hover)]:group-hover/cta:translate-x-0.5 group-focus-visible/cta:translate-x-1"
+            >
+              <ArrowRight strokeWidth={1.75} className="h-4 w-4" />
+            </span>
           </Button>
         </div>
-        
-        <div className="pt-4 text-fantasy-textMuted">
-          <p className="text-sm">Powered by Advanced AI • Infinite Possibilities</p>
-        </div>
+
+        <p className={`text-[10px] uppercase tracking-[0.26em] ${classes.muted}`}>
+          Powered by Advanced AI • Infinite Possibilities
+        </p>
       </div>
     </div>
   );

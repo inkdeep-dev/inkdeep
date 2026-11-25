@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useGame } from '../contexts/GameContext';
 import { nextMinigame } from '../minigames/registry';
 import type { MinigameDefinition } from '../minigames/types';
+import { gameTheme } from '../theme/gameTheme';
 
 /**
  * Wait this long before showing a game, so quick responses never flash one.
@@ -54,10 +55,7 @@ export const MinigameHost: React.FC = () => {
     return null;
   }
 
-  const classes =
-    gameMode === 'fantasy'
-      ? { panel: 'border-fantasy-accent bg-fantasy-surface/95 text-fantasy-text', muted: 'text-fantasy-textMuted' }
-      : { panel: 'border-fun-accent bg-fun-surface/95 text-fun-text', muted: 'text-fun-textMuted' };
+  const classes = gameTheme(gameMode);
 
   const Game = definition.component;
 
@@ -66,7 +64,7 @@ export const MinigameHost: React.FC = () => {
       <section
         data-testid="minigame-host"
         aria-label={`${definition.name} minigame`}
-        className={`pointer-events-auto w-full max-w-sm rounded-xl border p-3 shadow-2xl ${classes.panel}`}
+        className={`pointer-events-auto w-full max-w-sm rounded-sm p-3 shadow-[0_12px_30px_-18px_rgba(0,0,0,0.7)] ${classes.panel} ${classes.text} ${classes.sans}`}
       >
         <div className="flex items-start justify-between gap-2">
           <div>
@@ -79,7 +77,7 @@ export const MinigameHost: React.FC = () => {
               setVisible(false);
               setSkipped(true);
             }}
-            className="text-xs underline underline-offset-2"
+            className={`text-xs underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 ${classes.accent}`}
           >
             Skip
           </button>

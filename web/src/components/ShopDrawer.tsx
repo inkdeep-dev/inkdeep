@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Coins, Store, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { CoinIndicator } from './CoinIndicator';
 import { RarityBadge } from './RarityBadge';
@@ -19,6 +20,16 @@ interface ShopDrawerProps {
   mutedTextClassName?: string;
   /** Trigger button classes for the current game mode. */
   buttonClassName?: string;
+  /** Primary action classes (Buy, Confirm) for the current game mode. */
+  actionClassName?: string;
+  /** Quiet action classes (Cancel, Owned) for the current game mode. */
+  cancelClassName?: string;
+  /** Border colour classes for the panel and its item rows. */
+  dividerClassName?: string;
+  /** Purchase-succeeded banner classes. */
+  successClassName?: string;
+  /** Purchase-failed banner classes. */
+  errorClassName?: string;
 }
 
 interface ShopMessage {
@@ -43,6 +54,11 @@ export const ShopDrawer: React.FC<ShopDrawerProps> = ({
   textClassName = '',
   mutedTextClassName = '',
   buttonClassName = '',
+  actionClassName = '',
+  cancelClassName = '',
+  dividerClassName = 'border-border',
+  successClassName = 'border-emerald-500/40 bg-emerald-500/10',
+  errorClassName = 'border-red-500/40 bg-red-500/10',
 }) => {
   const [open, setOpen] = useState(false);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
@@ -102,6 +118,7 @@ export const ShopDrawer: React.FC<ShopDrawerProps> = ({
         onClick={() => setOpen(true)}
         className={buttonClassName}
       >
+        <Store aria-hidden="true" strokeWidth={1.5} className="h-3.5 w-3.5 opacity-70" />
         Shop
       </Button>
 
@@ -117,10 +134,10 @@ export const ShopDrawer: React.FC<ShopDrawerProps> = ({
             aria-modal="true"
             aria-labelledby="shop-title"
             data-testid="shop-drawer"
-            className={`absolute inset-y-0 right-0 flex w-full max-w-md flex-col gap-4 overflow-y-auto border-l p-4 shadow-2xl ${className}`.trim()}
+            className={`absolute inset-y-0 right-0 flex w-full max-w-md flex-col gap-4 overflow-y-auto border-l p-4 shadow-[0_16px_40px_-24px_rgba(0,0,0,0.8)] ${dividerClassName} ${className}`.trim()}
           >
             <div className="flex items-center justify-between gap-2">
-              <h2 id="shop-title" className={`text-xl font-bold ${textClassName}`.trim()}>
+              <h2 id="shop-title" className={`text-lg font-medium uppercase tracking-[0.2em] ${textClassName}`.trim()}>
                 Shop
               </h2>
               <Button
@@ -132,11 +149,17 @@ export const ShopDrawer: React.FC<ShopDrawerProps> = ({
                 className={textClassName}
                 aria-label="Close shop"
               >
-                <span aria-hidden="true">✕</span>
+                <span aria-hidden="true">
+                  <X strokeWidth={1.75} className="h-4 w-4" />
+                </span>
               </Button>
             </div>
 
-            <CoinIndicator coins={coins} className={textClassName} />
+            <CoinIndicator
+              coins={coins}
+              className={`self-start ${textClassName}`.trim()}
+              pillClassName=""
+            />
 
             {items.length === 0 ? (
               <p className={`text-sm ${mutedTextClassName}`.trim()}>
@@ -156,7 +179,7 @@ export const ShopDrawer: React.FC<ShopDrawerProps> = ({
                       data-testid="shop-item"
                       data-owned={owned}
                       data-affordable={affordable}
-                      className={`rounded-lg border p-3 ${mutedTextClassName}`.trim()}
+                      className={`rounded-sm border p-3 ${dividerClassName} ${mutedTextClassName}`.trim()}
                     >
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <h3 className={`font-semibold ${textClassName}`.trim()}>
@@ -172,22 +195,34 @@ export const ShopDrawer: React.FC<ShopDrawerProps> = ({
 
                       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                         <p className={`text-sm font-semibold ${textClassName}`.trim()}>
-                          <span aria-hidden="true">🪙</span>{' '}
+                          <Coins
+                            aria-hidden="true"
+                            strokeWidth={1.5}
+                            className="mr-1 inline h-4 w-4 align-[-3px] opacity-80"
+                          />
                           <span data-testid="shop-price">{item.price}</span>
                           <span className="sr-only"> coins</span>
                         </p>
 
                         {owned ? (
-                          <Button type="button" size="sm" disabled>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled
+                            className={`rounded-sm ${cancelClassName}`.trim()}
+                          >
                             Owned
                           </Button>
                         ) : isConfirming ? (
                           <div className="flex flex-wrap items-center gap-2">
                             <Button
                               type="button"
+                              variant="outline"
                               size="sm"
                               disabled={isPending}
                               onClick={() => void buy(item)}
+                              className={`rounded-sm ${actionClassName}`.trim()}
                             >
                               {isPending ? 'Buying...' : 'Confirm'}
                             </Button>
@@ -197,6 +232,7 @@ export const ShopDrawer: React.FC<ShopDrawerProps> = ({
                               size="sm"
                               disabled={isPending}
                               onClick={() => setConfirmingId(null)}
+                              className={`rounded-sm ${cancelClassName}`.trim()}
                             >
                               Cancel
                             </Button>
@@ -204,10 +240,12 @@ export const ShopDrawer: React.FC<ShopDrawerProps> = ({
                         ) : (
                           <Button
                             type="button"
+                            variant="outline"
                             size="sm"
                             disabled={!affordable}
                             title={affordable ? undefined : 'Not enough coins'}
                             onClick={() => setConfirmingId(item.id)}
+                            className={`rounded-sm ${actionClassName}`.trim()}
                           >
                             Buy
                             {!affordable && <span className="sr-only"> (not enough coins)</span>}
@@ -230,10 +268,8 @@ export const ShopDrawer: React.FC<ShopDrawerProps> = ({
               <p
                 role={message.kind === 'error' ? 'alert' : 'status'}
                 data-testid="shop-message"
-                className={`rounded-lg border p-3 text-sm ${
-                  message.kind === 'success'
-                    ? 'border-emerald-500/40 bg-emerald-500/10'
-                    : 'border-red-500/40 bg-red-500/10'
+                className={`rounded-sm border p-3 text-sm ${
+                  message.kind === 'success' ? successClassName : errorClassName
                 } ${textClassName}`.trim()}
               >
                 {message.text}

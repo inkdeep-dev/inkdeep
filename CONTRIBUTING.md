@@ -1,6 +1,6 @@
 # Contributing to Inkdeep
 
-Inkdeep is a small, AI-assisted project. Contributions should be focused, reviewable, and tested. Read `docs/architecture.md` before changing the game flow or API contract.
+Inkdeep is a small, AI-assisted project. Contributions should be focused, reviewable, and tested. Read `docs/architecture.md` before changing the game flow or API contract, and `docs/styling.md` before changing the interface.
 
 ## Before you start
 

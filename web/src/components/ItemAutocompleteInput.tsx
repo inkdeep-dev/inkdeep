@@ -13,6 +13,10 @@ interface ItemAutocompleteInputProps {
   disabled?: boolean;
   /** Input element classes for the current game mode. */
   className?: string;
+  /** Popup surface classes for the current game mode. */
+  popupClassName?: string;
+  /** Classes for the keyboard-active suggestion. */
+  popupActiveClassName?: string;
 }
 
 const CURRENT_WORD = /[A-Za-z0-9'’-]*$/;
@@ -42,6 +46,8 @@ export const ItemAutocompleteInput: React.FC<ItemAutocompleteInputProps> = ({
   placeholder,
   disabled = false,
   className = '',
+  popupClassName = '',
+  popupActiveClassName = '',
 }) => {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [cursor, setCursor] = useState(value.length);
@@ -150,7 +156,9 @@ export const ItemAutocompleteInput: React.FC<ItemAutocompleteInputProps> = ({
           id={listId}
           role="listbox"
           aria-label="Owned items"
-          className="absolute left-0 right-0 z-20 mt-1 max-h-56 overflow-y-auto rounded-md border bg-popover text-popover-foreground shadow-md"
+          className={`absolute left-0 right-0 z-20 mt-1 max-h-56 overflow-y-auto rounded-md border shadow-md ${
+            popupClassName || 'bg-popover text-popover-foreground'
+          }`}
           onMouseDown={(event) => event.preventDefault()}
         >
           {matches.map((item, index) => (
@@ -160,7 +168,9 @@ export const ItemAutocompleteInput: React.FC<ItemAutocompleteInputProps> = ({
               role="option"
               aria-selected={index === activeIndex}
               className={`flex cursor-pointer flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm ${
-                index === activeIndex ? 'bg-accent text-accent-foreground' : ''
+                index === activeIndex
+                  ? popupActiveClassName || 'bg-accent text-accent-foreground'
+                  : ''
               }`}
               onMouseEnter={() => setActiveIndex(index)}
               onClick={() => insert(item)}

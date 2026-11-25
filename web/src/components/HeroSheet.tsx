@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { InventoryList } from './InventoryList';
 import { StatBlock } from './StatBlock';
+import type { GameTheme } from '../theme/gameTheme';
 import type { Item, Stats } from '../types/game';
 
 interface HeroSheetProps {
@@ -13,6 +15,10 @@ interface HeroSheetProps {
   textClassName?: string;
   /** Muted text classes for the current game mode. */
   mutedTextClassName?: string;
+  /** Border colour classes for the inventory rows. */
+  dividerClassName?: string;
+  /** Theme tokens for the current mode, used by the ability readout. */
+  theme?: GameTheme;
 }
 
 /**
@@ -31,49 +37,72 @@ export const HeroSheet: React.FC<HeroSheetProps> = ({
   cardClassName = '',
   textClassName = '',
   mutedTextClassName = '',
+  dividerClassName = '',
+  theme,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const contentId = React.useId();
 
   return (
-    <div className={`min-w-0 rounded-lg border shadow-lg ${cardClassName}`.trim()}>
+    <div className={`min-w-0 rounded-sm ${cardClassName}`.trim()}>
       <button
         type="button"
         aria-expanded={isOpen}
         aria-controls={contentId}
         onClick={() => setIsOpen((open) => !open)}
-        className={`flex w-full cursor-pointer items-center justify-between gap-2 px-4 py-3 text-sm font-semibold lg:hidden ${textClassName}`}
+        className={`flex w-full cursor-pointer items-center justify-between gap-2 px-4 py-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-current lg:hidden ${textClassName}`}
       >
         <span>Hero sheet</span>
-        <span
+        <ChevronDown
           aria-hidden="true"
-          className={`transition-transform duration-200 motion-reduce:transition-none ${
+          strokeWidth={1.75}
+          className={`h-4 w-4 shrink-0 transition-transform duration-200 motion-reduce:transition-none ${
             isOpen ? 'rotate-180' : ''
           }`}
-        >
-          ▾
-        </span>
+        />
       </button>
       <div
         id={contentId}
-        className={`${isOpen ? 'block' : 'hidden'} space-y-4 p-4 lg:block`}
+        className={`${isOpen ? 'block' : 'hidden'} space-y-5 p-4 lg:block`}
       >
         {stats && (
-          <section className="min-w-0 space-y-2">
-            <h3 className={`text-xs font-semibold uppercase tracking-wide ${mutedTextClassName}`}>
-              Ability scores
-            </h3>
-            <StatBlock stats={stats} className={textClassName} layoutClassName="grid-cols-2" />
+          <section className="min-w-0 space-y-2.5">
+            <div className="flex items-center gap-2">
+              <h3
+                className={`text-[10px] font-medium uppercase tracking-[0.22em] ${mutedTextClassName}`}
+              >
+                Ability scores
+              </h3>
+              <span
+                aria-hidden="true"
+                className={`h-0 flex-1 border-t ${dividerClassName}`}
+              />
+            </div>
+            <StatBlock
+              stats={stats}
+              className={textClassName}
+              layoutClassName="grid-cols-2"
+              theme={theme}
+            />
           </section>
         )}
-        <section className="min-w-0 space-y-2">
-          <h3 className={`text-xs font-semibold uppercase tracking-wide ${mutedTextClassName}`}>
-            Inventory ({items.length})
-          </h3>
+        <section className="min-w-0 space-y-2.5">
+          <div className="flex items-center gap-2">
+            <h3
+              className={`text-[10px] font-medium uppercase tracking-[0.22em] ${mutedTextClassName}`}
+            >
+              Inventory ({items.length})
+            </h3>
+            <span
+              aria-hidden="true"
+              className={`h-0 flex-1 border-t ${dividerClassName}`}
+            />
+          </div>
           <InventoryList
             items={items}
             textClassName={textClassName}
             mutedTextClassName={mutedTextClassName}
+            dividerClassName={dividerClassName}
           />
         </section>
       </div>

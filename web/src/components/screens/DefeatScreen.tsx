@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useGame } from '../../contexts/GameContext';
 import { StaticScreenBackground } from '../StaticScreenBackground';
+import { gameTheme } from '../../theme/gameTheme';
 
 /**
  * The terminal screen shown when the hero's health reaches zero.
@@ -19,26 +20,9 @@ export const DefeatScreen: React.FC = () => {
     return null;
   }
 
-  const classes =
-    gameMode === 'fantasy'
-      ? {
-          bg: 'bg-fantasy-gradient',
-          card: 'bg-fantasy-surface border-fantasy-accent',
-          text: 'text-fantasy-text',
-          textMuted: 'text-fantasy-textMuted',
-          font: 'fantasy-font',
-          button: 'bg-fantasy-primaryStrong text-white hover:brightness-95',
-          outline: 'border-fantasy-primary/60 bg-transparent text-fantasy-text hover:bg-fantasy-primary/25 hover:text-white',
-        }
-      : {
-          bg: 'bg-fun-gradient',
-          card: 'bg-fun-surface border-fun-accent',
-          text: 'text-fun-text',
-          textMuted: 'text-fun-textMuted',
-          font: 'fun-font',
-          button: 'bg-fun-primaryStrong text-white hover:brightness-95',
-          outline: 'border-fun-primary/60 bg-transparent text-fun-text hover:bg-fun-primary/20 hover:text-fun-text',
-        };
+  const classes = gameTheme(gameMode);
+  const cta =
+    'border bg-transparent transition-[background-color,border-color,color,transform] duration-200 ease-out active:duration-75 motion-reduce:transition-none disabled:opacity-40';
 
   const items = gameState.items ?? [];
   const floor = gameState.currentFloor;
@@ -57,27 +41,35 @@ export const DefeatScreen: React.FC = () => {
   return (
     <div
       data-testid="defeat-screen"
-      className={`relative isolate min-h-screen ${classes.bg} ${classes.font} p-4`}
+      className={`relative isolate min-h-screen p-4 sm:p-6 ${classes.bg} ${classes.sans}`}
     >
       <StaticScreenBackground screen="defeat" mode={gameMode} />
-      <div className="max-w-2xl mx-auto space-y-6 pt-12 animate-fade-in">
-        <div className="text-center space-y-2">
-          <h1 className={`text-4xl font-bold ${classes.text}`} data-testid="defeat-title">
+      <div className="relative z-10 mx-auto max-w-2xl space-y-6 pt-12 motion-reduce:animate-none animate-fade-in">
+        <div className="space-y-2 text-center">
+          <p className={`text-[10px] font-medium uppercase tracking-[0.3em] ${classes.accent}`}>
+            The Descent Ends
+          </p>
+          <h1
+            className={`text-4xl font-medium leading-tight tracking-tight sm:text-5xl ${classes.display} ${classes.text}`}
+            data-testid="defeat-title"
+          >
             You have fallen
           </h1>
-          <p className={`${classes.textMuted} text-lg`}>
+          <p className={`text-lg ${classes.muted}`}>
             {gameState.heroName}'s adventure ends here.
           </p>
         </div>
 
-        <Card className={`${classes.card} min-w-0 shadow-lg`}>
+        <Card className={`min-w-0 rounded-sm ${classes.panel} ${classes.text}`}>
           <CardHeader>
-            <CardTitle className={`${classes.text} text-xl`}>Run summary</CardTitle>
+            <CardTitle className={`text-xl font-medium ${classes.display}`}>
+              Run summary
+            </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             {gameState.lastOutcome && (
               <p
-                className={`${classes.text} leading-relaxed break-words`}
+                className={`leading-relaxed break-words ${classes.text}`}
                 data-testid="defeat-outcome"
               >
                 {gameState.lastOutcome}
@@ -85,17 +77,17 @@ export const DefeatScreen: React.FC = () => {
             )}
             <dl
               data-testid="defeat-summary"
-              className={`grid grid-cols-2 gap-x-4 gap-y-2 text-sm ${classes.text}`}
+              className={`grid grid-cols-2 gap-x-4 gap-y-2 border-t pt-4 text-sm ${classes.divider} ${classes.text}`}
             >
-              <dt className={classes.textMuted}>Hero</dt>
+              <dt className={classes.muted}>Hero</dt>
               <dd>{gameState.heroName}</dd>
-              <dt className={classes.textMuted}>Floor reached</dt>
+              <dt className={classes.muted}>Floor reached</dt>
               <dd>
                 {floor} of {maxFloors}
               </dd>
-              <dt className={classes.textMuted}>Coins</dt>
+              <dt className={classes.muted}>Coins</dt>
               <dd>{gameState.coins ?? 0}</dd>
-              <dt className={classes.textMuted}>Items found</dt>
+              <dt className={classes.muted}>Items found</dt>
               <dd>{items.length}</dd>
             </dl>
           </CardContent>
@@ -106,7 +98,7 @@ export const DefeatScreen: React.FC = () => {
             onClick={handleRestart}
             disabled={isRestarting}
             data-testid="restart-button"
-            className={`${classes.button} text-white px-8 py-3 text-lg`}
+            className={`${cta} h-auto rounded-sm px-8 py-3 text-[11px] font-medium uppercase tracking-[0.16em] ${classes.cta}`}
           >
             {isRestarting ? 'Starting…' : 'Try again'}
           </Button>
@@ -114,7 +106,7 @@ export const DefeatScreen: React.FC = () => {
             onClick={startOver}
             variant="outline"
             data-testid="defeat-home-button"
-            className={`${classes.outline} px-8 py-3 text-lg`}
+            className={`${cta} h-auto rounded-sm px-8 py-3 text-[11px] font-medium uppercase tracking-[0.16em] ${classes.secondary}`}
           >
             Back to start
           </Button>

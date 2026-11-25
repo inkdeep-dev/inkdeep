@@ -1,60 +1,43 @@
-
 import React from 'react';
 import { useGame } from '../../contexts/GameContext';
 import { StaticScreenBackground } from '../StaticScreenBackground';
+import { gameTheme } from '../../theme/gameTheme';
 
 export const LoadingScreen: React.FC = () => {
   const { gameMode } = useGame();
-
-  const getModeClasses = () => {
-    if (gameMode === 'fantasy') {
-      return {
-        bg: 'bg-fantasy-gradient',
-        text: 'text-fantasy-text',
-        accent: 'text-fantasy-secondary',
-        font: 'fantasy-font'
-      };
-    } else {
-      return {
-        bg: 'bg-fun-gradient',
-        text: 'text-fun-text',
-        accent: 'text-fun-primary',
-        font: 'fun-font'
-      };
-    }
-  };
-
-  const classes = getModeClasses();
+  const classes = gameTheme(gameMode);
 
   return (
-    <div className={`relative isolate min-h-screen flex items-center justify-center ${classes.bg} ${classes.font}`}>
+    <div
+      className={`relative isolate flex min-h-screen items-center justify-center ${classes.bg} ${classes.sans}`}
+    >
       <StaticScreenBackground screen="loading" mode={gameMode} />
-      <div className="text-center space-y-8 animate-fade-in">
-        <div className="relative">
-          <div className={`text-6xl ${classes.accent} animate-spin`}>
-            ⚡
-          </div>
-        </div>
-        
-        <div className="space-y-4">
-          <h2 className={`text-3xl font-bold ${classes.text}`}>
+      <div aria-hidden="true" className={`pointer-events-none fixed inset-0 -z-10 ${classes.scrim}`} />
+      <div className={`relative z-10 space-y-8 px-6 text-center motion-reduce:animate-none animate-fade-in ${classes.text}`}>
+        {/* A slow gold ring instead of a spinning glyph: motion that suggests
+            progress without the arcade energy of the old spinner. */}
+        <div
+          aria-hidden="true"
+          className={`mx-auto h-12 w-12 rounded-full motion-reduce:animate-none animate-spin [animation-duration:2.4s] ${classes.spinner}`}
+        />
+
+        <div className="space-y-3">
+          <h2 className={`text-3xl font-medium tracking-tight md:text-4xl ${classes.display}`}>
             {gameMode === 'fantasy' ? 'Weaving Your Destiny' : 'Mixing Magic & Fun'}
           </h2>
-          <p className={`text-xl ${classes.text} loading-dots`}>
-            {gameMode === 'fantasy' 
-              ? 'The arcane forces are aligning your adventure' 
+          <p className={`mx-auto max-w-md text-sm leading-relaxed md:text-base ${classes.muted} loading-dots`}>
+            {gameMode === 'fantasy'
+              ? 'The arcane forces are aligning your adventure'
               : 'The party generators are working their magic'}
           </p>
         </div>
-        
-        <div className="flex justify-center space-x-2">
+
+        <div aria-hidden="true" className="flex justify-center gap-2.5">
           {[0, 1, 2].map((i) => (
-            <div
+            <span
               key={i}
-              className={`w-3 h-3 rounded-full ${
-                gameMode === 'fantasy' ? 'bg-fantasy-primary' : 'bg-fun-primary'
-              } animate-bounce`}
-              style={{ animationDelay: `${i * 0.2}s` }}
+              className={`h-1.5 w-1.5 rotate-45 motion-reduce:animate-none animate-pulse ${classes.rule}`}
+              style={{ animationDelay: `${i * 0.25}s` }}
             />
           ))}
         </div>

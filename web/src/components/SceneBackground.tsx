@@ -14,8 +14,9 @@ interface SceneBackgroundProps {
  * needs a light one.
  */
 const OVERLAY: Record<GameMode, string> = {
-  fantasy: 'bg-gradient-to-b from-fantasy-bg/65 via-fantasy-bg/25 to-fantasy-bg/75',
-  fun: 'bg-gradient-to-b from-fun-bg/60 via-fun-bg/30 to-fun-bg/70',
+  fantasy:
+    'bg-[linear-gradient(to_bottom,rgba(9,8,13,0.72),rgba(9,8,13,0.38),rgba(9,8,13,0.82))]',
+  fun: 'bg-[linear-gradient(to_bottom,rgba(250,246,238,0.7),rgba(250,246,238,0.35),rgba(250,246,238,0.78))]',
 };
 
 // How long the outgoing layer stays mounted while the incoming one fades in.
