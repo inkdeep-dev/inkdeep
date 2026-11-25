@@ -101,8 +101,6 @@ export interface GameContextType {
   gameMode: GameMode;
   currentScreen: 'landing' | 'setup' | 'loading' | 'character' | 'adventure' | 'defeat';
   rateLimitedUntil: number | null;
-  /** True while an adventure action is in flight; drives the minigame host. */
-  isWaiting: boolean;
   setGameMode: (mode: GameMode) => void;
   setCurrentScreen: (screen: GameContextType['currentScreen']) => void;
   startGame: (options: GameOptions) => Promise<void>;
@@ -114,6 +112,4 @@ export interface GameContextType {
   /** Buy a catalog item by its id; resolves false when the purchase is rejected. */
   purchaseItem: (itemId: string) => Promise<boolean>;
   startOver: () => void;
-  /** Report coins collected during a wait; they are banked when the request ends. */
-  collectMinigameCoins: (count?: number) => void;
 }

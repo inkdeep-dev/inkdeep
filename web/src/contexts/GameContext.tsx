@@ -46,14 +46,6 @@ function isGameId(value: string): boolean {
   return GAME_ID_PATTERN.test(value);
 }
 
-function newWaitToken(): string {
-  const cryptoApi = typeof crypto !== 'undefined' ? crypto : undefined;
-  if (cryptoApi && typeof cryptoApi.randomUUID === 'function') {
-    return cryptoApi.randomUUID();
-  }
-  return `wait-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
 function screenForGameState(game: GameState): GameContextType['currentScreen'] {
   if (game.isGameOver) {
     return 'defeat';
@@ -112,98 +104,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [gameMode, setGameMode] = useState<GameMode>('fantasy');
   const [currentScreen, setCurrentScreen] = useState<GameContextType['currentScreen']>('landing');
   const [rateLimitedUntil, setRateLimitedUntil] = useState<number | null>(null);
-  const [isWaiting, setIsWaiting] = useState(false);
-
-  // Mirrors gameState so the reward claim after a request reads the freshest
-  // game id instead of waiting for a re-render.
-  const gameStateRef = useRef<GameState | null>(null);
-  const pendingWaits = useRef(0);
-  const waitToken = useRef<string | null>(null);
-  const earnedCoins = useRef(0);
-  // A response can be generated before a reward claim lands, so its balance may
-  // be lower than what the player has already won. `coinFloor` holds the balance
-  // a claim reported until the next response has had a chance to include it.
-  const coinFloor = useRef(0);
 
   const applyGameState = useCallback((next: GameState | null) => {
-    if (!next) {
-      coinFloor.current = 0;
-      gameStateRef.current = null;
-      setGameState(null);
-      return;
-    }
-
-    const coins = Math.max(next.coins ?? 0, coinFloor.current);
-    // Responses are authoritative once this one has carried the credit forward.
-    coinFloor.current = 0;
-
-    const merged: GameState = { ...next, coins };
-    gameStateRef.current = merged;
-    setGameState(merged);
-  }, []);
-
-  /** Show a banked balance without consuming the floor that a response may still need. */
-  const showCoins = useCallback((uuid: string, coins: number) => {
-    const current = gameStateRef.current;
-    if (!current || current.uuid !== uuid) return;
-    const merged: GameState = { ...current, coins: Math.max(current.coins ?? 0, coins) };
-    gameStateRef.current = merged;
-    setGameState(merged);
-  }, []);
-
-  const bankCoins = useCallback(
-    (uuid: string, token: string, coins: number) => {
-      void gameApi
-        .claimReward(uuid, token, coins)
-        .then((updated) => {
-          const claimed = updated.coins ?? 0;
-          coinFloor.current = Math.max(coinFloor.current, claimed);
-          showCoins(updated.uuid, claimed);
-        })
-        .catch((claimError) => {
-          // Coins are a bonus: a failed claim must not interrupt the game.
-          console.error('Failed to bank minigame coins:', claimError);
-        });
-    },
-    [showCoins]
-  );
-
-  const beginWait = useCallback(() => {
-    if (pendingWaits.current === 0) {
-      waitToken.current = newWaitToken();
-      earnedCoins.current = 0;
-      setIsWaiting(true);
-    }
-    pendingWaits.current += 1;
-  }, []);
-
-  const finishWait = useCallback(() => {
-    pendingWaits.current = Math.max(0, pendingWaits.current - 1);
-    if (pendingWaits.current > 0) return;
-
-    setIsWaiting(false);
-    const token = waitToken.current;
-    const coins = earnedCoins.current;
-    waitToken.current = null;
-    earnedCoins.current = 0;
-
-    const uuid = gameStateRef.current?.uuid;
-    if (!token || coins <= 0 || !uuid) return;
-    bankCoins(uuid, token, coins);
-  }, [bankCoins]);
-
-  /** Run an adventure action while the minigame host may show a game. */
-  const withWait = useCallback(
-    <T,>(run: () => Promise<T>): Promise<T> => {
-      beginWait();
-      return run().finally(finishWait);
-    },
-    [beginWait, finishWait]
-  );
-
-  const collectMinigameCoins = useCallback((count = 1) => {
-    if (pendingWaits.current <= 0) return;
-    earnedCoins.current += Math.max(0, Math.floor(count));
+    setGameState(next);
   }, []);
 
   const handleRateLimit = useCallback((error: unknown, fallback: GameContextType['currentScreen']) => {
@@ -310,8 +213,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setCurrentScreen('loading');
     
     try {
-      // Only adventure actions run the wait minigame; setup is covered by the
-      // loading screen and coins cannot be spent before a hero exists.
       const newGameState = await gameApi.createGame(options);
       if (generation !== gameGeneration.current) return;
       applyGameState(newGameState);
@@ -414,7 +315,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const generation = gameGeneration.current;
     
     try {
-      const updatedState = await withWait(() => gameApi.makeChoice(gameState.uuid, choice));
+      const updatedState = await gameApi.makeChoice(gameState.uuid, choice);
       if (generation !== gameGeneration.current) return false;
       applyGameState(updatedState);
       setRateLimitedUntil(null);
@@ -439,14 +340,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
       return false;
     }
-  }, [gameState, recoverGame, handleRateLimit, isRateLimitActive, withWait, applyGameState]);
+  }, [gameState, recoverGame, handleRateLimit, isRateLimitActive, applyGameState]);
 
   const purchaseItem = useCallback(async (itemId: string) => {
     if (!gameState) return false;
     const generation = gameGeneration.current;
 
     try {
-      // Purchases never call the model, so they skip the minigame host.
       const updatedState = await gameApi.purchaseItem(gameState.uuid, itemId);
       if (generation !== gameGeneration.current) return false;
       applyGameState(updatedState);
@@ -478,7 +378,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const generation = gameGeneration.current;
     
     try {
-      const updatedState = await withWait(() => gameApi.nextFloor(gameState.uuid));
+      const updatedState = await gameApi.nextFloor(gameState.uuid);
       if (generation !== gameGeneration.current) return false;
       applyGameState(updatedState);
       setRateLimitedUntil(null);
@@ -506,17 +406,12 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
       return false;
     }
-  }, [gameState, recoverGame, handleRateLimit, isRateLimitActive, withWait, applyGameState]);
+  }, [gameState, recoverGame, handleRateLimit, isRateLimitActive, applyGameState]);
 
   const startOver = useCallback(() => {
     gameGeneration.current++;
     clearStoredGameId();
     applyGameState(null);
-    pendingWaits.current = 0;
-    waitToken.current = null;
-    earnedCoins.current = 0;
-    coinFloor.current = 0;
-    setIsWaiting(false);
     setCurrentScreen('landing');
   }, [applyGameState]);
 
@@ -525,7 +420,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     gameMode,
     currentScreen,
     rateLimitedUntil,
-    isWaiting,
     setGameMode,
     setCurrentScreen,
     startGame,
@@ -535,7 +429,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     makeChoice,
     nextFloor,
     purchaseItem,
-    collectMinigameCoins,
     startOver
   };
 

@@ -219,7 +219,6 @@ def game_to_dict(game: Game) -> dict[str, Any]:
             "epilogue": game.epilogue,
             "game_id": str(game.game_id),
             "rng_seed": game.rng_seed,
-            "reward_tokens": list(game.reward_tokens),
         },
     }
 
@@ -267,8 +266,5 @@ def game_from_dict(payload: dict[str, Any]) -> Game:
         rng_seed=(
             int(data["rng_seed"]) if data.get("rng_seed") is not None else None
         ),
-        reward_tokens=[
-            str(token) for token in data.get("reward_tokens", []) or []
-        ],
     )
     return game
