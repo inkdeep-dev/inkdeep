@@ -42,4 +42,4 @@ Inkdeep is a zero-prep, AI-run solo dungeon crawler. A player names a hero, pick
 
 ## Direction
 
-Near-term work is organized around the open backlog: language selection, items and character stats, random events, frontend layout fixes, icons and images, background music, compute-time minigames, and Playwright system tests. New work should strengthen the core loop or remove a concrete player-facing obstacle before adding a new surface area.
+Near-term work is organized around the open backlog: language selection, items and character stats, random events, frontend layout fixes, icons and images, background music, and Playwright system tests. New work should strengthen the core loop or remove a concrete player-facing obstacle before adding a new surface area.

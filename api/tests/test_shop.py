@@ -1,5 +1,5 @@
 import threading
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -28,12 +28,27 @@ def client(game_service: GameService):
 
 
 def make_game(game_service: GameService, coins: int = 0) -> Game:
-    """Create a game and give it a starting balance without the minigame."""
+    """Create a game and give it a starting balance."""
     game = game_service.create_game("fantasy", "Mira")
     if coins:
         game.player.add_coins(coins)
         game_service.repository.save_game(game)
     return game
+
+
+def fund_game(game_service: GameService, game_id: str, coins: int) -> None:
+    """Give an existing game a starting balance through the repository."""
+    game = game_service.repository.find_game(UUID(game_id))
+    assert game is not None
+    game.player.add_coins(coins)
+    game_service.repository.save_game(game)
+
+
+def test_new_game_starts_with_no_coins(game_service: GameService) -> None:
+    game = game_service.create_game("fantasy", "Mira")
+
+    assert game.player.coins == 0
+    assert game_service.snapshot(game)["coins"] == 0
 
 
 def price_of(item_id: str) -> int:
@@ -187,13 +202,12 @@ def test_concurrent_purchases_cannot_overspend(game_service: GameService) -> Non
     assert game_service.repository.find_game(game.game_id).player.coins == 0
 
 
-def test_purchase_endpoint_returns_the_updated_state(client: TestClient) -> None:
+def test_purchase_endpoint_returns_the_updated_state(
+    client: TestClient, game_service: GameService
+) -> None:
     created = client.post("/api/games", json={"heroName": "Mira"}).json()
     price = price_of(UNIQUE_ITEM_ID)
-    client.post(
-        f"/api/games/{created['uuid']}/reward",
-        json={"token": "wait-1", "coins": price},
-    )
+    fund_game(game_service, created["uuid"], price)
 
     response = client.post(
         f"/api/games/{created['uuid']}/shop/purchase",
@@ -222,13 +236,12 @@ def test_purchase_endpoint_rejects_insufficient_coins(client: TestClient) -> Non
     assert state["items"] == []
 
 
-def test_purchase_endpoint_rejects_a_duplicate(client: TestClient) -> None:
+def test_purchase_endpoint_rejects_a_duplicate(
+    client: TestClient, game_service: GameService
+) -> None:
     created = client.post("/api/games", json={"heroName": "Mira"}).json()
     price = price_of(UNIQUE_ITEM_ID)
-    client.post(
-        f"/api/games/{created['uuid']}/reward",
-        json={"token": "wait-1", "coins": price},
-    )
+    fund_game(game_service, created["uuid"], price)
     body = {"itemId": UNIQUE_ITEM_ID}
 
     first = client.post(f"/api/games/{created['uuid']}/shop/purchase", json=body)

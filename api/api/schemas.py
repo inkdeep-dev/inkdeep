@@ -64,13 +64,6 @@ class ChoiceRequest(ApiModel):
         return normalized
 
 
-class RewardRequest(ApiModel):
-    """A minigame payout. ``coins`` is clamped server-side."""
-
-    token: str = Field(min_length=1, max_length=128)
-    coins: int = Field(ge=0)
-
-
 class PurchaseRequest(ApiModel):
     """Buy one shop item by its catalog id."""
 

@@ -219,25 +219,6 @@ def clamp_damage(
     return damage
 
 
-# Wait-time minigames pay a few coins per round. The server never trusts the
-# claimed amount, so the cap is the only thing keeping the balance sane.
-MAX_REWARD_COINS = 50
-# Claim tokens are remembered so a retried request cannot credit twice. Only
-# the most recent tokens are kept, which is plenty for in-flight retries.
-MAX_REWARD_TOKENS = 200
-
-
-def clamp_reward(value: object) -> int:
-    """Clamp a claimed minigame reward to the creditable range."""
-    if isinstance(value, bool):
-        return 0
-    try:
-        coins = int(value)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
-        return 0
-    return max(0, min(MAX_REWARD_COINS, coins))
-
-
 @dataclass
 class Scenario:
     """
@@ -458,25 +439,7 @@ class Game:
     is_game_over: bool = False
     game_id: uuid.UUID = field(default_factory=uuid.uuid4)
     rng_seed: int | None = None
-    reward_tokens: list[str] = field(default_factory=list)
     mutation_lock: Lock = field(default_factory=Lock, init=False, repr=False, compare=False)
-
-    def claim_reward(self, token: str, coins: int) -> int:
-        """Credit a minigame reward once, returning what was actually credited.
-
-        The token makes the claim idempotent: a retried or duplicated request
-        earns nothing after the first success. Older tokens are dropped so the
-        remembered set cannot grow without bound.
-        """
-        key = (token or "").strip()
-        if not key or key in self.reward_tokens:
-            return 0
-        self.reward_tokens.append(key)
-        del self.reward_tokens[:-MAX_REWARD_TOKENS]
-        amount = clamp_reward(coins)
-        if amount:
-            self.player.add_coins(amount)
-        return amount
 
     @property
     def max_health(self) -> int:

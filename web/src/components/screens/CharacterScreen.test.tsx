@@ -44,7 +44,6 @@ const renderScreen = (state: Partial<GameState>) => {
     gameMode: "fantasy",
     currentScreen: "character",
     rateLimitedUntil: null,
-    isWaiting: false,
     setGameMode: vi.fn(),
     setCurrentScreen: vi.fn(),
     startGame: vi.fn(),
@@ -55,7 +54,6 @@ const renderScreen = (state: Partial<GameState>) => {
     nextFloor: vi.fn().mockResolvedValue(true),
     purchaseItem: vi.fn().mockResolvedValue(true),
     startOver: vi.fn(),
-    collectMinigameCoins: vi.fn(),
   };
   context.game = game;
   return render(<CharacterScreen />);
