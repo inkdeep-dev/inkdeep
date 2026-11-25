@@ -63,36 +63,33 @@ export default {
 					border: 'hsl(var(--sidebar-border))',
 					ring: 'hsl(var(--sidebar-ring))'
 				},
-				// Fantasy Mode Colors
+				// Fantasy Mode Colors (editorial charcoal + antique gold)
 				fantasy: {
-					bg: '#0a0a0f',
-					surface: '#1a1a2e',
-					accent: '#16213e',
-					primary: '#8b5cf6',
-					// Darker violet reserved for filled controls: white text on the
-					// primary hue is only 4.23:1, just under WCAG AA.
-					primaryStrong: '#6d28d9',
-					secondary: '#fbbf24',
-					text: '#e5e7eb',
-					textMuted: '#9ca3af'
+					bg: '#0b0a0f',
+					surface: '#191417',
+					accent: '#c9a86a',
+					primary: '#c9a86a',
+					primaryStrong: '#8a6f3c',
+					secondary: '#a8a2b8',
+					text: '#f1e9dc',
+					textMuted: '#a8a2b8'
 				},
-				// Fun Mode Colors
+				// Fun Mode Colors (warm parchment, same restrained structure)
 				fun: {
-					bg: '#fef3c7',
-					surface: '#ffffff',
-					accent: '#fbbf24',
-					primary: '#f59e0b',
-					// Amber dark enough for white label text (5.02:1); the primary
-					// hue itself only reaches 2.1:1 against white.
-					primaryStrong: '#b45309',
-					secondary: '#ec4899',
-					text: '#374151',
-					textMuted: '#6b7280'
+					bg: '#f7f2e7',
+					surface: '#fffdf8',
+					accent: '#8a5a12',
+					primary: '#a06a16',
+					primaryStrong: '#7a4d0b',
+					secondary: '#6b6255',
+					text: '#3b342c',
+					textMuted: '#6b6255'
 				}
 			},
 			backgroundImage: {
-				'fantasy-gradient': 'linear-gradient(135deg, #0a0a0f 0%, #1a1a2e 50%, #16213e 100%)',
-				'fun-gradient': 'linear-gradient(135deg, #fef3c7 0%, #fde68a 50%, #fbbf24 100%)',
+				'fantasy-gradient':
+					'linear-gradient(160deg, #0b0a0f 0%, #14101a 45%, #0d0b12 100%)',
+				'fun-gradient': 'linear-gradient(160deg, #faf6ee 0%, #f3ead9 55%, #ece0c9 100%)',
 			},
 			borderRadius: {
 				lg: 'var(--radius)',
@@ -126,14 +123,6 @@ export default {
 						transform: 'translateY(0)'
 					}
 				},
-				'pulse-glow': {
-					'0%, 100%': {
-						boxShadow: '0 0 20px rgba(139, 92, 246, 0.5)'
-					},
-					'50%': {
-						boxShadow: '0 0 30px rgba(139, 92, 246, 0.8)'
-					}
-				},
 				'dice-pop': {
 					from: {
 						opacity: '0',
@@ -153,7 +142,6 @@ export default {
 				'accordion-down': 'accordion-down 0.2s ease-out',
 				'accordion-up': 'accordion-up 0.2s ease-out',
 				'fade-in': 'fade-in 0.5s ease-out',
-				'pulse-glow': 'pulse-glow 2s ease-in-out infinite',
 				'dice-pop': 'dice-pop 0.35s ease-out',
 				'scene-in': 'scene-in 900ms ease-out'
 			}

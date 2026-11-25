@@ -71,6 +71,24 @@ describe("StatBlock", () => {
     expect(dexterity).toHaveTextContent("10");
   });
 
+  it("marks each tile with a decorative icon", () => {
+    render(<StatBlock stats={block()} />);
+
+    const icons = Array.from(document.querySelectorAll("[data-stat-icon]"));
+
+    expect(icons.map((icon) => icon.getAttribute("data-stat-icon"))).toEqual([
+      "strength",
+      "dexterity",
+      "constitution",
+      "intelligence",
+      "wisdom",
+      "charisma",
+    ]);
+    for (const icon of icons) {
+      expect(icon).toHaveAttribute("aria-hidden", "true");
+    }
+  });
+
   it("accepts narrower column layouts for sidebars", () => {
     render(<StatBlock stats={block()} layoutClassName="grid-cols-2" />);
 

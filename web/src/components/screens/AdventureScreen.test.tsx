@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AdventureScreen } from "./AdventureScreen";
@@ -49,7 +49,8 @@ const renderScreen = (state: Partial<GameState>) => {
     startOver: vi.fn(),
   };
   context.game = game;
-  return render(<AdventureScreen />);
+  render(<AdventureScreen />);
+  return game;
 };
 
 describe("AdventureScreen rarity badge", () => {
@@ -186,6 +187,18 @@ describe("AdventureScreen hero sheet", () => {
     expect(screen.getByLabelText("Ability scores")).toHaveTextContent("d20 −1");
   });
 
+  it("keeps the hero summary in the sidebar above the sheet", () => {
+    renderScreen({ stats: statBlock });
+
+    const sidebar = screen.getByRole("complementary", { name: "Hero sheet" });
+    const summary = screen.getByLabelText("Your hero");
+    const toggle = screen.getByRole("button", { name: /Hero sheet/ });
+
+    expect(sidebar).toContainElement(summary);
+    expect(summary).toHaveTextContent("A patient archivist.");
+    expect(summary.compareDocumentPosition(toggle)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it("omits the ability section before a hero is chosen", () => {
     renderScreen({ stats: null });
 
@@ -234,6 +247,52 @@ describe("AdventureScreen hero sheet", () => {
     renderScreen({ stats: statBlock, optionStats: [] });
 
     expect(document.querySelector("[data-stat]")).toBeNull();
+  });
+});
+
+describe("AdventureScreen action feedback", () => {
+  beforeEach(() => {
+    context.game = null;
+  });
+
+  it.each([
+    [1, ["grid-cols-1"]],
+    [2, ["grid-cols-1", "sm:grid-cols-2"]],
+    [3, ["grid-cols-1", "sm:grid-cols-2", "xl:grid-cols-3"]],
+    [4, ["grid-cols-1", "sm:grid-cols-2"]],
+  ])("lays out %i suggested actions without a lone full-width card", (count, expected) => {
+    renderScreen({
+      options: Array.from({ length: count }, (_, index) => `Option ${index + 1}`),
+    });
+
+    expect(screen.getByTestId("action-grid")).toHaveClass(...expected);
+    expect(screen.getByTestId("action-grid")).not.toHaveClass("sm:col-span-2");
+  });
+
+  it("marks the clicked suggestion as resolving until the choice settles", async () => {
+    let settle: (succeeded: boolean) => void = () => {};
+    const game = renderScreen({});
+    game.makeChoice = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          settle = resolve;
+        })
+    );
+
+    const clicked = screen.getByRole("button", { name: /Cross carefully/ });
+    fireEvent.click(clicked);
+
+    expect(clicked).toHaveAttribute("aria-busy", "true");
+    expect(clicked).toHaveTextContent("Resolving…");
+    expect(screen.getByRole("button", { name: /Cut the ropes/ })).toBeDisabled();
+
+    await act(async () => {
+      settle(true);
+    });
+
+    expect(clicked).not.toHaveAttribute("aria-busy");
+    expect(clicked).not.toHaveTextContent("Resolving…");
+    expect(screen.getByRole("button", { name: /Cut the ropes/ })).toBeEnabled();
   });
 });
 

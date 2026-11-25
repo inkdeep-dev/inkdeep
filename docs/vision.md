@@ -16,6 +16,15 @@ Inkdeep is a zero-prep, AI-run solo dungeon crawler. A player names a hero, pick
 4. **Distinct tone.** Fantasy mode plays the dungeon straight; Fun mode turns the same dungeon into something absurd.
 5. **Visible craftsmanship.** The project is intentionally AI-assisted, with reviewable changes, tests, and a documented workflow.
 
+## Visual language
+
+- **Two moods, one skeleton.** Fantasy is warm ivory on charcoal with an antique-gold accent; Fun keeps its light parchment palette and a rounder voice. Layout, hierarchy, and interaction stay identical between modes.
+- **Editorial restraint.** The interface should read like a printed adventure: serif display and narrative, small uppercase labels, hairline rules, generous negative space. Gold is the only accent.
+- **Text before ornament.** Icons and art support a label; they never replace one, and colour never carries meaning alone.
+- **No drift.** New surfaces reuse the existing tokens, type scale, and interaction states instead of introducing a new look.
+
+[Styling](styling.md) holds the enforceable version of these rules.
+
 ## Experience loop
 
 1. Pick Fantasy or Fun mode and enter a hero name.

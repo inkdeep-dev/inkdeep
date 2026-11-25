@@ -138,7 +138,7 @@ cd api
 uv run --extra images python scripts/build_image_embeddings.py --allow-download
 ```
 
-The committed library ships with a small starter set; the feature still stays off unless `INK_DEEP_IMAGES_ENABLED=true`, and unmatched encounters keep the gradient fallback. `scripts/bootstrap_images.py` grows the library against a real image provider; each generated image spends provider credits or free-tier quota. Sampling can be exercised for free:
+The committed library ships with a small starter set; the feature still stays off unless `INK_DEEP_IMAGES_ENABLED=true`, and unmatched encounters keep the gradient fallback. When the `images` extra (or the cached model) is unavailable, the API matches the committed descriptions exactly instead of embedding, so `INK_DEEP_MODEL=fake` still gets its known scene art without any extra install; paraphrases need the embedder. `scripts/bootstrap_images.py` grows the library against a real image provider; each generated image spends provider credits or free-tier quota. Sampling can be exercised for free:
 
 ```bash
 cd api

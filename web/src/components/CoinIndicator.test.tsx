@@ -22,10 +22,10 @@ describe("CoinIndicator", () => {
     expect(indicator.textContent).toContain("coins");
   });
 
-  it("treats the emoji as decoration so screen readers do not read it out", () => {
+  it("treats the coin glyph as decoration so screen readers do not read it out", () => {
     render(<CoinIndicator coins={1} />);
 
-    expect(screen.getByText("🪙")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByTestId("coin-icon")).toHaveAttribute("aria-hidden", "true");
   });
 
   it("falls back to zero when no balance is known", () => {

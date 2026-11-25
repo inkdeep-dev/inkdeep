@@ -118,5 +118,6 @@ Before opening a pull request, inspect the diff, the recent commits, and the rel
 - `README.md` — project overview and quick start.
 - `docs/vision.md` — product direction and non-goals.
 - `docs/architecture.md` — components, game flow, API contract, and limitations.
+- `docs/styling.md` — theme tokens, interaction states, typography, and layout rules.
 - `docs/development.md` — setup, environment, tests, and troubleshooting.
 - `CONTRIBUTING.md` — contribution workflow, labels, and review expectations.

@@ -21,8 +21,9 @@ settings = get_settings()
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     get_repository()
-    # Load the optional embedding model off the request path. It stays fully
-    # off until a validated library and vectors are committed.
+    # Load the optional scene matcher off the request path. It stays off until
+    # enabled, and an unusable embedding index falls back to exact curated
+    # matches instead of failing startup.
     get_image_matcher()
     yield
 

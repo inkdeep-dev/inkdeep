@@ -12,8 +12,10 @@ interface RarityBadgeProps {
 /**
  * Rarity tag for encounters and loot.
  *
- * The visible text names the rarity, so the badge stays readable without
- * relying on colour, and the prefixed screen-reader text says what it marks.
+ * It is set as a small editorial label rather than a coloured pill, so it sits
+ * inside the same type system as the eyebrows around it. The visible text names
+ * the rarity, so the badge stays readable without relying on colour, and the
+ * prefixed screen-reader text says what it marks.
  */
 export const RarityBadge: React.FC<RarityBadgeProps> = ({
   rarity,
@@ -22,7 +24,7 @@ export const RarityBadge: React.FC<RarityBadgeProps> = ({
 }) => (
   <span
     data-rarity={rarity}
-    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide ${rarityClasses(rarity)} ${className}`.trim()}
+    className={`inline-flex items-center rounded-sm border px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.18em] leading-tight ${rarityClasses(rarity)} ${className}`.trim()}
   >
     <span className="sr-only">{label} rarity: </span>
     {rarityLabel(rarity)}

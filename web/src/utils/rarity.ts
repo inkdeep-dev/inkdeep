@@ -14,23 +14,23 @@ interface RarityStyle {
 const RARITY_STYLES: Record<Rarity, RarityStyle> = {
   common: {
     label: 'Common',
-    classes: 'border-slate-500/60 bg-slate-500/15',
+    classes: 'border-[#8d8579]/45 bg-[#8d8579]/10',
   },
   uncommon: {
     label: 'Uncommon',
-    classes: 'border-emerald-500/60 bg-emerald-500/15',
+    classes: 'border-[#6f8f6a]/50 bg-[#6f8f6a]/12',
   },
   rare: {
     label: 'Rare',
-    classes: 'border-sky-500/60 bg-sky-500/15',
+    classes: 'border-[#7f95a8]/50 bg-[#7f95a8]/12',
   },
   epic: {
     label: 'Epic',
-    classes: 'border-violet-500/60 bg-violet-500/15',
+    classes: 'border-[#9b7fb0]/50 bg-[#9b7fb0]/12',
   },
   legendary: {
     label: 'Legendary',
-    classes: 'border-amber-500/70 bg-amber-500/15',
+    classes: 'border-[#c9a86a]/60 bg-[#c9a86a]/12',
   },
 };
 
