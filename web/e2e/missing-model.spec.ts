@@ -32,13 +32,13 @@ test("shows a clear error when the server has no model configured", async ({ pag
   await expect(page.getByText("Error", { exact: true })).toBeVisible();
   await expect(page.getByText(MISSING_MODEL_DETAIL, { exact: true })).toBeVisible();
 
-  // The player is returned to setup instead of a blank loading screen and can
-  // try again once the name is re-entered.
+  // The player is returned to setup instead of a blank loading screen, with the
+  // name reset to its default, and can try again.
   await expect(page.getByRole("heading", { name: "Prepare Your Journey" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Weaving Your Destiny" })).toHaveCount(0);
 
   const nameInput = page.getByLabel("Hero Name");
-  await expect(nameInput).toHaveValue("");
+  await expect(nameInput).toHaveValue("Hero");
   await nameInput.fill("Second Try");
   await expect(page.getByRole("button", { name: "Embark on Adventure" })).toBeEnabled();
 });
