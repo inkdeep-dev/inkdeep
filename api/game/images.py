@@ -525,6 +525,18 @@ class MatchResult:
         return self.asset is not None
 
 
+class SceneMatcher(Protocol):
+    """Anything that can pick a committed scene for an encounter line."""
+
+    def match(
+        self,
+        description: str | None,
+        *,
+        kind: str = "encounter",
+        mode: str | None = None,
+    ) -> MatchResult: ...
+
+
 class ImageMatcher:
     """Embed one description and pick the closest asset above the bar."""
 
@@ -726,6 +738,48 @@ class ImageMatcher:
                 self._miss_log_path = None
 
 
+class ExactImageMatcher:
+    """Match curated encounter lines without loading the embedding model.
+
+    The committed library already lists every scene, and the fake model reuses
+    its description lines verbatim.  When the ``images`` extra or the model
+    cache is unavailable, this keeps those known scenes working instead of
+    dropping to the gradient on every floor.  It deliberately does not guess:
+    a paraphrase misses, exactly like an embedding score below the threshold.
+    """
+
+    def __init__(self, library: ImageLibrary) -> None:
+        self.library = library
+        self._index: dict[str, tuple[tuple[str, ImageAsset], ...]] = {
+            kind: tuple(
+                (normalize_description(asset.description).casefold(), asset)
+                for asset in library.by_kind(kind)
+            )
+            for kind in SUPPORTED_KINDS
+        }
+
+    def match(
+        self,
+        description: str | None,
+        *,
+        kind: str = "encounter",
+        mode: str | None = None,
+    ) -> MatchResult:
+        text = normalize_description(description)
+        if not text:
+            return MatchResult(reason="empty_description")
+        entries = self._index.get(kind, ())
+        if mode:
+            entries = tuple(item for item in entries if item[1].mode in (None, mode))
+            if not entries:
+                return MatchResult(reason="no_mode_candidates")
+        key = text.casefold()
+        for candidate_key, asset in entries:
+            if candidate_key == key:
+                return MatchResult(asset=asset, score=1.0, reason="exact_match")
+        return MatchResult(reason="no_exact_match")
+
+
 def build_image_matcher(
     *,
     enabled: bool,
@@ -737,19 +791,29 @@ def build_image_matcher(
     threshold: float = DEFAULT_MATCH_THRESHOLD,
     margin: float = DEFAULT_MATCH_MARGIN,
     miss_log_path: Path | str | None = None,
-) -> ImageMatcher | None:
+) -> SceneMatcher | None:
     """Build a matcher, or return ``None`` when the feature is off/unusable.
 
-    Any failure is logged and treated as "no image library": the UI keeps its
-    existing gradient and every turn still succeeds.
+    An unusable library disables images, because there is nothing safe to
+    serve.  An unusable embedding index or model still serves exact matches
+    from the curated descriptions, so the fake model's known scenes keep their
+    art without the ``images`` extra.  Every failure is logged and each turn
+    still succeeds.
     """
     if not enabled:
         return None
     try:
         library = ImageLibrary.load(library_path)
-        if not library.entries:
-            logger.info("Image library is empty; encounter images stay off")
-            return None
+    except ImageLibraryError as exc:
+        logger.warning("Encounter images disabled: %s", exc)
+        return None
+    except Exception:
+        logger.exception("Encounter images disabled after an unexpected error")
+        return None
+    if not library.entries:
+        logger.info("Image library is empty; encounter images stay off")
+        return None
+    try:
         embeddings = ImageEmbeddings.load(
             embeddings_path,
             expected_model=model_name,
@@ -778,11 +842,17 @@ def build_image_matcher(
             miss_log_path=miss_log_path,
         )
     except ImageLibraryError as exc:
-        logger.warning("Encounter images disabled: %s", exc)
-        return None
+        logger.warning(
+            "Encounter image embeddings unavailable (%s); "
+            "matching curated descriptions exactly",
+            exc,
+        )
+        return ExactImageMatcher(library)
     except Exception:
-        logger.exception("Encounter images disabled after an unexpected error")
-        return None
+        logger.exception(
+            "Encounter image embeddings failed; matching curated descriptions exactly"
+        )
+        return ExactImageMatcher(library)
 
 
 def embed_library(

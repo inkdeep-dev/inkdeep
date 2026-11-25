@@ -8,7 +8,7 @@ from agent.dungeon_master import DungeonMaster
 from agent.factory import create_model_client
 from agent.settings import get_settings
 from db.repository import GameRepository, InMemoryRepository, SQLiteRepository
-from game.images import ImageMatcher, build_image_matcher
+from game.images import SceneMatcher, build_image_matcher
 from game.service import GameService
 
 _repository_lock = Lock()
@@ -33,7 +33,7 @@ get_repository.cache_info = _cached_repository.cache_info
 
 
 @lru_cache
-def _cached_image_matcher() -> ImageMatcher | None:
+def _cached_image_matcher() -> SceneMatcher | None:
     """Load the committed library and embedder once per process.
 
     Returns ``None`` whenever images are disabled or the library, vectors, or
@@ -53,7 +53,7 @@ def _cached_image_matcher() -> ImageMatcher | None:
     )
 
 
-def get_image_matcher() -> ImageMatcher | None:
+def get_image_matcher() -> SceneMatcher | None:
     with _image_matcher_lock:
         return _cached_image_matcher()
 

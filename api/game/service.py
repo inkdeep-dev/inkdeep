@@ -23,7 +23,7 @@ from game.core import (
     Player,
     Scenario,
 )
-from game.images import ImageMatcher
+from game.images import SceneMatcher
 from game.input import MAX_CHOICE_LENGTH, MAX_HERO_NAME_LENGTH, sanitize_player_text
 from game.premise import build_scenario
 from game.randomness import derive_seed
@@ -123,7 +123,7 @@ class GameService:
         max_turns: int = 40,
         max_action_length: int = MAX_CHOICE_LENGTH,
         rng_seed: int | None = None,
-        image_matcher: ImageMatcher | None = None,
+        image_matcher: SceneMatcher | None = None,
     ) -> None:
         self.repository = repository
         self.dungeon_master = dungeon_master
@@ -143,7 +143,7 @@ class GameService:
         cls,
         repository: GameRepository,
         dungeon_master: DungeonMaster,
-        image_matcher: ImageMatcher | None = None,
+        image_matcher: SceneMatcher | None = None,
     ) -> "GameService":
         settings = get_settings()
         return cls(

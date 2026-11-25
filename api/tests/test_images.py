@@ -11,6 +11,7 @@ from api.main import app
 from db.repository import InMemoryRepository
 from db.snapshot import game_from_dict, game_to_dict
 from game.images import (
+    ExactImageMatcher,
     HashEmbedder,
     ImageAsset,
     ImageEmbeddings,
@@ -80,6 +81,31 @@ def test_empty_library_is_valid_and_disables_the_feature(tmp_path: Path) -> None
     save_library(path, [], version="empty")
     assert ImageLibrary.load(path).entries == ()
     assert build_image_matcher(enabled=True, library_path=path) is None
+
+
+def test_build_image_matcher_falls_back_to_exact_descriptions(tmp_path: Path) -> None:
+    asset = _asset(tmp_path, mode="fantasy")
+    path = tmp_path / "library.json"
+    save_library(path, [asset], version="v1")
+
+    matcher = build_image_matcher(
+        enabled=True,
+        library_path=path,
+        embeddings_path=tmp_path / "missing-embeddings.json",
+    )
+
+    assert isinstance(matcher, ExactImageMatcher)
+    # Whitespace and case are normalized, so a curated line still matches.
+    result = matcher.match("  a RUSTED   bridge groans above a bottomless chasm. ")
+    assert result.asset == asset and result.reason == "exact_match"
+    # The tone filter still applies without an embedder.
+    crossed = matcher.match(BRIDGE, mode="fun")
+    assert not crossed.matched and crossed.reason == "no_mode_candidates"
+    # Paraphrases and unknown lines miss instead of guessing, and a static
+    # miss cannot offer an embedding-derived request URL.
+    miss = matcher.match("A different bridge groans.")
+    assert not miss.matched and miss.reason == "no_exact_match"
+    assert miss.request_url is None
 
 
 def test_committed_library_and_embeddings_stay_in_sync() -> None:
