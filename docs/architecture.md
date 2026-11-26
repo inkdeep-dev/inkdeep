@@ -57,12 +57,13 @@ The browser owns presentation and screen navigation. The API owns game state and
 - Every hero carries the six D&D-style abilities in `Character.stats`. Archetype scores start inside the 8–16 range and already total the budget of 72; for any model-proposed hero, `normalize_stats` clamps the values and shifts them one point at a time until they total the same budget, so normalization is deterministic and never min-maxes a hero. Scores left out by the model absorb the remaining budget.
 - Suggested options may name the ability they test in `Event.option_stats`, aligned by index with `options`. A length mismatch drops the tags rather than misattributing them. Selecting a tagged option adds that ability's modifier (`(score - 10) // 2`) to the d20 roll. Free text instead gets one bounded model assessment before the roll: `DungeonMaster.assess_improvisation` returns the ability to test, an `improvisation` score between `-2` and `2`, and a short, dry, witty note. A malformed or unreadable assessment falls back to no ability and `0` with a warning, never a retry. The seeded d20 still decides success, criticals, and damage; improvisation only shifts the modifier.
 - `Player.coins` starts at `0` and pays for shop purchases. The balance is part of every state snapshot and survives reloads. A free-text action also earns one coin per positive improvisation point, from the same award that raises Flair, so the shop is reachable without a separate minigame.
+- The adventure screen acknowledges server-confirmed resource changes with a brief pulse and a signed floating delta for health and coins, plus a Flair meter and newly earned Flourish pip highlight. The effects are decorative, run only after the response lands, and are suppressed under reduced motion; the indicator text remains authoritative.
 - Free-text improvisation builds `Player.flair` up to `MAX_FLAIR` (30). `FLAIR_PER_FLOURISH` is 5, and each threshold crossed grants one held Flourish up to `MAX_FLOURISHES` (2). A spent Flourish makes the next action roll 2d20 and keep the higher die. `flair_title` maps the score to a legend title (`The Steady Hand`, `The Quick-Witted`, `The Flourishing Hero`, `The Unbound Improviser`), and finishing the run stores it as `epilogueTitle`. The award lands on the attempt, so a failed action still earns Flair and coins.
 - `game/shop.py` holds the fixed shop catalog. Every entry has a stable slug id, a name, a description, an item rarity, an optional `unique` flag, and a price taken from `SHOP_PRICES`, so prices scale with rarity without a separate balancing table. `GameService.purchase_item` runs under the mutation lock (and rolls back on failure), which keeps coin deduction and the granted item atomic: a purchase either spends the coins and adds the item, or changes nothing. Unique goods can be owned once; consumables can be bought repeatedly. The catalog, including the per-game `owned` flag, is part of every state snapshot, so the shop needs no extra round trip.
 - Encounters may propose one item reward. The parser validates and truncates it; the service rolls the drop chance from the encounter rarity and draws the final item rarity from the seeded table, so the model's rarity hint never decides loot. A reward is granted only when the event succeeds.
 - Health is derived, not authored. `derive_max_health(stats, max_floors)` turns the Constitution modifier into a small pool (`6 + modifier`, kept between 4 and 10) and adds one point per floor past the third, so a hero has one readable number instead of a large HP total while a fifteen-floor run starts with enough health to absorb its damage ramp. `Player.health` is `None` until a character is selected and then starts at the full pool.
 - Damage comes from failed actions, critical failures, explicitly dangerous choices, and future combat. The model may propose `damage` in its resolution JSON, but the service owns the floor and the cap: `damage_floor(event, floor)` is `0` on success, `1` for an ordinary failure, and `2` for a critical failure, and rises by one point for both kinds of failure from floor 8 down. `Game.apply_event_damage` applies `max(proposed, floor)` (forced to `0` on success) through `clamp_damage`. Unreadable values become `0`, anything above `MAX_DAMAGE_PER_EVENT` is capped, damage never exceeds the remaining health, and a full-health hero always keeps at least one point. The applied amount is stored on the event, damage is applied before defeat is decided, and the snapshot reports it as `lastDamage` so the resolved-outcome card can show what the setback cost.
-- Defeat is terminal. A game over rejects choices, floor advances, and purchases with `409`, keeps the resolving event text, empties `options`, and reports `isGameOver` so the frontend shows the defeat screen. Starting over creates a fresh game; health and defeat state persist across reloads through the snapshot.
+- Defeat is final once no reroll remains. A game over rejects choices, floor advances, and purchases with `409`, keeps the resolving event text, empties `options`, and reports `isGameOver` so the frontend shows the defeat screen. A failed check that kills the hero stays rerollable while `canReroll` is true; the adventure screen keeps the reroll button and hides floor advance. Starting over creates a fresh game; health and defeat state persist across reloads through the snapshot.
 - `DungeonMaster` builds prompts, calls the model, and parses encounter, resolution, action-assessment, and epilogue output.
 - `agent/prompts.py` contains prompt templates. The assessment prompt asks for one of the six abilities, a bounded improvisation score, and a short, dry, witty note. `agent/parsing.py` tolerates JSON fences, embedded JSON, and a few plain-text fallbacks.
 - `agent/factory.py` prefers OpenAI when `OPENAI_API_KEY` is set and falls back to Gemini when `GOOGLE_API_KEY` is set. If neither is present, the API returns `503`.
@@ -72,7 +73,7 @@ The browser owns presentation and screen navigation. The API owns game state and
 
 `InMemoryRepository` stores `Game` objects in a process-local dictionary. Games disappear on restart and are not shared between workers.
 
-`SQLiteRepository` stores one versioned JSON snapshot per game (`id`, `version`, `snapshot`, `created_at`, `updated_at`) and uses an upsert for writes. Hydrated games are cached per process so requests share the same `Game.mutation_lock`. `Game.mutation_lock` serializes mutating operations for a single game; it is not a distributed lock.
+`SQLiteRepository` stores one versioned JSON snapshot per game (`id`, `version`, `snapshot`, `created_at`, `updated_at`) and uses an upsert for writes. Hydrated games are cached per process so requests share the same `Game.mutation_lock`. `Game.mutation_lock` serializes mutating operations for a single game; it is not a distributed lock. Snapshots carry the pending-check record, the check attempt counter, and the reroll receipt, so a reload keeps the same reroll offer. Snapshots written before adventure rerolls have no `reroll_scope`; they load with no pending check and refund any budget spent on the retired hero rerolls.
 
 Storage defaults to `memory`. Set `INK_DEEP_STORAGE=sqlite` to persist games in `INK_DEEP_SQLITE_PATH` (default `api/inkdeep.db`). SQLite is intended for a single API instance.
 
@@ -81,12 +82,13 @@ Storage defaults to `memory`. Set `INK_DEEP_STORAGE=sqlite` to persist games in 
 ```text
 create game
   └── fixed dungeon premise + three hero options
-        ├── reroll heroes (while allowed)
         └── select hero
               └── encounter at floor 1
                     ├── resolve action
+                    │     ├── failed check
+                    │     │     └── reroll the die (while the budget lasts)
                     │     └── health reaches 0
-                    │           └── defeat
+                    │           └── defeat after the last reroll
                     └── next floor
                           ├── encounter at floor N
                           └── epilogue at max floor
@@ -94,10 +96,12 @@ create game
 
 State rules enforced by `GameService`:
 
-- A game starts in the fixed dungeon premise with no hero chosen, floor 1, and a shared reroll budget (default 3). Creating the game calls no model.
-- Character rerolls are only legal before a hero is chosen, and they consume the shared budget. The retired scenario reroll and select routes always return `409`.
-- Selecting a character generates the first encounter, clears character options, and starts the hero at full health.
+- A game starts in the fixed dungeon premise with no hero chosen, floor 1, and an adventure reroll budget (default 3). Creating the game calls no model.
+- Hero rerolls are retired: `/reroll-characters` always returns `409` for one release. The retired scenario reroll and select routes behave the same way.
+- Selecting a character generates the first encounter, clears character options, and starts the hero at full health. The full reroll budget belongs to the adventure.
 - A choice requires an active, unresolved encounter. Resolving it updates the current event and appends it to history. A fatal outcome ends the run. A choice may set `useFlourish` to spend one held charge; with none held the request returns `409`.
+- A failed check keeps a pending-check record so `reroll-check` can restore the state before the attempt, reroll the same d20 with the next deterministic attempt seed, and resolve the same action again through the model. The second result stands: there is no advantage and no keep-best. One reroll is allowed per check, and it spends one point of the budget. The web HUD keeps the remaining budget visible for the whole run, and the reroll action sits beside the failed roll.
+- A fatal failed check remains rerollable. If the reroll succeeds, health is restored from the pre-attempt state, `isGameOver` clears, and the run continues. Otherwise the defeat is final once the offer is gone.
 - `next-floor` requires a resolved encounter. At the final floor it generates the epilogue, marks the game complete, and clears the active event.
 - A completed game rejects further choices and floor advances. A defeated game rejects choices, floor advances, and purchases.
 
@@ -112,10 +116,11 @@ All game endpoints return the same `GameStateResponse` shape.
 | `POST` | `/api/games` | `{ "mode": "fantasy"\|"fun", "heroName": "..." }` | Create a game at the fixed dungeon premise with three hero options; returns `201` |
 | `GET` | `/api/games/{uuid}` | — | Fetch current state |
 | `POST` | `/api/games/{uuid}/reroll-scenarios` | — | Retired; always returns `409` |
-| `POST` | `/api/games/{uuid}/reroll-characters` | — | Replace character options |
+| `POST` | `/api/games/{uuid}/reroll-characters` | — | Retired; always returns `409` (removed after one release) |
 | `POST` | `/api/games/{uuid}/select-scenario` | `{ "index": 0, "optionSetId": "..." }` | Retired; always returns `409` |
 | `POST` | `/api/games/{uuid}/select-character` | `{ "index": 0, "optionSetId": "..." }` | Select a hero and start floor 1 |
 | `POST` | `/api/games/{uuid}/choice` | `{ "choice": "...", "useFlourish": false }` | Resolve the active encounter; `useFlourish` spends one held charge for 2d20 keep-best |
+| `POST` | `/api/games/{uuid}/reroll-check` | — | Reroll the failed check; `409` when no reroll is offered or the budget is spent |
 | `POST` | `/api/games/{uuid}/next-floor` | — | Advance or finish the adventure |
 | `POST` | `/api/games/{uuid}/shop/purchase` | `{ "itemId": "silver-lockpick" }` | Buy one catalog item; returns `404` for an unknown id and `409` for insufficient coins or a duplicate unique item |
 | `GET` | `/` | — | Welcome message |
@@ -125,12 +130,12 @@ Model-call guardrails use an `X-Session-ID` request header. The frontend generat
 
 Important response fields:
 
-- `uuid`, `mode`, `heroName`, `currentFloor`, `maxFloors`, `maxRerolls`, `currentRerolls`.
+- `uuid`, `mode`, `heroName`, `currentFloor`, `maxFloors`, `maxRerolls`, `currentRerolls`, `canReroll`. `currentRerolls` counts adventure spend, and `canReroll` is the server's answer to whether `reroll-check` would succeed.
 - `scenarioDescription`, `characterDescription`.
 - `scenarios`, `scenarioOptionSetId`, `characters`, `characterOptionSetId`. `scenarios` is always empty and `scenarioOptionSetId` is a stable hash of that empty list, because the premise is fixed; the fields stay in the contract for older clients. `characterStats` holds the ability scores for each hero option, aligned by index with `characters`, so the choice can be compared before selecting.
 - `stats` — the selected hero's ability scores (`strength`, `dexterity`, `constitution`, `intelligence`, `wisdom`, `charisma`); `null` before a hero is chosen.
 - `adventureText`, `encounterType`, `options`, `optionStats`, `encounterResolved`. `options` stays a list of strings; `optionStats` is aligned by index and uses `null` for untagged options or free-text events.
-- `eventRarity`, `difficulty`, `lastRoll` — the server draws the encounter rarity (common, uncommon, rare, epic, legendary); rarer encounters raise the difficulty class by 0–4, and deeper floors add a further `+1` every three floors up to `+4`. The dice roll against that value. `lastRoll` carries `die`, `modifier`, `total`, `dc`, `success`, and `critical`, plus the receipt fields `stat`, `improvisation`, `rolls`, `flourish`, and `note`. `modifier` always includes the ability and improvisation parts, and `total` is always `die + modifier`; `rolls` holds both dice when a Flourish granted advantage, and `stat`/`note` may be `null`/empty when nothing was assessed.
+- `eventRarity`, `difficulty`, `lastRoll`, `rerolledFrom` — the server draws the encounter rarity (common, uncommon, rare, epic, legendary); rarer encounters raise the difficulty class by 0–4, and deeper floors add a further `+1` every three floors up to `+4`. The dice roll against that value. `lastRoll` carries `die`, `modifier`, `total`, `dc`, `success`, and `critical`, plus the receipt fields `stat`, `improvisation`, `rolls`, `flourish`, and `note`. `modifier` always includes the ability and improvisation parts, and `total` is always `die + modifier`; `rolls` holds both dice when a Flourish granted advantage, and `stat`/`note` may be `null`/empty when nothing was assessed. After a check reroll, `rerolledFrom` holds the discarded roll with the same shape, so the UI can show both dice; it is `null` otherwise.
 - `items` — inventory entries granted by successfully resolved encounters.
 - `encounterImageId`, `encounterImageAlt`, `encounterImageUrl` — additive and nullable. When the committed scene library has a confident match for the active encounter, the server returns the asset id, alt text, and a site-relative URL under `/images/scenes/`; otherwise all three are `null` and the web app keeps its mode gradient. The values are persisted in snapshots, so a reload renders the same scene. On a miss the server also returns `encounterImageRequestUrl`, a prefilled `inkdeep-dev/assets` issue form; the adventure screen shows it as a small link, and nothing is filed until the player submits the form on GitHub. It is persisted too.
 - `coins` — the coin balance; `0` for games created before coins existed.

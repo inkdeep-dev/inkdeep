@@ -8,7 +8,7 @@ The enforceable companion to the visual language in [Vision](vision.md). It cove
 - When a surface needs a role that has no token, add a named token to `GameTheme` and both mode objects. Do not scatter new hex values through components.
 - Literal colours belong in `gameTheme.ts`, the `tailwind.config.ts` backgrounds, and the screen scrims. Everywhere else uses a token.
 - `LandingScreen` intentionally calls `gameTheme('fantasy')` in both modes, so the landing page stays dark. Do not make it mode-aware.
-- Common roles: `bg`, `sans`/`display`, `text`/`muted`/`modifier`, `accent`/`rule`, `panel`/`card`, `hud`/`hudControl`, `action`, `cta`/`secondary`/`selected`/`field`, `narrative`/`meta`, `progressFill`/`progressTrack`, and `notice`/`success`/`setback`/`error`/`damage`/`critical`.
+- Common roles: `bg`, `sans`/`display`, `text`/`muted`/`modifier`, `accent`/`rule`, `panel`/`card`, `hud`/`hudControl`, `action`, `cta`/`secondary`/`selected`/`reroll`/`field`, `narrative`/`meta`, `progressFill`/`progressTrack`, and `notice`/`success`/`setback`/`error`/`damage`/`critical`.
 
 ## Palette
 
@@ -43,6 +43,8 @@ The enforceable companion to the visual language in [Vision](vision.md). It cove
 ## Accessibility
 
 - Status is text or ARIA first: health reads `4 / 19` with a `Health 4 of 19` label, rarity is a word, and a roll exposes its full arithmetic through the `role="group"` label (for example `d20 14 +2 = 16 vs DC 12`).
+- The adventure HUD keeps the reroll budget visible for the whole run (`2 / 3` with a `Rerolls remaining: 2 of 3` label), not only while a failed check is on screen. The reroll action belongs beside the failed roll, not in a separate generic action row.
+- Resource changes animate only after the server confirms them: pulse the affected HUD indicator and float a signed `+N`/`−N` receipt for health, coins, or Flair, and briefly light a newly earned Flourish pip. The receipts are `aria-hidden` and suppressed under `prefers-reduced-motion`; the indicator text stays the source of truth.
 - Decorative icons and SVGs are `aria-hidden="true"`; icon-only controls need an `aria-label`.
 - Keep the established hooks stable: `data-stat*`, `data-highest`, `data-rarity`, `data-affordable`, `data-owned`, `data-testid="action-grid"`, and the `aria-label`s on the hero sheet and ability scores. Tests and the frontend both depend on them.
 

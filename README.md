@@ -7,8 +7,8 @@ The project has a FastAPI backend in `api/` and a React/Vite frontend in `web/`.
 ## How a run works
 
 1. Pick Fantasy or Fun mode and enter a hero name.
-2. Choose one of three classic heroes drawn from the archetype pool. Rerolls are limited.
-3. Play through encounters across the configured number of floors (15 by default); deeper floors are harder.
+2. Choose one of three classic heroes drawn from the archetype pool.
+3. Play through encounters across the configured number of floors (15 by default); deeper floors are harder. Failed checks can be rerolled a limited number of times, and the new result stands.
 5. Read the epilogue after the final floor.
 
 ## Quick start
@@ -94,7 +94,7 @@ pnpm test:e2e
 - `api/pyproject.toml` is the active Python dependency definition.
 - `api/requirements.txt` is preserved from the source snapshot; its `generativeai` entry is legacy.
 - `compose.yaml` builds the API and a static nginx-served frontend. The API image runs as a non-root user; web `/api` requests are proxied to the API. The stack defaults to the fake model and SQLite in a named volume, and is still a single-instance local setup with no authentication.
-- The frontend uses pnpm. Playwright runs the play loop and the reroll, stale-option, generation, missing-model, long-text, and mobile paths in Chromium against the deterministic fake model. Cross-browser and visual regression coverage are not included.
+- The frontend uses pnpm. Playwright runs the play loop and adventure rerolls, stale-option, generation, missing-model, long-text, and mobile paths in Chromium against the deterministic fake model. Cross-browser and visual regression coverage are not included.
 
 ## AI-assisted development
 

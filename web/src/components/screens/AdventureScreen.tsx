@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { ArrowRight, LoaderCircle, Sparkles } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowRight, Dices, LoaderCircle, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useGame } from '../../contexts/GameContext';
@@ -8,6 +8,7 @@ import { FlairPanel } from '../FlairPanel';
 import { HealthIndicator } from '../HealthIndicator';
 import { ItemAutocompleteInput } from '../ItemAutocompleteInput';
 import { RollIndicator } from '../RollIndicator';
+import { RerollIndicator } from '../RerollIndicator';
 import { RarityBadge } from '../RarityBadge';
 import { ShopDrawer } from '../ShopDrawer';
 import { StatBadge } from '../StatBadge';
@@ -17,6 +18,7 @@ import { SceneBackground } from '../SceneBackground';
 import { staticScreenArt } from '../../utils/staticScreenArt';
 import { flairTitle } from '../../utils/flair';
 import { gameTheme } from '../../theme/gameTheme';
+import { useValueDelta } from '../../hooks/useValueDelta';
 
 /**
  * Column count for the suggestion grid, chosen from the number of actions so a
@@ -31,24 +33,88 @@ const actionGridClassName = (count: number): string => {
   return 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-3';
 };
 
+interface FloatingDeltaProps {
+  delta: number | null;
+  pulseKey: number;
+  className?: string;
+  testId: string;
+}
+
+/**
+ * The floating receipt for a resource change.
+ *
+ * It is decorative: the indicator next to it already carries the real value and
+ * an accessible label. Reduced-motion users get no floating copy.
+ */
+const FloatingDelta: React.FC<FloatingDeltaProps> = ({
+  delta,
+  pulseKey,
+  className = '',
+  testId,
+}) => {
+  if (delta === null) return null;
+  return (
+    <span
+      key={pulseKey}
+      aria-hidden="true"
+      data-testid={testId}
+      className={`resource-delta pointer-events-none absolute left-1/2 top-0 z-10 text-xs font-semibold tabular-nums ${className}`.trim()}
+    >
+      {delta > 0 ? `+${delta}` : `−${Math.abs(delta)}`}
+    </span>
+  );
+};
+
+interface ScreenPoint {
+  x: number;
+  y: number;
+}
+
+/** Top-left point that centres the 20px spark glyph on a rect's middle. */
+const sparkPoint = (rect: DOMRect): ScreenPoint => ({
+  x: rect.left + rect.width / 2 - 10,
+  y: rect.top + rect.height / 2 - 10,
+});
+
 export const AdventureScreen: React.FC = () => {
   const {
     gameState,
     gameMode,
     makeChoice,
     nextFloor,
+    rerollCheck,
     purchaseItem,
     startOver,
     rateLimitedUntil,
   } = useGame();
   const [textInput, setTextInput] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isRerolling, setIsRerolling] = useState(false);
   // A Flourish is readied in the right rail, then spent by the next action.
   const [flourishArmed, setFlourishArmed] = useState(false);
   // Which suggestion, if any, is currently being resolved. The custom action
   // leaves this null and reports progress through the Act button instead.
   const [pendingOption, setPendingOption] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const healthFeedback = useValueDelta(gameState?.health);
+  const coinFeedback = useValueDelta(gameState?.coins);
+  const flairFeedback = useValueDelta(gameState?.flair);
+  const flourishFeedback = useValueDelta(gameState?.flourishes);
+  // Spending a reroll plays briefly: the HUD budget pulses with a floating −1
+  // and a spark flies from the counter to the reroll action.
+  const [rerollPulse, setRerollPulse] = useState(false);
+  const [rerollSpark, setRerollSpark] = useState<{
+    id: number;
+    from: ScreenPoint;
+    mid: ScreenPoint;
+    to: ScreenPoint;
+  } | null>(null);
+  const rerollIndicatorRef = useRef<HTMLDivElement | null>(null);
+  const rerollButtonRef = useRef<HTMLButtonElement | null>(null);
+  const rerollSparkTarget = useRef<{ from: ScreenPoint; to: ScreenPoint } | null>(null);
+  const rerollSparkId = useRef(0);
+  const rerollPulseTimer = useRef<number | null>(null);
+  const rerollSparkTimer = useRef<number | null>(null);
 
   const rateLimitSeconds = typeof rateLimitedUntil === 'number'
     ? Math.max(0, Math.ceil((rateLimitedUntil - now) / 1000))
@@ -60,6 +126,14 @@ export const AdventureScreen: React.FC = () => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, [isRateLimited]);
+
+  useEffect(
+    () => () => {
+      if (rerollPulseTimer.current !== null) window.clearTimeout(rerollPulseTimer.current);
+      if (rerollSparkTimer.current !== null) window.clearTimeout(rerollSparkTimer.current);
+    },
+    []
+  );
 
   if (!gameState) {
     return null;
@@ -89,6 +163,17 @@ export const AdventureScreen: React.FC = () => {
   // The epilogue is a fixed screen, so give it committed art instead of
   // leaving the last encounter's backdrop (or a gradient) in place.
   const epilogueArt = isComplete ? staticScreenArt('epilogue', gameMode) : null;
+
+  const healthDelta = healthFeedback.delta;
+  const coinDelta = coinFeedback.delta;
+  const flairGain =
+    flairFeedback.delta !== null && flairFeedback.delta > 0
+      ? flairFeedback.delta
+      : null;
+  const newFlourishIndex =
+    flourishFeedback.delta !== null && flourishFeedback.delta > 0
+      ? Math.max(0, Math.floor(flourishFeedback.previous ?? 0))
+      : null;
 
   const summary = [
     {
@@ -149,6 +234,50 @@ export const AdventureScreen: React.FC = () => {
     }
   };
 
+  const handleReroll = async () => {
+    if (isRerolling || isSubmitting || isRateLimited || !gameState.canReroll) return;
+
+    // Capture where the spark should travel before the response removes the
+    // button on a successful reroll.
+    const from = rerollIndicatorRef.current?.getBoundingClientRect();
+    const to = rerollButtonRef.current?.getBoundingClientRect();
+    rerollSparkTarget.current =
+      from && to ? { from: sparkPoint(from), to: sparkPoint(to) } : null;
+
+    setIsRerolling(true);
+    try {
+      const spent = await rerollCheck();
+      if (!spent) return;
+
+      setRerollPulse(true);
+      const target = rerollSparkTarget.current;
+      const reduceMotion =
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (target && !reduceMotion) {
+        rerollSparkId.current += 1;
+        setRerollSpark({
+          id: rerollSparkId.current,
+          from: target.from,
+          mid: {
+            x: (target.from.x + target.to.x) / 2,
+            y: Math.min(target.from.y, target.to.y) - 34,
+          },
+          to: target.to,
+        });
+      }
+
+      if (rerollPulseTimer.current !== null) window.clearTimeout(rerollPulseTimer.current);
+      if (rerollSparkTimer.current !== null) window.clearTimeout(rerollSparkTimer.current);
+      rerollPulseTimer.current = window.setTimeout(() => setRerollPulse(false), 750);
+      rerollSparkTimer.current = window.setTimeout(() => setRerollSpark(null), 950);
+    } finally {
+      setIsRerolling(false);
+    }
+  };
+
+  const rerollsLeft = Math.max(0, gameState.maxRerolls - gameState.currentRerolls);
+
   const outlinedCta =
     'border bg-transparent transition-[background-color,border-color,color,transform] duration-200 ease-out active:duration-75 motion-reduce:transition-none disabled:opacity-40';
 
@@ -165,20 +294,82 @@ export const AdventureScreen: React.FC = () => {
       <div className="relative z-10 mx-auto grid max-w-6xl gap-3 sm:gap-6 lg:grid-cols-[16rem_minmax(0,1fr)_14rem] lg:items-start xl:grid-cols-[18rem_minmax(0,1fr)_16rem]">
         <div className="flex flex-wrap items-center justify-between gap-2 lg:col-span-3 lg:grid lg:grid-cols-[16rem_minmax(0,1fr)_14rem] xl:grid-cols-[18rem_minmax(0,1fr)_16rem]">
           <div className={`flex items-stretch overflow-hidden rounded-sm lg:col-span-2 lg:w-full ${classes.hud}`}>
-            <CoinIndicator
-              coins={gameState.coins ?? 0}
-              className={`${classes.text} flex-1 justify-center`}
-              pillClassName=""
-              iconClassName={classes.accent}
-            />
+            <div
+              key={`coin-${coinFeedback.pulseKey}`}
+              className={`relative flex flex-1 items-stretch ${
+                coinDelta !== null ? 'resource-pulse' : ''
+              }`.trim()}
+            >
+              <CoinIndicator
+                coins={gameState.coins ?? 0}
+                className={`${classes.text} flex-1 justify-center`}
+                pillClassName=""
+                iconClassName={classes.accent}
+              />
+              <FloatingDelta
+                delta={coinDelta}
+                pulseKey={coinFeedback.pulseKey}
+                className={
+                  coinDelta !== null && coinDelta < 0
+                    ? classes.muted
+                    : classes.accent
+                }
+                testId="coin-delta"
+              />
+            </div>
             <span aria-hidden="true" className={`my-2 w-px shrink-0 ${classes.tick}`} />
-            <HealthIndicator
-              health={healthNow}
-              maxHealth={healthMax}
-              className={`${isHealthLow ? classes.critical : classes.text} flex-1 justify-center`}
-              pillClassName=""
-              iconClassName={isHealthLow ? classes.critical : classes.accent}
-            />
+            <div
+              key={`health-${healthFeedback.pulseKey}`}
+              className={`relative flex flex-1 items-stretch ${
+                healthDelta !== null ? 'resource-pulse' : ''
+              }`.trim()}
+            >
+              <HealthIndicator
+                health={healthNow}
+                maxHealth={healthMax}
+                className={`${isHealthLow ? classes.critical : classes.text} flex-1 justify-center`}
+                pillClassName=""
+                iconClassName={isHealthLow ? classes.critical : classes.accent}
+              />
+              <FloatingDelta
+                delta={healthDelta}
+                pulseKey={healthFeedback.pulseKey}
+                className={
+                  healthDelta !== null && healthDelta < 0
+                    ? classes.critical
+                    : classes.text
+                }
+                testId="health-delta"
+              />
+            </div>
+            <span aria-hidden="true" className={`my-2 w-px shrink-0 ${classes.tick}`} />
+            <div
+              ref={rerollIndicatorRef}
+              className={`relative flex flex-1 items-stretch ${
+                rerollPulse ? 'reroll-budget-spent' : ''
+              }`.trim()}
+            >
+              <RerollIndicator
+                remaining={rerollsLeft}
+                max={gameState.maxRerolls}
+                className={`${classes.text} flex-1 justify-center`}
+                pillClassName=""
+                iconClassName={classes.accent}
+              />
+              {rerollPulse && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-1/2 top-0 -ml-2"
+                >
+                  <span
+                    data-testid="reroll-minus-one"
+                    className={`reroll-minus-one block text-xs font-semibold tabular-nums ${classes.accent}`}
+                  >
+                    −1
+                  </span>
+                </span>
+              )}
+            </div>
             <span aria-hidden="true" className={`my-2 w-px shrink-0 ${classes.tick}`} />
             <ShopDrawer
               items={gameState.shop ?? []}
@@ -243,6 +434,10 @@ export const AdventureScreen: React.FC = () => {
             disabled={isSubmitting || isRateLimited}
             onToggleFlourish={() => setFlourishArmed((armed) => !armed)}
             theme={classes}
+            flairGain={flairGain}
+            flairPulseKey={flairFeedback.pulseKey}
+            newFlourishIndex={newFlourishIndex}
+            flourishPulseKey={flourishFeedback.pulseKey}
           />
         </aside>
 
@@ -409,13 +604,54 @@ export const AdventureScreen: React.FC = () => {
                       gameState.lastOutcomeSuccess ? classes.success : classes.setback
                     }`}
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
                       <h3 className={`text-lg font-medium ${classes.display}`}>
                         {gameState.lastOutcomeSuccess ? 'Success' : 'Setback'}
                       </h3>
-                      {gameState.lastRoll && (
-                        <RollIndicator roll={gameState.lastRoll} />
-                      )}
+                      <div className="flex flex-wrap items-center justify-end gap-2.5">
+                        {gameState.lastRoll && (
+                          <RollIndicator
+                            roll={gameState.lastRoll}
+                            rerolledFrom={gameState.rerolledFrom}
+                          />
+                        )}
+                        {gameState.canReroll && (
+                          <Button
+                            ref={rerollButtonRef}
+                            variant="outline"
+                            onClick={handleReroll}
+                            disabled={isSubmitting || isRerolling || isRateLimited}
+                            aria-busy={isRerolling || undefined}
+                            aria-label={`Reroll this check. ${rerollsLeft} reroll${
+                              rerollsLeft === 1 ? '' : 's'
+                            } remaining.`}
+                            data-testid="reroll-check-button"
+                            className={`group h-auto shrink-0 rounded-sm px-3.5 py-2.5 text-left shadow-none active:scale-[0.98] ${classes.reroll}`}
+                          >
+                            {isRerolling ? (
+                              <LoaderCircle
+                                aria-hidden="true"
+                                strokeWidth={2}
+                                className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none"
+                              />
+                            ) : (
+                              <Dices
+                                aria-hidden="true"
+                                strokeWidth={1.75}
+                                className="h-4 w-4 shrink-0 transition-transform duration-300 ease-out motion-reduce:transition-none [@media(hover:hover)]:group-hover:-rotate-12 group-active:rotate-180"
+                              />
+                            )}
+                            <span className="flex flex-col leading-none">
+                              <span className="text-[9px] font-medium uppercase tracking-[0.18em] opacity-80">
+                                Second chance
+                              </span>
+                              <span className="mt-1 whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.12em]">
+                                {isRerolling ? 'Rerolling…' : 'Reroll this check'}
+                              </span>
+                            </span>
+                          </Button>
+                        )}
+                      </div>
                     </div>
                     <p className="mt-2 break-words leading-relaxed">
                       {gameState.lastOutcome}
@@ -428,28 +664,35 @@ export const AdventureScreen: React.FC = () => {
                         Lost {gameState.lastDamage} health.
                       </p>
                     )}
+                    {gameState.canReroll && (
+                      <p className={`mt-2 text-[11px] leading-relaxed ${classes.muted}`}>
+                        Roll this check again with the d20. The new result stands.
+                      </p>
+                    )}
                   </div>
-                  <div className="text-center">
-                    <Button
-                      onClick={handleNextFloor}
-                      disabled={isSubmitting || isRateLimited}
-                      aria-busy={isSubmitting || undefined}
-                      className={ctaClassName}
-                    >
-                      {isSubmitting && (
-                        <LoaderCircle
-                          aria-hidden="true"
-                          strokeWidth={2}
-                          className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
-                        />
-                      )}
-                      {isSubmitting
-                        ? 'Loading...'
-                        : isLastFloor
-                          ? 'Finish Adventure'
-                          : 'Continue to Next Floor'}
-                    </Button>
-                  </div>
+                  {!gameState.isGameOver && (
+                    <div className="text-center">
+                      <Button
+                        onClick={handleNextFloor}
+                        disabled={isSubmitting || isRerolling || isRateLimited}
+                        aria-busy={isSubmitting || undefined}
+                        className={ctaClassName}
+                      >
+                        {isSubmitting && (
+                          <LoaderCircle
+                            aria-hidden="true"
+                            strokeWidth={2}
+                            className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
+                          />
+                        )}
+                        {isSubmitting
+                          ? 'Loading...'
+                          : isLastFloor
+                            ? 'Finish Adventure'
+                            : 'Continue to Next Floor'}
+                      </Button>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-5">
@@ -571,6 +814,30 @@ export const AdventureScreen: React.FC = () => {
           </Card>
         </div>
       </div>
+
+      {rerollSpark && (
+        <span
+          key={rerollSpark.id}
+          aria-hidden="true"
+          data-testid="reroll-spark"
+          className="reroll-spark-flight pointer-events-none fixed left-0 top-0 z-50"
+          style={
+            {
+              '--spark-from-x': `${rerollSpark.from.x}px`,
+              '--spark-from-y': `${rerollSpark.from.y}px`,
+              '--spark-mid-x': `${rerollSpark.mid.x}px`,
+              '--spark-mid-y': `${rerollSpark.mid.y}px`,
+              '--spark-to-x': `${rerollSpark.to.x}px`,
+              '--spark-to-y': `${rerollSpark.to.y}px`,
+            } as React.CSSProperties
+          }
+        >
+          <Sparkles
+            strokeWidth={2}
+            className={`h-5 w-5 drop-shadow-[0_0_6px_currentColor] ${classes.accent}`}
+          />
+        </span>
+      )}
     </div>
   );
 };

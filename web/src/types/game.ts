@@ -80,7 +80,10 @@ export interface GameState {
   /** The legend title earned by the run's Flair, set when the run ends. */
   epilogueTitle?: string | null;
   maxRerolls: number;
+  /** Adventure rerolls spent so far. */
   currentRerolls: number;
+  /** True when the server will accept a reroll of the failed check. */
+  canReroll: boolean;
   scenarioOptionSetId: string;
   characterOptionSetId: string;
   scenarios?: string[];
@@ -101,6 +104,8 @@ export interface GameState {
   /** Health the last resolved action cost; null until an action resolves. */
   lastDamage?: number | null;
   lastRoll?: RollResult | null;
+  /** The discarded roll when the last check was rerolled; null otherwise. */
+  rerolledFrom?: RollResult | null;
   difficulty?: number | null;
   eventRarity?: Rarity | null;
   encounterResolved?: boolean;
@@ -124,10 +129,11 @@ export interface GameContextType {
   setCurrentScreen: (screen: GameContextType['currentScreen']) => void;
   startGame: (options: GameOptions) => Promise<void>;
   setGameState: (state: GameState) => void;
-  rerollCharacters: () => Promise<void>;
   selectCharacter: (index: number) => Promise<void>;
   makeChoice: (choice: string, useFlourish?: boolean) => Promise<boolean>;
   nextFloor: () => Promise<boolean>;
+  /** Reroll the failed adventure check; resolves false when rejected. */
+  rerollCheck: () => Promise<boolean>;
   /** Buy a catalog item by its id; resolves false when the purchase is rejected. */
   purchaseItem: (itemId: string) => Promise<boolean>;
   startOver: () => void;

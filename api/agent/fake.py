@@ -233,8 +233,10 @@ class FakeModel(ModelClient):
     def _assessment(self, prompt: str) -> dict[str, object]:
         """Score a free-text action with a transparent, repeatable heuristic.
 
-        The real model judges fit; the fake only needs to exercise the contract,
-        so scene words stand in for specificity and gamey phrasing is punished.
+        The real model judges fit; the fake only needs to exercise the contract.
+        Scene words earn the top score, but any specific multi-word action earns
+        a point so fake-mode players can reach Flair and Flourish without
+        reverse-engineering the encounter text. Gamey phrasing is punished.
         """
         action = (self._player_action(prompt) or "").strip()
         lowered_action = action.casefold()
@@ -261,7 +263,10 @@ class FakeModel(ModelClient):
             if len(word.strip(".,!?;:'\"()")) >= 4
         }
         overlap = len(action_words & encounter)
-        if overlap >= 2 and len(words) >= 8:
+        # Length is the fake's proxy for a considered action, so a player can
+        # earn Flair without guessing the encounter text. The real model judges
+        # fit; the fake only needs to exercise the reward loop.
+        if len(words) >= 8:
             return {
                 "stat": stat,
                 "improvisation": 2,
@@ -272,6 +277,12 @@ class FakeModel(ModelClient):
                 "stat": stat,
                 "improvisation": 1,
                 "note": "Works with the scene, not against it.",
+            }
+        if len(words) >= 4:
+            return {
+                "stat": stat,
+                "improvisation": 1,
+                "note": "Specific enough to matter. The dungeon takes notice.",
             }
         return {
             "stat": stat,

@@ -86,7 +86,7 @@ const heroDescriptor = (title: string, highestStat?: string): string => {
 };
 
 export const CharacterScreen: React.FC = () => {
-  const { gameState, gameMode, selectCharacter, rerollCharacters, rateLimitedUntil } = useGame();
+  const { gameState, gameMode, selectCharacter, rateLimitedUntil } = useGame();
   const [now, setNow] = useState(() => Date.now());
   const [pendingIndex, setPendingIndex] = useState<number | null>(null);
 
@@ -106,8 +106,6 @@ export const CharacterScreen: React.FC = () => {
   }
 
   const classes = gameTheme(gameMode);
-  const canReroll = gameState.currentRerolls < gameState.maxRerolls;
-  const rerollsLeft = gameState.maxRerolls - gameState.currentRerolls;
   const isSubmitting = pendingIndex !== null;
 
   // The loading screen replaces these cards on the next render, so this guard
@@ -167,20 +165,6 @@ export const CharacterScreen: React.FC = () => {
             Too many requests. Try again in {rateLimitSeconds}s.
           </div>
         )}
-
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
-          <Button
-            onClick={rerollCharacters}
-            disabled={!canReroll || isRateLimited || isSubmitting}
-            variant="outline"
-            className={`h-9 rounded-sm px-4 text-[11px] font-medium uppercase tracking-[0.16em] transition-colors duration-200 disabled:opacity-40 ${classes.secondary}`}
-          >
-            Reroll Characters
-          </Button>
-          <span className={`text-xs ${classes.muted}`}>
-            {rerollsLeft} reroll{rerollsLeft !== 1 ? 's' : ''} remaining
-          </span>
-        </div>
 
         <div className="mt-7 grid items-stretch gap-5 md:grid-cols-3 lg:gap-6 xl:gap-7">
           {gameState.characters.map((character, index) => {

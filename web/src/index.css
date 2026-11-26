@@ -150,3 +150,125 @@
     animation: none;
   }
 }
+
+/* Spending a reroll: the HUD budget pulses, a −1 drifts off it, and a spark
+   flies from the counter to the reroll action. */
+.reroll-budget-spent {
+  animation: reroll-budget-spent 700ms ease-out;
+}
+
+@keyframes reroll-budget-spent {
+  0% { transform: scale(1); }
+  28% { transform: scale(1.14); }
+  58% { transform: scale(0.98); }
+  100% { transform: scale(1); }
+}
+
+.reroll-minus-one {
+  animation: reroll-minus-one 900ms ease-out forwards;
+}
+
+@keyframes reroll-minus-one {
+  0% { opacity: 0; transform: translateY(3px) scale(0.8); }
+  18% { opacity: 1; transform: translateY(-1px) scale(1); }
+  100% { opacity: 0; transform: translateY(-24px) scale(0.9); }
+}
+
+.reroll-spark-flight {
+  animation: reroll-spark-flight 900ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+@keyframes reroll-spark-flight {
+  0% {
+    opacity: 0;
+    transform: translate(var(--spark-from-x), var(--spark-from-y)) scale(0.4) rotate(0deg);
+  }
+  12% { opacity: 1; }
+  55% {
+    transform: translate(var(--spark-mid-x), var(--spark-mid-y)) scale(1.15) rotate(160deg);
+  }
+  82% { opacity: 1; }
+  100% {
+    opacity: 0;
+    transform: translate(var(--spark-to-x), var(--spark-to-y)) scale(0.25) rotate(300deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reroll-budget-spent,
+  .reroll-minus-one,
+  .reroll-spark-flight {
+    animation: none;
+  }
+  .reroll-minus-one,
+  .reroll-spark-flight {
+    display: none;
+  }
+}
+
+.resource-pulse {
+  animation: resource-pulse 700ms ease-out;
+}
+
+@keyframes resource-pulse {
+  0% { transform: scale(1); filter: brightness(1); }
+  35% { transform: scale(1.08); filter: brightness(1.28); }
+  100% { transform: scale(1); filter: brightness(1); }
+}
+
+.resource-delta {
+  opacity: 0;
+  animation: resource-delta 900ms ease-out forwards;
+}
+
+@keyframes resource-delta {
+  0% { opacity: 0; transform: translate(-50%, 4px); }
+  18% { opacity: 1; transform: translate(-50%, -2px); }
+  100% { opacity: 0; transform: translate(-50%, -18px); }
+}
+
+.flair-gain-float {
+  opacity: 0;
+  animation: flair-gain-float 900ms ease-out forwards;
+}
+
+@keyframes flair-gain-float {
+  0% { opacity: 0; transform: translateY(4px); }
+  18% { opacity: 1; transform: translateY(-2px); }
+  100% { opacity: 0; transform: translateY(-18px); }
+}
+
+.flair-meter-pulse {
+  animation: flair-meter-pulse 700ms ease-out;
+}
+
+@keyframes flair-meter-pulse {
+  0% { box-shadow: 0 0 0 0 currentColor; }
+  40% { box-shadow: 0 0 0 3px currentColor; }
+  100% { box-shadow: 0 0 0 0 currentColor; }
+}
+
+.flair-pip-earned {
+  animation: flair-pip-earned 700ms ease-out;
+  transform-origin: center;
+}
+
+@keyframes flair-pip-earned {
+  0% { transform: scaleY(1); filter: brightness(1); }
+  40% { transform: scaleY(1.8); filter: brightness(1.6); }
+  100% { transform: scaleY(1); filter: brightness(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .resource-pulse,
+  .resource-delta,
+  .flair-gain-float,
+  .flair-meter-pulse,
+  .flair-pip-earned {
+    animation: none;
+  }
+  .resource-delta,
+  .flair-gain-float {
+    display: none;
+  }
+}

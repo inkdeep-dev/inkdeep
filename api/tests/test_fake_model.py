@@ -9,6 +9,7 @@ from agent.clients import (
     ModelResponseError,
     ModelTransportError,
 )
+from agent.dungeon_master import DungeonMaster
 from agent.factory import create_model_client
 from agent.fake import FakeModel
 from agent.prompts import (
@@ -17,7 +18,7 @@ from agent.prompts import (
     EVENT_GENERATION_JSON,
 )
 from agent.settings import DEFAULT_OPENAI_MAX_TOKENS, Settings
-from game.core import MAX_DAMAGE_PER_EVENT, STATS
+from game.core import MAX_DAMAGE_PER_EVENT, STATS, Character, Event, Scenario
 
 
 def make_settings(**overrides) -> Settings:
@@ -128,6 +129,35 @@ def test_fake_model_encounter_fields_agree(floor: int) -> None:
         assert event["options"] == []
         assert event["optionStats"] == []
         assert "combat" not in event["description"].lower()
+
+
+def _assessment(action: str):
+    dungeon_master = DungeonMaster(FakeModel())
+    event = Event()
+    event.event_description = "A rusted bridge groans above a bottomless chasm."
+    return dungeon_master.assess_improvisation(
+        scenario=Scenario(scenario_description="The Undermarch."),
+        character=Character(character_description="A patient tracker."),
+        event=event,
+        player_prompt=action,
+    )
+
+
+@pytest.mark.parametrize(
+    ("action", "expected"),
+    [
+        ("I win the fight instantly", -2),
+        ("look", -1),
+        ("look around", 0),
+        ("I check the door carefully", 1),
+        ("I search the empty room for a hidden lever", 2),
+        ("Use the rusted bridge ropes to cross the chasm", 2),
+    ],
+)
+def test_fake_model_assessment_rewards_specific_actions(
+    action: str, expected: int
+) -> None:
+    assert _assessment(action).improvisation == expected
 
 
 def _resolution_prompt(verdict: str, action: str) -> str:

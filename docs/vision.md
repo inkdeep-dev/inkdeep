@@ -28,8 +28,8 @@ Inkdeep is a zero-prep, AI-run solo dungeon crawler. A player names a hero, pick
 ## Experience loop
 
 1. Pick Fantasy or Fun mode and enter a hero name.
-2. Choose one of three classic hero archetypes, with a limited number of rerolls.
-3. Resolve encounters across the configured number of floors, using suggested actions or free-form input.
+2. Choose one of three classic hero archetypes.
+3. Resolve encounters across the configured number of floors, using suggested actions or free-form input. A failed check can be rerolled a limited number of times, and the new result stands.
 4. Read the generated epilogue after the final floor.
 
 ## Current non-goals

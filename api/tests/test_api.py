@@ -1,5 +1,6 @@
 from collections.abc import Iterator
-from uuid import uuid4
+from unittest.mock import patch
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -7,6 +8,7 @@ from fastapi.testclient import TestClient
 from api.dependencies import get_game_service
 from api.main import app
 from game.core import MAX_DAMAGE_PER_EVENT
+from game.randomness import RollResult
 from game.service import GameService
 
 
@@ -67,6 +69,53 @@ def test_adventure_api_flow(client: TestClient) -> None:
     assert response.json()["currentFloor"] == 2
 
 
+def test_reroll_check_route(
+    client: TestClient, game_service: GameService
+) -> None:
+    body = client.post("/api/games", json={"heroName": "Mira"}).json()
+    game_id = body["uuid"]
+    selected = client.post(
+        f"/api/games/{game_id}/select-character",
+        json={"index": 0, "optionSetId": body["characterOptionSetId"]},
+    )
+    assert selected.status_code == 200
+    assert selected.json()["canReroll"] is False
+
+    game = game_service.get_game(UUID(game_id))
+    with patch.object(
+        game,
+        "action_roll",
+        return_value=RollResult(
+            die=2, modifier=0, total=2, dc=20, success=False, critical=False
+        ),
+    ):
+        failed = client.post(
+            f"/api/games/{game_id}/choice", json={"choice": "Cross carefully"}
+        )
+    assert failed.status_code == 200
+    assert failed.json()["canReroll"] is True
+    assert failed.json()["currentRerolls"] == 0
+
+    with patch.object(
+        game,
+        "action_roll",
+        return_value=RollResult(
+            die=20, modifier=0, total=20, dc=20, success=True, critical=True
+        ),
+    ):
+        rerolled = client.post(f"/api/games/{game_id}/reroll-check")
+    assert rerolled.status_code == 200
+    payload = rerolled.json()
+    assert payload["currentRerolls"] == 1
+    assert payload["canReroll"] is False
+    assert payload["rerolledFrom"]["die"] == 2
+    assert payload["lastRoll"]["die"] == 20
+
+    assert client.post(f"/api/games/{game_id}/reroll-check").status_code == 409
+    # The retired hero-reroll route keeps answering 409.
+    assert client.post(f"/api/games/{game_id}/reroll-characters").status_code == 409
+
+
 def test_get_game_returns_current_state(client: TestClient) -> None:
     created = client.post("/api/games", json={"heroName": "Mira"}).json()
     response = client.get(f"/api/games/{created['uuid']}")
@@ -97,14 +146,18 @@ def test_api_rejects_stale_option_set(client: TestClient) -> None:
     body = client.post("/api/games", json={"heroName": "Mira"}).json()
     game_id = body["uuid"]
     displayed = body["characterOptionSetId"]
-    rerolled = client.post(f"/api/games/{game_id}/reroll-characters")
-    assert rerolled.status_code == 200
+    selected = client.post(
+        f"/api/games/{game_id}/select-character",
+        json={"index": 0, "optionSetId": displayed},
+    )
+    assert selected.status_code == 200
+    assert selected.json()["characters"] == []
     response = client.post(
         f"/api/games/{game_id}/select-character",
         json={"index": 0, "optionSetId": displayed},
     )
     assert response.status_code == 409
-    assert client.get(f"/api/games/{game_id}").json() == rerolled.json()
+    assert client.get(f"/api/games/{game_id}").json() == selected.json()
     assert client.post(
         f"/api/games/{game_id}/select-character", json={"index": 0}
     ).status_code == 422

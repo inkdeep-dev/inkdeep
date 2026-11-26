@@ -85,7 +85,20 @@ def reroll_characters(
     game_id: UUID,
     service: GameService = Depends(get_game_service),
 ) -> GameStateResponse:
+    # Deprecated: the reroll budget now belongs to failed adventure checks.
+    # The route stays for one release and answers 409.
     return _respond(service, lambda: service.reroll_characters(game_id))
+
+
+@router.post(
+    "/games/{game_id}/reroll-check",
+    response_model=GameStateResponse,
+)
+def reroll_check(
+    game_id: UUID,
+    service: GameService = Depends(get_game_service),
+) -> GameStateResponse:
+    return _respond(service, lambda: service.reroll_check(game_id))
 
 
 @router.post(

@@ -5,6 +5,8 @@ import { statLabel } from '../utils/stats';
 
 interface RollIndicatorProps {
   roll: RollResult;
+  /** The discarded roll, shown as a receipt after a check reroll. */
+  rerolledFrom?: RollResult | null;
   className?: string;
 }
 
@@ -17,7 +19,7 @@ const improvisationFlipped = (roll: RollResult): boolean => {
   return (roll.total >= roll.dc) !== (withoutBonus >= roll.dc);
 };
 
-export const RollIndicator: React.FC<RollIndicatorProps> = ({ roll, className = '' }) => {
+export const RollIndicator: React.FC<RollIndicatorProps> = ({ roll, rerolledFrom = null, className = '' }) => {
   const verdict = rollVerdict(roll);
   const modifier = formatModifier(roll.modifier);
   const hasFlourish = roll.flourish && roll.rolls.length > 1;
@@ -46,12 +48,15 @@ export const RollIndicator: React.FC<RollIndicatorProps> = ({ roll, className = 
       ? `, ${formatModifier(roll.improvisation)} of it from improvisation`
       : '';
   const flipNote = flipped ? ' Improvisation flipped the outcome.' : '';
+  const rerollNote = rerolledFrom
+    ? ` Rerolled from ${rerolledFrom.die} to ${roll.die}.`
+    : '';
   const note = roll.note ? ` ${roll.note}` : '';
 
   return (
     <div
       role="group"
-      aria-label={`Dice roll: ${rollWord}${ability}, ${modifier} modifier${improvisation}, total ${roll.total} against difficulty ${roll.dc}. ${verdict}.${flipNote}${note}`}
+      aria-label={`Dice roll: ${rollWord}${ability}, ${modifier} modifier${improvisation}, total ${roll.total} against difficulty ${roll.dc}. ${verdict}.${flipNote}${rerollNote}${note}`}
       className={`flex items-start gap-3 animate-dice-pop motion-reduce:animate-none ${className}`.trim()}
     >
       <span
@@ -98,6 +103,12 @@ export const RollIndicator: React.FC<RollIndicatorProps> = ({ roll, className = 
       <div aria-hidden="true" className="min-w-0">
         <p className="text-sm font-semibold">{verdict}</p>
         <p className="text-xs opacity-75">{arithmetic}</p>
+
+        {rerolledFrom && (
+          <p data-testid="roll-rerolled" className="mt-1 text-[11px] font-semibold">
+            Rerolled: {rerolledFrom.die} → {roll.die}
+          </p>
+        )}
 
         {(roll.stat || roll.improvisation !== 0 || hasFlourish) && (
           <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-medium uppercase tracking-[0.14em]">

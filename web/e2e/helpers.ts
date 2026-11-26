@@ -75,8 +75,7 @@ export function ownActionInput(page: Page) {
  * Anchored so it does not also match the reroll toast description.
  */
 export function rerollsRemaining(page: Page, count: number) {
-  const plural = count === 1 ? "reroll" : "rerolls";
-  return page.getByText(new RegExp(`^${count} ${plural} remaining$`));
+  return page.locator(`[data-testid="reroll-indicator"][data-remaining="${count}"]`);
 }
 
 export async function gameIdFromSession(page: Page): Promise<string> {

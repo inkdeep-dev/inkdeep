@@ -374,6 +374,34 @@ class Player:
         return self.find_item(identifier) is not None
 
 
+@dataclass
+class PendingCheck:
+    """Pre-resolution state a failed check can be rerolled from.
+
+    The service stores one of these on the resolved event when a check fails.
+    A reroll restores these values, rolls a second time with a new attempt seed,
+    and keeps the second result, so the failed resolution leaves no trace.
+    """
+
+    choice: str
+    stat: Stat | None
+    improvisation: int
+    note: str
+    use_flourish: bool
+    # The encounter before it was resolved: it still holds the proposed reward
+    # and the original options.
+    encounter: "Event"
+    health: int
+    coins: int
+    flair: int
+    flourishes: int
+    inventory: list[Item]
+    history_length: int
+    turn_count: int
+    # The discarded roll, kept for the ``Rerolled: X -> Y`` receipt.
+    roll: RollResult | None = None
+
+
 class Event(ABC):
     """
     Class object holding basic event information.
@@ -409,6 +437,16 @@ class Event(ABC):
         # Prefilled asset-request form when no image matched.  The UI offers
         # it as a one-click link; the server never files anything itself.
         self.image_request_url: str | None = None
+        # Set when the check fails: the prior state a reroll can restore. A
+        # success, or a check already rerolled, leaves this ``None``.
+        self.pending_check: PendingCheck | None = None
+        # 0 for the first resolution, 1 after a reroll. It feeds the d20 seed so
+        # the second roll cannot repeat the first, and caps a check at one
+        # reroll.
+        self.check_attempt: int = 0
+        # The discarded roll when this event is a reroll, for the player's
+        # receipt; ``None`` on a first resolution.
+        self.rerolled_from: RollResult | None = None
 
     def is_suggested_option(self, choice: str) -> bool:
         """True when the choice exactly matches one of the offered options."""
@@ -560,13 +598,16 @@ class Game:
         improvisation: int = 0,
         flourish: bool = False,
         note: str = "",
+        attempt: int = 0,
     ) -> RollResult:
         """Roll for one action against the event's difficulty.
 
         The sub-seed is derived from stable game state, so the same action on the
         same turn always resolves the same way and no generator state has to be
-        persisted. The receipt fields ride along so the UI can explain the
-        modifier, and a Flourish rolls two dice and keeps the better one.
+        persisted. ``attempt`` changes that seed for a reroll, so the second roll
+        cannot repeat the first. The receipt fields ride along so the UI can
+        explain the modifier, and a Flourish rolls two dice and keeps the better
+        one.
         """
         seed = derive_seed(
             self.ensure_rng_seed(),
@@ -574,6 +615,7 @@ class Game:
             self.current_floor,
             self.turn_count,
             event.event_id,
+            int(attempt),
         )
         return RandomEngine(seed).roll_d20(
             modifier=modifier,

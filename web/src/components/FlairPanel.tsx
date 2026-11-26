@@ -16,6 +16,14 @@ interface FlairPanelProps {
   disabled?: boolean;
   onToggleFlourish: () => void;
   theme: GameTheme;
+  /** Positive Flair gained by the latest action, for a floating receipt. */
+  flairGain?: number | null;
+  /** Increments to replay the gain feedback. */
+  flairPulseKey?: number;
+  /** Index of the Flourish pip earned by the latest action. */
+  newFlourishIndex?: number | null;
+  /** Increments to replay the pip highlight. */
+  flourishPulseKey?: number;
   className?: string;
 }
 
@@ -37,6 +45,10 @@ export const FlairPanel: React.FC<FlairPanelProps> = ({
   disabled = false,
   onToggleFlourish,
   theme,
+  flairGain = null,
+  flairPulseKey = 0,
+  newFlourishIndex = null,
+  flourishPulseKey = 0,
   className = '',
 }) => {
   const score = Math.max(0, flair);
@@ -74,9 +86,21 @@ export const FlairPanel: React.FC<FlairPanelProps> = ({
         <p className={`text-[10px] font-medium uppercase tracking-[0.22em] ${theme.accent}`}>
           Flair
         </p>
-        <p className={`text-[11px] tabular-nums ${theme.muted}`}>
-          {score} / {cap}
-        </p>
+        <div className="relative">
+          <p className={`text-[11px] tabular-nums ${theme.muted}`}>
+            {score} / {cap}
+          </p>
+          {flairGain !== null && flairGain > 0 && (
+            <span
+              key={flairPulseKey}
+              aria-hidden="true"
+              data-testid="flair-gain"
+              className={`flair-gain-float pointer-events-none absolute right-0 top-0 text-[11px] font-semibold tabular-nums ${theme.accent}`}
+            >
+              +{flairGain}
+            </span>
+          )}
+        </div>
       </div>
 
       <p className={`mt-1 break-words text-lg leading-tight ${theme.display}`}>
@@ -89,9 +113,12 @@ export const FlairPanel: React.FC<FlairPanelProps> = ({
         aria-valuemin={0}
         aria-valuemax={cap}
         aria-valuenow={meterValue}
-        className={`mt-3 h-1.5 w-full overflow-hidden rounded-full ${theme.progressTrack}`}
+        className={`mt-3 h-1.5 w-full overflow-hidden rounded-full ${
+          flairGain !== null && flairGain > 0 ? 'flair-meter-pulse' : ''
+        } ${theme.progressTrack}`.trim()}
       >
         <div
+          data-testid="flair-fill"
           className={`h-full rounded-full transition-[width] duration-500 ease-out motion-reduce:transition-none ${theme.progressFill}`}
           style={{ width: `${meterPercent}%` }}
         />
@@ -114,12 +141,12 @@ export const FlairPanel: React.FC<FlairPanelProps> = ({
         <div aria-hidden="true" className="mt-2 flex gap-1.5">
           {Array.from({ length: chargeSlots }, (_, index) => (
             <span
-              key={index}
+              key={`${index}-${index === newFlourishIndex ? flourishPulseKey : 0}`}
               data-testid="flourish-pip"
               data-filled={index < held ? 'true' : 'false'}
               className={`h-2 flex-1 rounded-full ${
                 index < held ? theme.progressFill : theme.progressTrack
-              }`}
+              } ${index === newFlourishIndex ? 'flair-pip-earned' : ''}`.trim()}
             />
           ))}
         </div>
