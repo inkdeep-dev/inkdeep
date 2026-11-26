@@ -64,7 +64,7 @@ Settings are read from the environment, with `api/.env` loaded as a fallback sou
 - `GOOGLE_API_KEY`, `GEMINI_MODEL`.
 - `MAX_FLOORS`, `MAX_REROLLS`.
 - `CORS_ORIGINS`.
-- `OPENAI_TIMEOUT` (default 120 seconds) and `OPENAI_MAX_TOKENS` (default 1200).
+- `OPENAI_TIMEOUT` (default 120 seconds) and `OPENAI_MAX_TOKENS` (default 4000). Reasoning models spend part of that cap on hidden reasoning, so leave room for the reply as well.
 
 Without either provider key, the API returns `503`.
 

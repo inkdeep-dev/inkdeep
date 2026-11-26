@@ -42,24 +42,61 @@ def _ready_game(service: GameService, seed: int | None = None) -> Game:
     return game
 
 
-def _failing_seed(game: Game) -> int:
+def _roll_modifier(service: GameService, game: Game, choice: str) -> int:
+    """Mirror the modifier ``make_choice`` will use for this exact choice.
+
+    Free text adds the assessment's improvisation bonus, so seed searches that
+    ignored it could pick a seed whose verdict the real action no longer gets.
+    """
+    event = game.current_event
+    assert event is not None
+    character = game.player.player_character
+    assert character is not None
+    scenario = game.scenario
+    assert scenario is not None
+    stat = event.stat_for_option(choice)
+    if stat is not None:
+        return character.modifier(stat)
+    assessment = service.dungeon_master.assess_improvisation(
+        scenario=scenario,
+        character=character,
+        event=event,
+        player_prompt=choice,
+        items=list(game.player.inventory),
+        history=game.event_history,
+    )
+    stat = assessment.stat or event.primary_stat
+    base = character.modifier(stat) if stat is not None else 0
+    return base + assessment.improvisation
+
+
+def _failing_seed(
+    service: GameService, game: Game, choice: str = "Cross the bridge"
+) -> int:
     """Find a seed whose first roll fails, so the fake model proposes damage."""
     event = game.current_event
     assert event is not None
+    modifier = _roll_modifier(service, game, choice)
     for seed in range(2000):
         game.rng_seed = seed
-        if not game.action_roll(event).success:
+        if not game.action_roll(event, modifier=modifier).success:
             return seed
     raise AssertionError("no seed produced a failed roll")
 
 
-def _seed_for_verdict(game: Game, verdict: str) -> int:
+def _seed_for_verdict(
+    service: GameService,
+    game: Game,
+    verdict: str,
+    choice: str = "Cross the bridge",
+) -> int:
     """Find a seed whose first roll produces the wanted verdict."""
     event = game.current_event
     assert event is not None
+    modifier = _roll_modifier(service, game, choice)
     for seed in range(4000):
         game.rng_seed = seed
-        if game.action_roll(event).verdict == verdict:
+        if game.action_roll(event, modifier=modifier).verdict == verdict:
             return seed
     raise AssertionError(f"no seed produced a {verdict} roll")
 
@@ -67,7 +104,7 @@ def _seed_for_verdict(game: Game, verdict: str) -> int:
 def _defeated_game(service: GameService, fake_model: FakeModel) -> Game:
     fake_model.damage = MAX_DAMAGE_PER_EVENT
     game = _ready_game(service)
-    game.rng_seed = _failing_seed(game)
+    game.rng_seed = _failing_seed(service, game)
     game.player.health = 1
     service.repository.save_game(game)
     service.make_choice(game.game_id, "Cross the bridge")
@@ -138,7 +175,7 @@ def test_make_choice_applies_clamped_damage(
 ) -> None:
     fake_model.damage = 99
     game = _ready_game(game_service)
-    game.rng_seed = _failing_seed(game)
+    game.rng_seed = _failing_seed(game_service, game)
     before = game.player.health
     assert before is not None
 
@@ -156,7 +193,7 @@ def test_damage_can_reach_zero_and_end_the_game(
 ) -> None:
     fake_model.damage = MAX_DAMAGE_PER_EVENT
     game = _ready_game(game_service)
-    game.rng_seed = _failing_seed(game)
+    game.rng_seed = _failing_seed(game_service, game)
     game.player.health = 1
     game_service.repository.save_game(game)
 
@@ -301,7 +338,7 @@ def test_damage_floor_follows_the_verdict() -> None:
 def test_success_never_costs_health(game_service: GameService, fake_model: FakeModel) -> None:
     fake_model.damage = MAX_DAMAGE_PER_EVENT
     game = _ready_game(game_service)
-    game.rng_seed = _seed_for_verdict(game, "success")
+    game.rng_seed = _seed_for_verdict(game_service, game, "success")
     before = game.player.health
     assert before is not None
 
@@ -341,7 +378,7 @@ def test_plain_failure_costs_the_floor_whatever_the_model_proposes(
 ) -> None:
     fake_model.damage = 0
     game = _ready_game(game_service)
-    game.rng_seed = _seed_for_verdict(game, "failure")
+    game.rng_seed = _seed_for_verdict(game_service, game, "failure")
     before = game.player.health
     assert before is not None
 
@@ -359,7 +396,7 @@ def test_critical_failure_costs_more_than_a_plain_failure(
 ) -> None:
     fake_model.damage = 0
     game = _ready_game(game_service)
-    game.rng_seed = _seed_for_verdict(game, "critical failure")
+    game.rng_seed = _seed_for_verdict(game_service, game, "critical failure")
     before = game.player.health
     assert before is not None
 
@@ -379,7 +416,7 @@ def test_a_higher_proposal_still_fits_the_per_event_cap(
 ) -> None:
     fake_model.damage = 99
     game = _ready_game(game_service)
-    game.rng_seed = _seed_for_verdict(game, "failure")
+    game.rng_seed = _seed_for_verdict(game_service, game, "failure")
     before = game.player.health
     assert before is not None
 
@@ -395,7 +432,7 @@ def test_critical_failure_cannot_kill_a_full_health_hero(
 ) -> None:
     fake_model.damage = MAX_DAMAGE_PER_EVENT
     game = _ready_game(game_service)
-    game.rng_seed = _seed_for_verdict(game, "critical failure")
+    game.rng_seed = _seed_for_verdict(game_service, game, "critical failure")
     assert game.player.health == game.max_health
 
     game_service.make_choice(game.game_id, "Cross the bridge")
@@ -410,7 +447,7 @@ def test_damage_is_applied_before_defeat_is_decided(
 ) -> None:
     fake_model.damage = 0
     game = _ready_game(game_service)
-    game.rng_seed = _seed_for_verdict(game, "failure")
+    game.rng_seed = _seed_for_verdict(game_service, game, "failure")
     game.player.health = 1
     game_service.repository.save_game(game)
 
@@ -436,7 +473,7 @@ def test_next_encounter_prompt_carries_the_previous_action(
     game_service: GameService, fake_model: FakeModel
 ) -> None:
     game = _ready_game(game_service)
-    game.rng_seed = _seed_for_verdict(game, "success")
+    game.rng_seed = _seed_for_verdict(game_service, game, "success")
     game_service.make_choice(game.game_id, "Cross the bridge")
 
     game_service.next_floor(game.game_id)
@@ -451,7 +488,7 @@ def test_resolution_prompt_carries_the_previous_action(
     game_service: GameService, fake_model: FakeModel
 ) -> None:
     game = _ready_game(game_service)
-    game.rng_seed = _seed_for_verdict(game, "success")
+    game.rng_seed = _seed_for_verdict(game_service, game, "success")
     game_service.make_choice(game.game_id, "Cross the bridge")
     game_service.next_floor(game.game_id)
     fake_model.calls.clear()

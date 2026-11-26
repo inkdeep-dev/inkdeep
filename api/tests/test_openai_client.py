@@ -8,10 +8,12 @@ import pytest
 from agent.clients import (
     ModelAuthenticationError,
     ModelConfigurationError,
+    ModelEmptyResponseError,
     ModelProviderError,
     ModelTransportError,
     OpenAIClient,
 )
+from agent.settings import DEFAULT_OPENAI_MAX_TOKENS
 
 
 def _response(body: dict) -> MagicMock:
@@ -41,6 +43,7 @@ def test_openai_client_sends_chat_completion(mock_urlopen: MagicMock) -> None:
     assert request.get_header("Authorization") == "Bearer secret"
     payload = json.loads(request.data)
     assert payload["model"] == "test-model"
+    assert payload["max_tokens"] == DEFAULT_OPENAI_MAX_TOKENS
     assert payload["messages"][0]["role"] == "system"
     assert payload["messages"][1] == {
         "role": "user",
@@ -95,11 +98,24 @@ def test_openai_client_reports_network_errors(mock_urlopen: MagicMock) -> None:
 @patch("agent.clients.build_opener")
 def test_openai_client_rejects_empty_content(mock_urlopen: MagicMock) -> None:
     mock_urlopen.return_value.open.return_value = _response(
-        {"choices": [{"message": {"content": " "}}]}
+        {"choices": [{"message": {"content": " "}, "finish_reason": "length"}]}
     )
     client = OpenAIClient(api_key="secret")
 
-    with pytest.raises(ModelProviderError, match="empty response"):
+    with pytest.raises(ModelEmptyResponseError, match="finish_reason='length'"):
+        client.get_response("Describe a tower.")
+
+
+@patch("agent.clients.build_opener")
+def test_openai_client_rejects_empty_content_without_finish_reason(
+    mock_urlopen: MagicMock,
+) -> None:
+    mock_urlopen.return_value.open.return_value = _response(
+        {"choices": [{"message": {"content": ""}}]}
+    )
+    client = OpenAIClient(api_key="secret")
+
+    with pytest.raises(ModelEmptyResponseError, match="empty response$"):
         client.get_response("Describe a tower.")
 
 

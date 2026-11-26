@@ -98,7 +98,7 @@ export async function createGame(
   await page.goto("/");
 
   await expect(page.getByRole("heading", { name: "INKDEEP" })).toBeVisible();
-  await page.getByRole("button", { name: "Start Your Adventure" }).click();
+  await page.getByRole("button", { name: "Enter the dungeon" }).click();
 
   await expect(page.getByRole("heading", { name: "Prepare Your Journey" })).toBeVisible();
   await page.getByLabel("Hero Name").fill(heroName);

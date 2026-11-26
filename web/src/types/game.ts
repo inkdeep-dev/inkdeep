@@ -46,6 +46,15 @@ export interface RollResult {
   dc: number;
   success: boolean;
   critical: boolean;
+  /** The ability the action tested, or null when the scene named none. */
+  stat: Stat | null;
+  /** The part of the modifier the model awarded for improvisation, in -2..2. */
+  improvisation: number;
+  /** Every die rolled; two entries when a Flourish granted advantage. */
+  rolls: number[];
+  flourish: boolean;
+  /** The model's one-line note on the action's coherence or cleverness. */
+  note: string;
 }
 
 export interface GameState {
@@ -60,6 +69,16 @@ export interface GameState {
   maxHealth?: number;
   isGameOver?: boolean;
   shop?: ShopItem[];
+  /** Improvisation score banked across the run. */
+  flair?: number;
+  maxFlair?: number;
+  /** Flair needed for each Flourish charge. */
+  flairPerFlourish?: number;
+  /** Unspent Flourish charges, each buying advantage on one roll. */
+  flourishes?: number;
+  maxFlourishes?: number;
+  /** The legend title earned by the run's Flair, set when the run ends. */
+  epilogueTitle?: string | null;
   maxRerolls: number;
   currentRerolls: number;
   scenarioOptionSetId: string;
@@ -107,7 +126,7 @@ export interface GameContextType {
   setGameState: (state: GameState) => void;
   rerollCharacters: () => Promise<void>;
   selectCharacter: (index: number) => Promise<void>;
-  makeChoice: (choice: string) => Promise<boolean>;
+  makeChoice: (choice: string, useFlourish?: boolean) => Promise<boolean>;
   nextFloor: () => Promise<boolean>;
   /** Buy a catalog item by its id; resolves false when the purchase is rejected. */
   purchaseItem: (itemId: string) => Promise<boolean>;

@@ -4,7 +4,7 @@ test("landing page and deterministic API are available", async ({ page, request 
   await page.goto("/");
 
   await expect(page.getByRole("heading", { name: "INKDEEP" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Start Your Adventure" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Enter the dungeon" })).toBeVisible();
 
   const health = await request.get("http://127.0.0.1:8000/health");
   expect(health.ok()).toBe(true);

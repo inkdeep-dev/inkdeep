@@ -132,6 +132,27 @@ _VERDICT_PATTERN = re.compile(
     r"Dice:[^\n]*?:\s*(critical success|critical failure|success|failure)\."
 )
 _PLAYER_ACTION_PATTERN = re.compile(r"<player_action>(.*?)</player_action>", re.DOTALL)
+_ENCOUNTER_PATTERN = re.compile(r"^Encounter:\s*(.+)$", re.MULTILINE)
+_PRIMARY_STAT_PATTERN = re.compile(r"Primary ability:\s*(\w+)")
+# Phrases no assessment should reward: the player is narrating a win or treating
+# the world as a menu rather than acting inside it.
+_GAMEY_PHRASES = (
+    "i win",
+    "instant win",
+    "auto-succeed",
+    "auto succeed",
+    "god mode",
+    "skip the encounter",
+    "i kill everything",
+)
+_VAGUE_ACTIONS = {
+    "something",
+    "anything",
+    "whatever",
+    "idk",
+    "do something",
+    "try something",
+}
 
 
 class FakeModel(ModelClient):
@@ -179,6 +200,8 @@ class FakeModel(ModelClient):
             return self._json_object(self._encounter(prompt).payload())
         if "generate a bizarre or dramatic event" in lowered:
             return ENCOUNTERS[1].description
+        if "assess the player's free-text action" in lowered:
+            return self._json_object(self._assessment(prompt))
         if "resolve the player's action" in lowered:
             return self._json_object(self._resolution(prompt))
         if "describe the empty place" in lowered:
@@ -206,6 +229,71 @@ class FakeModel(ModelClient):
         match = _FLOOR_PATTERN.search(prompt)
         floor = int(match.group(1)) if match else 1
         return ENCOUNTERS[(floor - 1) % len(ENCOUNTERS)]
+
+    def _assessment(self, prompt: str) -> dict[str, object]:
+        """Score a free-text action with a transparent, repeatable heuristic.
+
+        The real model judges fit; the fake only needs to exercise the contract,
+        so scene words stand in for specificity and gamey phrasing is punished.
+        """
+        action = (self._player_action(prompt) or "").strip()
+        lowered_action = action.casefold()
+        stat = self._primary_stat(prompt)
+
+        if any(phrase in lowered_action for phrase in _GAMEY_PHRASES):
+            return {
+                "stat": stat,
+                "improvisation": -2,
+                "note": "The dungeon isn't buying what you're selling.",
+            }
+        words = action.split()
+        if not words or lowered_action in _VAGUE_ACTIONS or len(words) < 2:
+            return {
+                "stat": stat,
+                "improvisation": -1,
+                "note": "That's a shrug in verb form.",
+            }
+
+        encounter = self._encounter_text(prompt)
+        action_words = {
+            word.strip(".,!?;:'\"()").casefold()
+            for word in words
+            if len(word.strip(".,!?;:'\"()")) >= 4
+        }
+        overlap = len(action_words & encounter)
+        if overlap >= 2 and len(words) >= 8:
+            return {
+                "stat": stat,
+                "improvisation": 2,
+                "note": "Genuinely clever. The dungeon is taking notes.",
+            }
+        if overlap:
+            return {
+                "stat": stat,
+                "improvisation": 1,
+                "note": "Works with the scene, not against it.",
+            }
+        return {
+            "stat": stat,
+            "improvisation": 0,
+            "note": "Sensible, competent, and completely unmemorable.",
+        }
+
+    @staticmethod
+    def _encounter_text(prompt: str) -> set[str]:
+        match = _ENCOUNTER_PATTERN.search(prompt)
+        if not match:
+            return set()
+        return {
+            word.strip(".,!?;:'\"(){}[]").casefold()
+            for word in match.group(1).split()
+            if len(word.strip(".,!?;:'\"(){}[]")) >= 4
+        }
+
+    @staticmethod
+    def _primary_stat(prompt: str) -> str | None:
+        match = _PRIMARY_STAT_PATTERN.search(prompt)
+        return match.group(1).lower() if match else None
 
     def _resolution(self, prompt: str) -> dict[str, object]:
         """Narrate the dice verdict and never propose damage on a success."""

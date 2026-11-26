@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useGame } from '../../contexts/GameContext';
 import { CoinIndicator } from '../CoinIndicator';
+import { FlairPanel } from '../FlairPanel';
 import { HealthIndicator } from '../HealthIndicator';
 import { ItemAutocompleteInput } from '../ItemAutocompleteInput';
 import { RollIndicator } from '../RollIndicator';
@@ -14,6 +15,7 @@ import { StartOverButton } from '../StartOverButton';
 import { HeroSheet } from '../HeroSheet';
 import { SceneBackground } from '../SceneBackground';
 import { staticScreenArt } from '../../utils/staticScreenArt';
+import { flairTitle } from '../../utils/flair';
 import { gameTheme } from '../../theme/gameTheme';
 
 /**
@@ -41,6 +43,8 @@ export const AdventureScreen: React.FC = () => {
   } = useGame();
   const [textInput, setTextInput] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // A Flourish is readied in the right rail, then spent by the next action.
+  const [flourishArmed, setFlourishArmed] = useState(false);
   // Which suggestion, if any, is currently being resolved. The custom action
   // leaves this null and reports progress through the Act button instead.
   const [pendingOption, setPendingOption] = useState<number | null>(null);
@@ -70,6 +74,15 @@ export const AdventureScreen: React.FC = () => {
   const floorCount = Math.max(1, gameState.maxFloors);
   const healthNow = gameState.health ?? 0;
   const healthMax = gameState.maxHealth ?? 0;
+  const flair = gameState.flair ?? 0;
+  const maxFlair = gameState.maxFlair ?? 30;
+  const flairPerFlourish = gameState.flairPerFlourish ?? 5;
+  const flourishes = gameState.flourishes ?? 0;
+  const maxFlourishes = gameState.maxFlourishes ?? 2;
+  const canSpendFlourish =
+    !isComplete && !gameState.encounterResolved && flourishes > 0;
+  const isFlourishArmed = flourishArmed && canSpendFlourish;
+  const epilogueTitle = gameState.epilogueTitle ?? flairTitle(flair);
   // Below roughly a third, the readout switches to the warning tone so a
   // dangerous run is visible at a glance instead of only by reading numbers.
   const isHealthLow = healthMax > 0 && healthNow / healthMax <= 0.34;
@@ -84,6 +97,7 @@ export const AdventureScreen: React.FC = () => {
     },
     { label: 'Health', value: `${gameState.health ?? 0} / ${gameState.maxHealth ?? 0}` },
     { label: 'Coins', value: `${gameState.coins ?? 0}` },
+    { label: 'Flair', value: `${flair}` },
     { label: 'Items', value: `${inventory.length}` },
   ];
 
@@ -110,9 +124,10 @@ export const AdventureScreen: React.FC = () => {
     setIsSubmitting(true);
     setPendingOption(optionIndex);
     try {
-      const succeeded = await makeChoice(trimmed);
+      const succeeded = await makeChoice(trimmed, isFlourishArmed);
       if (succeeded) {
         setTextInput('');
+        setFlourishArmed(false);
       }
     } finally {
       setIsSubmitting(false);
@@ -147,9 +162,9 @@ export const AdventureScreen: React.FC = () => {
         imageAlt={epilogueArt?.alt ?? gameState.encounterImageAlt}
         mode={gameMode}
       />
-      <div className="relative z-10 mx-auto grid max-w-6xl gap-3 sm:gap-6 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start">
-        <div className="flex flex-wrap items-center justify-between gap-2 lg:col-span-2 lg:grid lg:grid-cols-[18rem_minmax(0,1fr)]">
-          <div className={`flex items-stretch overflow-hidden rounded-sm lg:w-full ${classes.hud}`}>
+      <div className="relative z-10 mx-auto grid max-w-6xl gap-3 sm:gap-6 lg:grid-cols-[16rem_minmax(0,1fr)_14rem] lg:items-start xl:grid-cols-[18rem_minmax(0,1fr)_16rem]">
+        <div className="flex flex-wrap items-center justify-between gap-2 lg:col-span-3 lg:grid lg:grid-cols-[16rem_minmax(0,1fr)_14rem] xl:grid-cols-[18rem_minmax(0,1fr)_16rem]">
+          <div className={`flex items-stretch overflow-hidden rounded-sm lg:col-span-2 lg:w-full ${classes.hud}`}>
             <CoinIndicator
               coins={gameState.coins ?? 0}
               className={`${classes.text} flex-1 justify-center`}
@@ -180,7 +195,7 @@ export const AdventureScreen: React.FC = () => {
               errorClassName={classes.error}
             />
           </div>
-          <div className="lg:justify-self-end">
+          <div className="lg:col-start-3 lg:justify-self-end">
             <StartOverButton appearance="minimal" />
           </div>
         </div>
@@ -213,7 +228,25 @@ export const AdventureScreen: React.FC = () => {
           />
         </aside>
 
-        <div className="min-w-0 space-y-4 sm:space-y-6 lg:col-start-2 lg:row-start-2">
+        <aside
+          aria-label="Flair and flourishes"
+          className="order-3 min-w-0 lg:order-none lg:col-start-3 lg:row-start-2 lg:sticky lg:top-4"
+        >
+          <FlairPanel
+            flair={flair}
+            maxFlair={maxFlair}
+            flairPerFlourish={flairPerFlourish}
+            flourishes={flourishes}
+            maxFlourishes={maxFlourishes}
+            armed={isFlourishArmed}
+            canSpend={canSpendFlourish}
+            disabled={isSubmitting || isRateLimited}
+            onToggleFlourish={() => setFlourishArmed((armed) => !armed)}
+            theme={classes}
+          />
+        </aside>
+
+        <div className="order-2 min-w-0 space-y-4 sm:space-y-6 lg:order-none lg:col-start-2 lg:row-start-2">
           <header className="min-w-0 motion-reduce:animate-none animate-fade-in">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div className="min-w-0 text-left">
@@ -329,6 +362,14 @@ export const AdventureScreen: React.FC = () => {
                     >
                       Adventure Complete!
                     </h3>
+                    {epilogueTitle && (
+                      <p
+                        data-testid="epilogue-title"
+                        className={`text-base ${classes.display} ${classes.accent}`}
+                      >
+                        {epilogueTitle}
+                      </p>
+                    )}
                   </div>
 
                   <p
@@ -337,7 +378,7 @@ export const AdventureScreen: React.FC = () => {
                     {completionSummary}
                   </p>
 
-                  <dl className="mx-auto grid max-w-md grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+                  <dl className="mx-auto grid max-w-md grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-5">
                     {summary.map(({ label, value }) => (
                       <div key={label} className="min-w-0">
                         <dt
@@ -415,6 +456,15 @@ export const AdventureScreen: React.FC = () => {
                   <span role="status" className="sr-only">
                     {isSubmitting ? 'Resolving your action…' : ''}
                   </span>
+
+                  {isFlourishArmed && (
+                    <p
+                      role="status"
+                      className={`rounded-sm border px-3 py-2 text-[11px] font-medium uppercase tracking-[0.14em] ${classes.notice}`}
+                    >
+                      Flourish armed — this action rolls 2d20 and keeps the best.
+                    </p>
+                  )}
 
                   {hasOptions && (
                     <div className="space-y-3">
@@ -511,7 +561,7 @@ export const AdventureScreen: React.FC = () => {
                             className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
                           />
                         )}
-                        {isRateLimited ? 'Please wait...' : isSubmitting ? 'Resolving...' : 'Act'}
+                        {isRateLimited ? 'Please wait...' : isSubmitting ? 'Resolving...' : isFlourishArmed ? 'Act with Flair' : 'Act'}
                       </Button>
                     </div>
                   </div>

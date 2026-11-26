@@ -219,7 +219,7 @@ def test_suggested_option_applies_the_stat_modifier() -> None:
     assert roll.modifier == stat_modifier(offered[index]["dexterity"])
 
 
-def test_free_text_action_rolls_without_a_modifier() -> None:
+def test_free_text_action_rolls_with_an_assessed_modifier() -> None:
     service = _service()
     game = _ready_game(service)
 
@@ -227,7 +227,11 @@ def test_free_text_action_rolls_without_a_modifier() -> None:
 
     roll = _current_event(resolved).roll
     assert roll is not None
-    assert roll.modifier == 0
+    # Free text is assessed instead of rolling flat; the bonus stays bounded
+    # and comes entirely from the improvisation score when no ability applies.
+    assert -2 <= roll.improvisation <= 2
+    assert roll.modifier == roll.improvisation
+    assert roll.note
 
 
 def test_snapshot_exposes_selected_stats_and_option_stats() -> None:

@@ -16,7 +16,7 @@ from agent.prompts import (
     EPILOGUE_GENERATION,
     EVENT_GENERATION_JSON,
 )
-from agent.settings import Settings
+from agent.settings import DEFAULT_OPENAI_MAX_TOKENS, Settings
 from game.core import MAX_DAMAGE_PER_EVENT, STATS
 
 
@@ -26,7 +26,7 @@ def make_settings(**overrides) -> Settings:
         "openai_model": "gpt-4o-mini",
         "openai_api_key": None,
         "openai_timeout": 120,
-        "openai_max_tokens": 1200,
+        "openai_max_tokens": DEFAULT_OPENAI_MAX_TOKENS,
         "google_api_key": None,
         "cors_origins": ["http://localhost:8080"],
         "max_floors": 15,

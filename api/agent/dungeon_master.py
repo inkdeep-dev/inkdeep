@@ -3,13 +3,21 @@ import re
 from collections.abc import Callable
 from typing import TypeVar
 
-from agent.clients import ModelClient, ModelClientError, ModelResponseError
+from agent.clients import (
+    ModelClient,
+    ModelClientError,
+    ModelEmptyResponseError,
+    ModelResponseError,
+)
 from agent.parsing import (
+    ParsedAssessment,
     ParsedReward,
+    parse_action_assessment,
     parse_event,
     parse_resolution_detail,
 )
 from agent.prompts import (
+    ACTION_ASSESSMENT,
     ACTION_RESOLUTION,
     DETERMINE_EVENT_OUTCOME,
     DETERMINE_EVENT_SUCCESS,
@@ -69,23 +77,45 @@ class DungeonMaster:
         self.model = model
 
     def _call_model(self, prompt: str, *, phase: str, attempt: int = 1) -> str:
-        try:
-            check_generation_budget()
-            reserve_model_call()
-            response = self.model.get_response(prompt)
-            check_generation_budget()
-            return response
-        except ModelClientError as exc:
-            self.logger.error(
-                "Model request failed",
-                extra={
+        # Providers can return an empty completion when reasoning or output
+        # hits the token budget. Retry once before failing the whole turn.
+        retried = False
+        while True:
+            try:
+                check_generation_budget()
+                reserve_model_call()
+                response = self.model.get_response(prompt)
+                check_generation_budget()
+                return response
+            except ModelEmptyResponseError as exc:
+                details = {
                     "request_id": request_id.get(),
                     "phase": phase,
                     "attempt": attempt,
+                    "retried": retried,
                     "error_class": type(exc).__name__,
-                },
-            )
-            raise
+                }
+                if retried:
+                    self.logger.error(
+                        "Model returned an empty response", extra=details
+                    )
+                    raise
+                retried = True
+                self.logger.warning(
+                    "Model returned an empty response; retrying once",
+                    extra=details,
+                )
+            except ModelClientError as exc:
+                self.logger.error(
+                    "Model request failed",
+                    extra={
+                        "request_id": request_id.get(),
+                        "phase": phase,
+                        "attempt": attempt,
+                        "error_class": type(exc).__name__,
+                    },
+                )
+                raise
 
     def _generate_parsed(
         self,
@@ -281,6 +311,49 @@ class DungeonMaster:
         return (
             f"\nInventory:\n{INVENTORY_OWNERSHIP_RULES}\n" + "\n".join(lines)
         )
+
+    def assess_improvisation(
+        self,
+        scenario: Scenario,
+        character: Character,
+        event: Event,
+        player_prompt: str,
+        items: list[Item] | None = None,
+        history: list[Event] | None = None,
+    ) -> ParsedAssessment:
+        """Judge how well a free-text action fits, before the dice are rolled.
+
+        The result is advisory and bounded: a small modifier at most, never a
+        verdict. There is no repair call for this phase; a malformed reply rolls
+        neutral so an unparseable note cannot cost the player their turn.
+        """
+        stat_note = (
+            f"\nPrimary ability: {event.primary_stat}" if event.primary_stat else ""
+        )
+        prompt = guard_prompt(
+            ACTION_ASSESSMENT
+            + f"\nScenario: {untrusted_block('scenario', scenario.scenario_description)}"
+            + f"\nHero: {untrusted_block('hero', character.character_description)}"
+            + f"\nEncounter: {untrusted_block('encounter', event.event_description)}"
+            + f"\nEncounter type: {event.event_type}"
+            + stat_note
+            + self._inventory_text(items)
+            + self._event_history_text(history)
+            + f"\nPlayer Action: {untrusted_block('player_action', player_prompt)}"
+        )
+        response = self._call_model(prompt, phase="action assessment")
+        try:
+            return parse_action_assessment(response)
+        except ValueError as exc:
+            self.logger.warning(
+                "Assessment failed validation; rolling neutral",
+                extra={
+                    "request_id": request_id.get(),
+                    "phase": "action assessment",
+                    "error_class": type(exc).__name__,
+                },
+            )
+            return ParsedAssessment(stat=None, improvisation=0)
 
     def resolve_action(
         self,

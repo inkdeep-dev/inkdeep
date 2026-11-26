@@ -33,11 +33,11 @@ export const LandingScreen: React.FC = () => {
           </h1>
           <span aria-hidden="true" className={`mx-auto block h-px w-16 ${classes.rule}`} />
           <p className={`text-lg leading-snug md:text-xl ${classes.muted}`}>
-            The First Fully Auto-Generated Dungeon Crawler
+            The dungeon writes back.
           </p>
           <p className={`mx-auto max-w-xl text-sm leading-relaxed md:text-base ${classes.muted}`}>
-            Embark on an endless adventure where every story, character, and encounter is uniquely
-            crafted by artificial intelligence. No two journeys are ever the same.
+            Pick a hero, then type what you do. The dice decide how it lands. Rooms are invented as
+            you reach them, and the dungeon master comments on your choices.
           </p>
         </div>
 
@@ -46,7 +46,7 @@ export const LandingScreen: React.FC = () => {
             onClick={() => setCurrentScreen('setup')}
             className={`group/cta h-auto justify-center gap-3 rounded-sm border bg-transparent px-10 py-4 text-[12px] font-medium uppercase tracking-[0.18em] transition-[background-color,border-color,color,transform] duration-200 ease-out active:duration-75 motion-reduce:transition-none ${classes.cta}`}
           >
-            Start Your Adventure
+            Enter the dungeon
             <span
               aria-hidden="true"
               className="transition-transform duration-200 motion-reduce:transition-none [@media(hover:hover)]:group-hover/cta:translate-x-0.5 group-focus-visible/cta:translate-x-1"
@@ -57,7 +57,7 @@ export const LandingScreen: React.FC = () => {
         </div>
 
         <p className={`text-[10px] uppercase tracking-[0.26em] ${classes.muted}`}>
-          Powered by Advanced AI • Infinite Possibilities
+          Fantasy or funny. Improvising helps.
         </p>
       </div>
     </div>

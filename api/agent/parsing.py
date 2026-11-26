@@ -1,4 +1,5 @@
 import json
+import math
 import re
 from dataclasses import dataclass
 from typing import Any
@@ -9,6 +10,11 @@ from game.randomness import Rarity, parse_rarity
 # Loot text comes from the model, so it is bounded before it enters game state.
 MAX_ITEM_NAME_LENGTH = 60
 MAX_ITEM_DESCRIPTION_LENGTH = 200
+
+# The improvisation bonus is deliberately small: the d20 still decides success.
+MIN_IMPROVISATION = -2
+MAX_IMPROVISATION = 2
+MAX_ASSESSMENT_NOTE_LENGTH = 80
 
 REWARD_KEYS: tuple[str, ...] = ("reward", "item_reward", "itemReward", "item")
 
@@ -240,3 +246,55 @@ def parse_resolution(text: str) -> tuple[bool, str]:
     """Parse a resolution response into its verdict and narrative."""
     parsed = parse_resolution_detail(text)
     return parsed.success, parsed.outcome
+
+
+@dataclass(frozen=True)
+class ParsedAssessment:
+    """A bounded pre-roll judgment of how well a free-text action fits."""
+
+    stat: Stat | None
+    improvisation: int
+    note: str = ""
+
+
+def _coerce_improvisation(value: object) -> int | None:
+    """Read an improvisation score, clamping it to the supported range."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        number = float(value)
+    elif isinstance(value, str):
+        try:
+            number = float(value.strip())
+        except ValueError:
+            return None
+    else:
+        return None
+    if not math.isfinite(number):
+        return None
+    return max(MIN_IMPROVISATION, min(MAX_IMPROVISATION, int(round(number))))
+
+
+def parse_action_assessment(text: str) -> ParsedAssessment:
+    """Parse the advisory assessment that feeds the improvisation bonus.
+
+    The call is advisory, so this is strict only about the score: anything else
+    that is malformed degrades to no ability and no note rather than failing
+    the turn.
+    """
+    data = extract_json(text)
+    if not isinstance(data, dict):
+        raise ValueError("Assessment response must be a JSON object")
+    score = _coerce_improvisation(
+        data.get("improvisation", data.get("bonus", data.get("flair")))
+    )
+    if score is None:
+        raise ValueError("Assessment response must contain an improvisation score")
+
+    raw_stat = data.get("stat", data.get("ability"))
+    stat = coerce_stat(raw_stat) if isinstance(raw_stat, str) else None
+    raw_note = data.get("note", data.get("reason"))
+    note = ""
+    if isinstance(raw_note, str):
+        note = " ".join(raw_note.split())[:MAX_ASSESSMENT_NOTE_LENGTH].strip()
+    return ParsedAssessment(stat=stat, improvisation=score, note=note)

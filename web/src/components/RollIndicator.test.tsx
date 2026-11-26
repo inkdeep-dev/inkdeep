@@ -12,6 +12,11 @@ const roll = (overrides: Partial<RollResult> = {}): RollResult => ({
   dc: 12,
   success: true,
   critical: false,
+  stat: null,
+  improvisation: 0,
+  rolls: [14],
+  flourish: false,
+  note: "",
   ...overrides,
 });
 
@@ -57,5 +62,90 @@ describe("RollIndicator", () => {
     );
 
     expect(screen.getByText("d20 14 −1 = 13 vs DC 12")).toBeInTheDocument();
+  });
+
+  it("shows the ability and the improvisation bonus behind a free-text roll", () => {
+    render(
+      <RollIndicator
+        roll={roll({
+          die: 11,
+          modifier: 2,
+          total: 13,
+          stat: "dexterity",
+          improvisation: 2,
+          note: "Clever and rooted in the scene.",
+        })}
+      />,
+    );
+
+    expect(screen.getByTestId("roll-stat")).toHaveTextContent("Dexterity");
+    expect(screen.getByTestId("roll-improvisation")).toHaveTextContent(
+      "Improvised +2",
+    );
+    expect(screen.getByTestId("roll-note")).toHaveTextContent(
+      "Clever and rooted in the scene.",
+    );
+    expect(screen.getByTestId("roll-flip")).toHaveTextContent(
+      "Improvisation flipped this roll.",
+    );
+  });
+
+  it("splits the ability modifier from the improvisation bonus", () => {
+    render(
+      <RollIndicator
+        roll={roll({
+          die: 9,
+          modifier: 5,
+          total: 14,
+          dc: 12,
+          stat: "wisdom",
+          improvisation: 2,
+        })}
+      />,
+    );
+
+    expect(
+      screen.getByText("d20 9 +3 +2 improv = 14 vs DC 12"),
+    ).toBeInTheDocument();
+  });
+
+  it("does not credit natural 1s and 20s to improvisation", () => {
+    render(
+      <RollIndicator
+        roll={roll({
+          die: 20,
+          modifier: 2,
+          total: 22,
+          dc: 25,
+          improvisation: 4,
+          success: true,
+          critical: true,
+        })}
+      />,
+    );
+
+    expect(screen.queryByTestId("roll-flip")).not.toBeInTheDocument();
+  });
+
+  it("shows both dice and the kept die for a Flourish", () => {
+    render(
+      <RollIndicator
+        roll={roll({
+          die: 17,
+          modifier: 2,
+          total: 19,
+          rolls: [4, 17],
+          flourish: true,
+        })}
+      />,
+    );
+
+    expect(screen.getByText("2d20 4, 17 keep 17 +2 = 19 vs DC 12")).toBeInTheDocument();
+    expect(screen.getByTestId("roll-flourish")).toHaveTextContent("Flourish");
+    expect(
+      screen.getByRole("group", {
+        name: "Dice roll: 2d20 rolled 4 and 17, kept 17, +2 modifier, total 19 against difficulty 12. Success.",
+      }),
+    ).toBeInTheDocument();
   });
 });

@@ -90,6 +90,8 @@ def _player_to_dict(player: Player) -> dict[str, Any]:
         "inventory": [_item_to_dict(item) for item in player.inventory],
         "coins": player.coins,
         "health": player.health,
+        "flair": player.flair,
+        "flourishes": player.flourishes,
     }
 
 
@@ -112,6 +114,9 @@ def _player_from_dict(data: dict[str, Any]) -> Player:
             if data.get("health") is not None
             else None
         ),
+        # Flair and Flourishes are newer still; a legacy hero starts at zero.
+        flair=max(0, int(data.get("flair", 0) or 0)),
+        flourishes=max(0, int(data.get("flourishes", 0) or 0)),
     )
 
 
@@ -183,6 +188,14 @@ def _roll_from_dict(data: dict[str, Any] | None) -> RollResult | None:
         dc=int(data["dc"]),
         success=bool(data["success"]),
         critical=bool(data.get("critical", False)),
+        # Added with the improvisation receipt; legacy rolls load without them.
+        stat=coerce_stat(data.get("stat")),
+        improvisation=max(-2, min(2, int(data.get("improvisation", 0) or 0))),
+        rolls=tuple(
+            int(value) for value in (data.get("rolls") or [])
+        ),
+        flourish=bool(data.get("flourish", False)),
+        note=str(data.get("note") or "")[:80],
     )
 
 
@@ -217,6 +230,7 @@ def game_to_dict(game: Game) -> dict[str, Any]:
             "is_game_complete": game.is_game_complete,
             "is_game_over": game.is_game_over,
             "epilogue": game.epilogue,
+            "epilogue_title": game.epilogue_title,
             "game_id": str(game.game_id),
             "rng_seed": game.rng_seed,
         },
@@ -262,6 +276,7 @@ def game_from_dict(payload: dict[str, Any]) -> Game:
         is_game_complete=bool(data.get("is_game_complete", False)),
         is_game_over=bool(data.get("is_game_over", False)),
         epilogue=data.get("epilogue"),
+        epilogue_title=data.get("epilogue_title"),
         game_id=UUID(data["game_id"]),
         rng_seed=(
             int(data["rng_seed"]) if data.get("rng_seed") is not None else None

@@ -240,8 +240,8 @@ The API image installs base dependencies only, so scene images stay off in Docke
 | `OPENAI_API_KEY` | unset | Preferred provider when present |
 | `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Must be HTTPS, or HTTP on loopback only |
 | `OPENAI_MODEL` | `gpt-4o-mini` | Chat-completions model |
-| `OPENAI_TIMEOUT` | `120` | Seconds; supported by the client but not listed in `.env.example` |
-| `OPENAI_MAX_TOKENS` | `1200` | Supported by the client but not listed in `.env.example` |
+| `OPENAI_TIMEOUT` | `120` | Seconds before a request is abandoned |
+| `OPENAI_MAX_TOKENS` | `4000` | Response token cap; reasoning tokens count toward it |
 | `GOOGLE_API_KEY` | unset | Fallback when no OpenAI key is set |
 | `GEMINI_MODEL` | `gemini-2.5-flash-lite` | Gemini fallback model |
 | `CLOUDFLARE_ACCOUNT_ID` | unset | Bootstrap only: Workers AI image generation |
@@ -381,6 +381,7 @@ Run all checks before committing. `build` performs the Vite production build.
 
 <!-- coderabbit-ai-generated-section:v1:d06ad44f4d163bb9c6467e74554a9194c5af9c83815b0a96c5a07d02370aa4b8 -->
 
+- `502 ... empty response (finish_reason='length')`: a reasoning model spent its output budget on hidden reasoning before writing the reply. Raise `OPENAI_MAX_TOKENS`; the default is `4000`, and the client retries an empty completion once before the turn fails.
 - `502 Could not generate ...`: the provider rejected a response or malformed output persisted after one repair attempt. Check the model failure log for the request ID, phase, attempt, and error class. A server-generated UUID identifies each HTTP request and is shared by its initial and repair calls; model failure records exclude prompts and response values.
 
 
@@ -402,6 +403,7 @@ Run all checks before committing. `build` performs the Vite production build.
 - Compose games disappeared after `down -v`: the named volume holds the SQLite database. Use `down` without `-v` to keep it.
 - `pnpm` lockfile mismatch: install the pinned pnpm version and run `pnpm install --frozen-lockfile`; do not regenerate the lockfile unless dependencies changed.
 - Port already in use: stop the old process or choose another port and update the proxy/client URL.
+- E2E expectations fail on floor or reroll counts: the Playwright config pins `MAX_FLOORS=15` and `MAX_REROLLS=3` for its own servers; if a spec still disagrees, check that `web/e2e/helpers.ts` and `playwright.config.ts` use the same defaults as `api/agent/settings.py`.
 
 ## Documentation and contributions
 

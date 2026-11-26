@@ -126,7 +126,9 @@ def make_choice(
 ) -> GameStateResponse:
     return _respond(
         service,
-        lambda: service.make_choice(game_id, request.choice),
+        lambda: service.make_choice(
+            game_id, request.choice, use_flourish=request.use_flourish
+        ),
     )
 
 

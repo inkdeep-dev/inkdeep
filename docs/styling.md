@@ -34,9 +34,9 @@ The enforceable companion to the visual language in [Vision](vision.md). It cove
 
 ## Layout invariants
 
-- The adventure grid is `mx-auto grid max-w-6xl gap-3 sm:gap-6 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start`.
-- The HUD row spans both columns and repeats the same track at `lg`, so the status bar and the hero panels share one width. The HUD segments are `flex-1`; Start Over sits at the end of the right track.
-- The sidebar is `lg:col-start-1 lg:row-start-2 lg:sticky lg:top-4`; the main column is `lg:col-start-2 lg:row-start-2`. Below `lg` the reading order is DOM order.
+- The adventure grid is `mx-auto grid max-w-6xl gap-3 sm:gap-6 lg:grid-cols-[16rem_minmax(0,1fr)_14rem] lg:items-start xl:grid-cols-[18rem_minmax(0,1fr)_16rem]`.
+- The HUD row spans all three columns and repeats the same track at `lg`, so the status bar, hero panels, and Flair rail line up. The HUD segments are `flex-1`; Start Over sits at the end of the right track.
+- The hero sidebar is `lg:col-start-1 lg:row-start-2 lg:sticky lg:top-4`; the main column is `lg:col-start-2 lg:row-start-2`; the Flair rail is `lg:col-start-3 lg:row-start-2 lg:sticky lg:top-4`. Below `lg` the reading order is DOM order: hero, encounter, Flair.
 - Panels use `rounded-sm` plus `classes.panel`. Do not introduce new shadow or elevation stacks for a single surface.
 - No horizontal overflow at 390px. Grid children that hold long text need `min-w-0`, and hero text uses `break-words [overflow-wrap:anywhere]`.
 
