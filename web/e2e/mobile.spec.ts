@@ -39,6 +39,7 @@ test("mobile smoke: setup and one action stay reachable at 390x844", async ({ pa
   await expectOutcome(page, ENCOUNTER_OPTIONS[1]);
 
   const nextFloor = page.getByRole("button", { name: "Continue to Next Floor" });
+  await nextFloor.scrollIntoViewIfNeeded();
   await expect(nextFloor).toBeInViewport();
   await nextFloor.click();
 

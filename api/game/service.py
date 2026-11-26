@@ -24,6 +24,7 @@ from game.core import (
     Event,
     Game,
     Item,
+    PendingCheck,
     Player,
     Scenario,
     flair_title,
@@ -265,27 +266,19 @@ class GameService:
         )
         event.event_id = uuid.uuid5(uuid.NAMESPACE_OID, material)
 
-    def _draw_character_options(
-        self,
-        game: Game,
-        exclude: tuple[str, ...] = (),
-    ) -> list[Character]:
-        """Offer three classic archetypes the player has not just seen.
+    def _draw_character_options(self, game: Game) -> list[Character]:
+        """Offer three classic archetypes for the run.
 
-        The draw is seeded from the game seed and the reroll count, so a fixed
-        seed run always shows the same hands and a reroll cannot loop back to
-        the same three heroes.
+        The draw is seeded from the game seed alone, so a fixed seed run always
+        shows the same hand. Hero rerolls are gone; the adventure budget now
+        buys a reroll on a failed check instead.
         """
         rng = random.Random(
-            derive_seed(
-                game.ensure_rng_seed(),
-                "character-options",
-                game.current_rerolls,
-            )
+            derive_seed(game.ensure_rng_seed(), "character-options")
         )
         return [
             archetype.to_character(game.player.player_name)
-            for archetype in draw_archetypes(rng, count=3, exclude=exclude)
+            for archetype in draw_archetypes(rng, count=3)
         ]
 
     def create_game(self, mode: str, hero_name: str) -> Game:
@@ -333,19 +326,13 @@ class GameService:
 
     @_serialize_mutation
     def reroll_characters(self, game_id: UUID) -> Game:
-        game = self._find(game_id)
-        self._reroll_allowed(game)
-        if game.current_event is not None or game.player.player_character is not None:
-            raise GameStateError("Characters can no longer be rerolled")
-
-        seen = tuple(
-            character.archetype
-            for character in game.character_options
-            if character.archetype
+        # Kept for one release so older clients get a clear conflict instead of
+        # a 404. The reroll budget now belongs to failed adventure checks.
+        self._find(game_id)
+        raise GameStateError(
+            "Rerolling heroes is no longer available; "
+            "reroll a failed check instead"
         )
-        game.current_rerolls += 1
-        game.character_options = self._draw_character_options(game, exclude=seen)
-        return self._save(game)
 
     @_serialize_mutation
     def select_character(self, game_id: UUID, index: int, option_set_id: str) -> Game:
@@ -439,6 +426,16 @@ class GameService:
 
         modifier = character.modifier(stat) if stat is not None else 0
         modifier += improvisation
+        # A failed check can be rerolled from exactly this point, so capture the
+        # prior state before resolving anything.
+        prior_health = game.player.health
+        prior_coins = game.player.coins
+        prior_flair = game.player.flair
+        prior_flourishes = game.player.flourishes
+        prior_inventory = deepcopy(list(game.player.inventory))
+        prior_history_length = len(game.event_history)
+        prior_turn_count = game.turn_count
+        encounter = deepcopy(event)
         if use_flourish:
             # A failed generation rolls the whole mutation back, including this.
             game.spend_flourish()
@@ -474,6 +471,23 @@ class GameService:
         # still honours the reward it proposed.
         self._grant_reward(game, resolved)
         game.apply_event_damage(resolved)
+        if resolved.event_success is False:
+            resolved.pending_check = PendingCheck(
+                choice=player_choice,
+                stat=stat,
+                improvisation=improvisation,
+                note=note,
+                use_flourish=use_flourish,
+                encounter=encounter,
+                health=prior_health if prior_health is not None else 0,
+                coins=prior_coins,
+                flair=prior_flair,
+                flourishes=prior_flourishes,
+                inventory=prior_inventory,
+                history_length=prior_history_length,
+                turn_count=prior_turn_count,
+                roll=roll,
+            )
         return self._save(game)
 
     @staticmethod
@@ -489,6 +503,83 @@ class GameService:
                 if item is not None:
                     game.player.add_item(item)
             event.reward = None
+
+    @_serialize_mutation
+    def reroll_check(self, game_id: UUID) -> Game:
+        """Reroll the d20 on a failed check and keep the second result.
+
+        The failed resolution is undone first, including damage, loot, Flair,
+        coins, and the history entry, then the same action is resolved once more
+        with a new attempt seed. A success lifts the defeat that ended the run.
+        The second result always stands, so a check can be rerolled only once.
+        """
+        game = self._find(game_id)
+        if game.is_game_complete:
+            raise GameStateError("The adventure is already complete")
+        event = game.current_event
+        if (
+            event is None
+            or event.pending_check is None
+            or event.check_attempt != 0
+            or event.event_success is not False
+        ):
+            raise GameStateError("There is no failed check to reroll")
+        self._reroll_allowed(game)
+
+        pending = event.pending_check
+        scenario = self._require_scenario(game)
+        character = self._require_character(game)
+
+        # Undo the failed resolution before resolving the same action again.
+        game.player.health = pending.health
+        game.player.coins = pending.coins
+        game.player.flair = pending.flair
+        game.player.flourishes = pending.flourishes
+        game.player.inventory = deepcopy(pending.inventory)
+        game.event_history = game.event_history[: pending.history_length]
+        game.turn_count = pending.turn_count
+        game.is_game_over = False
+
+        encounter = pending.encounter
+        stat = pending.stat
+        modifier = character.modifier(stat) if stat is not None else 0
+        modifier += pending.improvisation
+        if pending.use_flourish and not game.spend_flourish():
+            raise GameStateError("No Flourishes available")
+        attempt = event.check_attempt + 1
+        roll = game.action_roll(
+            encounter,
+            modifier=modifier,
+            stat=stat,
+            improvisation=pending.improvisation,
+            flourish=pending.use_flourish,
+            note=pending.note,
+            attempt=attempt,
+        )
+        resolved = self._generate(
+            lambda: self.dungeon_master.resolve_action(
+                scenario=scenario,
+                character=character,
+                event=encounter,
+                player_prompt=pending.choice,
+                roll=roll,
+                items=list(game.player.inventory),
+                history=game.event_history,
+            ),
+            "the action outcome",
+        )
+        game.current_event = resolved
+        game.event_history.append(resolved)
+        game.turn_count += 1
+        flair_gained = game.award_improvisation(pending.improvisation)
+        if flair_gained:
+            game.player.add_coins(flair_gained)
+        self._grant_reward(game, resolved)
+        game.apply_event_damage(resolved)
+        resolved.rerolled_from = pending.roll
+        resolved.check_attempt = attempt
+        game.current_rerolls += 1
+        return self._save(game)
 
     @_serialize_mutation
     def purchase_item(self, game_id: UUID, item_id: str) -> Game:
@@ -513,6 +604,13 @@ class GameService:
                 f"you have {game.player.coins}"
             )
         game.player.add_item(shop_item.to_item())
+        # Shopping is a decision to move on: the failed check's reroll window
+        # closes so a later reroll cannot undo the purchase.
+        if (
+            game.current_event is not None
+            and game.current_event.pending_check is not None
+        ):
+            game.current_event.pending_check = None
         # Purchases are not model calls, so they skip the generation budget.
         self.repository.save_game(game)
         return game
@@ -566,6 +664,16 @@ class GameService:
                 if game.player.health is not None
                 else max_health
             )
+            # The server owns this decision: only a first failed check with
+            # budget left may be rerolled, and the second result stands.
+            can_reroll = bool(
+                not is_complete
+                and event is not None
+                and event.pending_check is not None
+                and event.event_success is False
+                and event.check_attempt == 0
+                and game.current_rerolls < game.max_rerolls
+            )
             return {
                 "uuid": str(game.game_id),
                 "mode": game.mode,
@@ -580,6 +688,7 @@ class GameService:
                 ),
                 "maxRerolls": game.max_rerolls,
                 "currentRerolls": game.current_rerolls,
+                "canReroll": can_reroll,
                 "scenarioOptionSetId": _option_set_id(scenario_options),
                 "characterOptionSetId": _option_set_id(character_options),
                 "scenarios": [
@@ -645,6 +754,13 @@ class GameService:
                 "lastRoll": (
                     event.roll.as_dict()
                     if not is_complete and event and event.roll is not None
+                    else None
+                ),
+                "rerolledFrom": (
+                    event.rerolled_from.as_dict()
+                    if not is_complete
+                    and event
+                    and event.rerolled_from is not None
                     else None
                 ),
                 "difficulty": None if is_complete else (event.difficulty if event else None),

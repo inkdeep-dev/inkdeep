@@ -52,13 +52,11 @@ def test_game_service_completes_full_adventure(game_service: GameService) -> Non
     assert snapshot["encounterResolved"] is True
 
 
-def test_game_service_enforces_reroll_limit(game_service: GameService) -> None:
+def test_game_service_retires_hero_rerolls(game_service: GameService) -> None:
     game = game_service.create_game("fun", "Bo")
-    game = game_service.reroll_characters(game.game_id)
-    assert game.current_rerolls == 1
-
-    with pytest.raises(GameStateError, match="No rerolls remaining"):
+    with pytest.raises(GameStateError, match="no longer available"):
         game_service.reroll_characters(game.game_id)
+    assert game.current_rerolls == 0
 
 
 def test_game_service_rejects_invalid_indices(game_service: GameService) -> None:

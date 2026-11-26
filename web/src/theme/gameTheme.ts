@@ -35,6 +35,8 @@ export interface GameTheme {
   cta: string;
   /** Secondary control: a quiet outline. */
   secondary: string;
+  /** Special "second chance" action, such as rerolling a failed check. */
+  reroll: string;
   /** Selected state for a segmented control. */
   selected: string;
   /** Text field surface. */
@@ -106,6 +108,12 @@ const FANTASY_THEME: GameTheme = {
     'border-white/15 text-[#d8d2c6] hover:bg-transparent hover:text-inherit ' +
     '[@media(hover:hover)]:hover:border-[#c9a86a]/60 [@media(hover:hover)]:hover:bg-white/[0.05] ' +
     '[@media(hover:hover)]:hover:text-[#f1e9dc] focus-visible:ring-[#c9a86a] focus-visible:ring-offset-0',
+  reroll:
+    'border-[#c9a86a]/60 bg-[#c9a86a]/[0.14] text-[#f6edd9] hover:bg-transparent hover:text-inherit ' +
+    'transition-[background-color,border-color,transform] duration-200 ease-out motion-reduce:transition-none ' +
+    '[@media(hover:hover)]:hover:border-[#c9a86a]/90 [@media(hover:hover)]:hover:bg-[#c9a86a]/[0.2] ' +
+    '[@media(hover:hover)]:hover:text-[#fff8e9] active:translate-y-px active:bg-[#c9a86a]/[0.25] ' +
+    'focus-visible:ring-[#c9a86a] focus-visible:ring-offset-0',
   selected: 'border-[#c9a86a]/70 bg-[#c9a86a]/10 text-[#f1e9dc] hover:bg-[#c9a86a]/10',
   field:
     'border-white/15 bg-white/[0.04] text-[#f1e9dc] placeholder:text-[#a8a2b8]/70 ' +
@@ -169,6 +177,12 @@ const FUN_THEME: GameTheme = {
   secondary:
     'border-black/15 text-[#3b342c] hover:bg-transparent hover:text-inherit ' +
     '[@media(hover:hover)]:hover:border-[#8a5a12]/50 [@media(hover:hover)]:hover:bg-white/40 ' +
+    'focus-visible:ring-[#8a5a12] focus-visible:ring-offset-0',
+  reroll:
+    'border-[#8a5a12]/55 bg-[#8a5a12]/[0.12] text-[#5c3a08] hover:bg-transparent hover:text-inherit ' +
+    'transition-[background-color,border-color,transform] duration-200 ease-out motion-reduce:transition-none ' +
+    '[@media(hover:hover)]:hover:border-[#8a5a12]/80 [@media(hover:hover)]:hover:bg-[#8a5a12]/[0.18] ' +
+    '[@media(hover:hover)]:hover:text-[#3b342c] active:translate-y-px active:bg-[#8a5a12]/[0.2] ' +
     'focus-visible:ring-[#8a5a12] focus-visible:ring-offset-0',
   selected: 'border-[#8a5a12]/70 bg-[#8a5a12]/10 text-[#3b342c] hover:bg-[#8a5a12]/10',
   field:

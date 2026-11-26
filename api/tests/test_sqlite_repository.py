@@ -268,8 +268,7 @@ def test_sqlite_path_handling(path, tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("operation", [
-    "reroll_characters", "select_character",
-    "make_choice", "next_floor", "complete",
+    "select_character", "make_choice", "next_floor", "complete",
 ])
 def test_failed_save_restores_shared_game(operation, tmp_path, fake_model):
     from db.snapshot import game_to_dict

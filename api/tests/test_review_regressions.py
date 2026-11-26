@@ -221,16 +221,15 @@ def test_http_error_closes_without_reading_body():
     body.close.assert_called_once()
 
 
-def test_stale_selection_rejected_after_reroll(game_service):
+def test_stale_selection_rejected_after_character_chosen(game_service):
     game = game_service.create_game("fantasy", "Mira")
     key = "characterOptionSetId"
     displayed = game_service.snapshot(game)[key]
-    game_service.reroll_characters(game.game_id)
+    game_service.select_character(game.game_id, 0, displayed)
     current = game_service.snapshot(game)
     with pytest.raises(GameStateError, match="options have changed"):
         game_service.select_character(game.game_id, 0, displayed)
     assert game_service.snapshot(game) == current
-    game_service.select_character(game.game_id, 0, current[key])
 
 
 def test_http_cleanup_error_preserves_status():

@@ -1,8 +1,8 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AdventureScreen } from "./AdventureScreen";
-import type { GameContextType, GameState, Rarity } from "../../types/game";
+import type { GameContextType, GameState, Rarity, RollResult } from "../../types/game";
 
 const context = vi.hoisted(() => ({ game: null as unknown }));
 
@@ -19,6 +19,7 @@ const gameState = (overrides: Partial<GameState> = {}): GameState => ({
   items: [],
   maxRerolls: 3,
   currentRerolls: 3,
+  canReroll: false,
   scenarioOptionSetId: "scenarios",
   characterOptionSetId: "characters",
   currentFloor: 2,
@@ -31,23 +32,25 @@ const gameState = (overrides: Partial<GameState> = {}): GameState => ({
   ...overrides,
 });
 
+const contextFor = (state: Partial<GameState>): GameContextType => ({
+  gameState: gameState(state),
+  gameMode: "fantasy",
+  currentScreen: "adventure",
+  rateLimitedUntil: null,
+  setGameMode: vi.fn(),
+  setCurrentScreen: vi.fn(),
+  startGame: vi.fn(),
+  setGameState: vi.fn(),
+  selectCharacter: vi.fn(),
+  makeChoice: vi.fn().mockResolvedValue(true),
+  nextFloor: vi.fn().mockResolvedValue(true),
+  rerollCheck: vi.fn().mockResolvedValue(true),
+  purchaseItem: vi.fn().mockResolvedValue(true),
+  startOver: vi.fn(),
+});
+
 const renderScreen = (state: Partial<GameState>) => {
-  const game: GameContextType = {
-    gameState: gameState(state),
-    gameMode: "fantasy",
-    currentScreen: "adventure",
-    rateLimitedUntil: null,
-    setGameMode: vi.fn(),
-    setCurrentScreen: vi.fn(),
-    startGame: vi.fn(),
-    setGameState: vi.fn(),
-    rerollCharacters: vi.fn(),
-    selectCharacter: vi.fn(),
-    makeChoice: vi.fn().mockResolvedValue(true),
-    nextFloor: vi.fn().mockResolvedValue(true),
-    purchaseItem: vi.fn().mockResolvedValue(true),
-    startOver: vi.fn(),
-  };
+  const game = contextFor(state);
   context.game = game;
   render(<AdventureScreen />);
   return game;
@@ -455,5 +458,138 @@ describe("AdventureScreen outcome damage", () => {
     resolved({ lastOutcomeSuccess: false, lastDamage: null });
 
     expect(screen.queryByText(/^Lost \d+ health\.$/)).toBeNull();
+  });
+});
+
+const roll = (die: number, success = false): RollResult => ({
+  die,
+  modifier: 3,
+  total: die + 3,
+  dc: 15,
+  success,
+  critical: false,
+  stat: "dexterity",
+  improvisation: 0,
+  rolls: [die],
+  flourish: false,
+  note: "",
+});
+
+describe("AdventureScreen check rerolls", () => {
+  beforeEach(() => {
+    context.game = null;
+  });
+
+  const failed = (overrides: Partial<GameState> = {}) =>
+    renderScreen({
+      encounterResolved: true,
+      options: [],
+      lastOutcome: "The bridge gives way beneath you.",
+      lastChoice: "Cross carefully",
+      lastOutcomeSuccess: false,
+      lastRoll: roll(4),
+      canReroll: true,
+      currentRerolls: 1,
+      ...overrides,
+    });
+
+  it("offers a reroll next to the failed roll with the remaining count", () => {
+    failed();
+
+    expect(screen.getByTestId("reroll-check-button")).toHaveTextContent("Reroll this check");
+    expect(screen.getByTestId("reroll-indicator")).toHaveAttribute(
+      "aria-label",
+      "Rerolls remaining: 2 of 3",
+    );
+    expect(screen.getByTestId("rerolls-remaining")).toHaveTextContent("2");
+  });
+
+  it("keeps the remaining rerolls in the HUD before a check fails", () => {
+    renderScreen({ currentRerolls: 1, encounterResolved: false });
+
+    expect(screen.getByTestId("reroll-indicator")).toHaveAttribute(
+      "aria-label",
+      "Rerolls remaining: 2 of 3",
+    );
+  });
+
+  it("rerolls the failed check", async () => {
+    const game = failed();
+
+    fireEvent.click(screen.getByTestId("reroll-check-button"));
+
+    await waitFor(() => expect(game.rerollCheck).toHaveBeenCalledTimes(1));
+    // The spend animation starts only after the server confirms the reroll.
+    await waitFor(() => expect(screen.getByTestId("reroll-spark")).toBeInTheDocument());
+    expect(screen.getByTestId("reroll-minus-one")).toBeInTheDocument();
+  });
+
+  it("shows the discarded die after a reroll", () => {
+    failed({ rerolledFrom: roll(4), lastRoll: roll(17) });
+
+    expect(screen.getByTestId("roll-rerolled")).toHaveTextContent("Rerolled: 4 → 17");
+  });
+
+  it("hides the reroll when the server has not offered one", () => {
+    failed({ canReroll: false, currentRerolls: 3 });
+
+    expect(screen.queryByTestId("reroll-check-button")).toBeNull();
+    expect(screen.getByTestId("reroll-indicator")).toHaveAttribute(
+      "aria-label",
+      "Rerolls remaining: 0 of 3",
+    );
+  });
+
+  it("hides Continue while a fatal check can still be rerolled", () => {
+    failed({ health: 0, maxHealth: 6, isGameOver: true });
+
+    expect(screen.queryByRole("button", { name: /Continue to Next Floor/ })).toBeNull();
+    expect(screen.getByTestId("reroll-check-button")).toBeVisible();
+  });
+});
+
+describe("AdventureScreen resource feedback", () => {
+  beforeEach(() => {
+    context.game = null;
+  });
+
+  it("floats health, coin, and Flair changes after the server state updates", async () => {
+    const first = contextFor({
+      health: 19,
+      maxHealth: 19,
+      coins: 2,
+      flair: 2,
+      flourishes: 0,
+    });
+    context.game = first;
+    const view = render(<AdventureScreen />);
+
+    context.game = {
+      ...first,
+      gameState: {
+        ...first.gameState!,
+        health: 18,
+        coins: 4,
+        flair: 4,
+        flourishes: 1,
+      },
+    };
+    view.rerender(<AdventureScreen />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("health-delta")).toHaveTextContent("−1");
+      expect(screen.getByTestId("coin-delta")).toHaveTextContent("+2");
+      expect(screen.getByTestId("flair-gain")).toHaveTextContent("+2");
+    });
+    expect(screen.getAllByTestId("flourish-pip")[0]).toHaveClass("flair-pip-earned");
+  });
+
+  it("does not animate the first observed state", () => {
+    context.game = contextFor({ health: 19, coins: 2, flair: 2 });
+    render(<AdventureScreen />);
+
+    expect(screen.queryByTestId("health-delta")).toBeNull();
+    expect(screen.queryByTestId("coin-delta")).toBeNull();
+    expect(screen.queryByTestId("flair-gain")).toBeNull();
   });
 });

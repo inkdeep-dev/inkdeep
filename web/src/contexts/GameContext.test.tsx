@@ -12,7 +12,7 @@ const api = vi.hoisted(() => ({
   getGame: vi.fn(),
   makeChoice: vi.fn(),
   purchaseItem: vi.fn(),
-  rerollCharacters: vi.fn(),
+  rerollCheck: vi.fn(),
   selectCharacter: vi.fn(),
 }));
 
@@ -34,6 +34,7 @@ const state = (overrides: Partial<GameState> = {}): GameState => ({
   items: [],
   maxRerolls: 3,
   currentRerolls: 3,
+  canReroll: false,
   scenarioOptionSetId: "scenarios",
   characterOptionSetId: "characters",
   currentFloor: 2,
@@ -61,7 +62,7 @@ beforeEach(() => {
   api.getGame.mockReset();
   api.makeChoice.mockReset();
   api.purchaseItem.mockReset();
-  api.rerollCharacters.mockReset();
+  api.rerollCheck.mockReset();
   api.selectCharacter.mockReset();
   api.getGame.mockResolvedValue(state());
   vi.mocked(toast).mockClear();
@@ -168,6 +169,69 @@ describe("GameContext defeat", () => {
 
     expect(result.current.currentScreen).toBe("adventure");
   });
+
+  it("keeps the adventure screen when a fatal check can be rerolled", async () => {
+    api.makeChoice.mockResolvedValue(
+      state({ health: 0, maxHealth: 6, isGameOver: true, canReroll: true }),
+    );
+    const { result } = await renderGame();
+
+    await act(async () => {
+      await result.current.makeChoice("Cross carefully");
+    });
+
+    expect(result.current.currentScreen).toBe("adventure");
+  });
+
+  it("returns to the defeat screen when a reroll also fails the run", async () => {
+    api.getGame.mockResolvedValue(
+      state({ health: 0, maxHealth: 6, isGameOver: true, canReroll: true }),
+    );
+    api.rerollCheck.mockResolvedValue(
+      state({ health: 0, maxHealth: 6, isGameOver: true, canReroll: false, currentRerolls: 1 }),
+    );
+    const { result } = await renderGame();
+
+    await act(async () => {
+      await result.current.rerollCheck();
+    });
+
+    expect(result.current.currentScreen).toBe("defeat");
+  });
+});
+
+describe("GameContext rerolls", () => {
+  it("rerolls the failed check and applies the new state", async () => {
+    api.getGame.mockResolvedValue(
+      state({ health: 1, maxHealth: 6, canReroll: true, currentRerolls: 0 }),
+    );
+    api.rerollCheck.mockResolvedValue(
+      state({ health: 1, maxHealth: 6, canReroll: false, currentRerolls: 1 }),
+    );
+    const { result } = await renderGame();
+
+    let succeeded!: boolean;
+    await act(async () => {
+      succeeded = await result.current.rerollCheck();
+    });
+
+    expect(succeeded).toBe(true);
+    expect(api.rerollCheck).toHaveBeenCalledWith(UUID);
+    expect(result.current.gameState?.currentRerolls).toBe(1);
+    expect(result.current.gameState?.canReroll).toBe(false);
+  });
+
+  it("does nothing when the server has not offered a reroll", async () => {
+    const { result } = await renderGame();
+
+    let succeeded!: boolean;
+    await act(async () => {
+      succeeded = await result.current.rerollCheck();
+    });
+
+    expect(succeeded).toBe(false);
+    expect(api.rerollCheck).not.toHaveBeenCalled();
+  });
 });
 
 describe("GameContext choices", () => {
@@ -223,15 +287,15 @@ describe("GameContext setup errors", () => {
     });
   });
 
-  it("shows the server message when a hero reroll fails", async () => {
+  it("shows the server message when a check reroll fails", async () => {
     api.getGame.mockResolvedValue(
-      state({ characterDescription: "", currentRerolls: 2 })
+      state({ canReroll: true, currentRerolls: 2 })
     );
-    api.rerollCharacters.mockRejectedValue(new ApiError(SERVER_DETAIL, 502));
+    api.rerollCheck.mockRejectedValue(new ApiError(SERVER_DETAIL, 502));
     const { result } = await renderGame();
 
     await act(async () => {
-      await result.current.rerollCharacters();
+      await result.current.rerollCheck();
     });
 
     expect(lastToast()).toMatchObject({
@@ -261,16 +325,16 @@ describe("GameContext setup errors", () => {
 
   it("does not repeat the error toast when the game is gone", async () => {
     api.getGame.mockResolvedValue(
-      state({ characterDescription: "", currentRerolls: 2 })
+      state({ canReroll: true, currentRerolls: 2 })
     );
-    api.rerollCharacters.mockRejectedValue(new ApiError(SERVER_DETAIL, 502));
+    api.rerollCheck.mockRejectedValue(new ApiError(SERVER_DETAIL, 502));
     const { result } = await renderGame();
 
     // The reload behind the failed reroll finds that the game no longer exists.
     api.getGame.mockRejectedValue(new ApiError("Game not found", 404));
 
     await act(async () => {
-      await result.current.rerollCharacters();
+      await result.current.rerollCheck();
     });
 
     // recoverGame reports the missing game once; the reroll adds no second toast.

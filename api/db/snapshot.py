@@ -6,6 +6,7 @@ from game.core import (
     Event,
     Game,
     Item,
+    PendingCheck,
     Player,
     Scenario,
     coerce_stat,
@@ -140,6 +141,18 @@ def _event_to_dict(event: Event) -> dict[str, Any]:
         "image_alt": event.image_alt,
         "image_url": event.image_url,
         "image_request_url": event.image_request_url,
+        # Added with adventure rerolls; older snapshots load without them.
+        "check_attempt": event.check_attempt,
+        "rerolled_from": (
+            event.rerolled_from.as_dict()
+            if event.rerolled_from is not None
+            else None
+        ),
+        "pending_check": (
+            _pending_check_to_dict(event.pending_check)
+            if event.pending_check is not None
+            else None
+        ),
     }
 
 
@@ -175,6 +188,11 @@ def _event_from_dict(data: dict[str, Any]) -> Event:
     event.image_url = str(image_url) if image_url else None
     image_request_url = data.get("image_request_url")
     event.image_request_url = str(image_request_url) if image_request_url else None
+    # Older snapshots predate adventure rerolls; they simply have no pending
+    # check and start at attempt zero.
+    event.check_attempt = max(0, int(data.get("check_attempt", 0) or 0))
+    event.rerolled_from = _roll_from_dict(data.get("rerolled_from"))
+    event.pending_check = _pending_check_from_dict(data.get("pending_check"))
     return event
 
 
@@ -199,6 +217,53 @@ def _roll_from_dict(data: dict[str, Any] | None) -> RollResult | None:
     )
 
 
+def _pending_check_to_dict(pending: PendingCheck) -> dict[str, Any]:
+    return {
+        "choice": pending.choice,
+        "stat": pending.stat,
+        "improvisation": pending.improvisation,
+        "note": pending.note,
+        "use_flourish": pending.use_flourish,
+        "encounter": _event_to_dict(pending.encounter),
+        "health": pending.health,
+        "coins": pending.coins,
+        "flair": pending.flair,
+        "flourishes": pending.flourishes,
+        "inventory": [_item_to_dict(item) for item in pending.inventory],
+        "history_length": pending.history_length,
+        "turn_count": pending.turn_count,
+        "roll": pending.roll.as_dict() if pending.roll is not None else None,
+    }
+
+
+def _pending_check_from_dict(
+    data: dict[str, Any] | None,
+) -> PendingCheck | None:
+    if not isinstance(data, dict):
+        return None
+    encounter_data = data.get("encounter")
+    if not isinstance(encounter_data, dict):
+        return None
+    return PendingCheck(
+        choice=str(data.get("choice") or ""),
+        stat=coerce_stat(data.get("stat")),
+        improvisation=max(-2, min(2, int(data.get("improvisation", 0) or 0))),
+        note=str(data.get("note") or "")[:80],
+        use_flourish=bool(data.get("use_flourish", False)),
+        encounter=_event_from_dict(encounter_data),
+        health=max(0, int(data.get("health", 0) or 0)),
+        coins=max(0, int(data.get("coins", 0) or 0)),
+        flair=max(0, int(data.get("flair", 0) or 0)),
+        flourishes=max(0, int(data.get("flourishes", 0) or 0)),
+        inventory=[
+            _item_from_dict(item) for item in data.get("inventory", []) or []
+        ],
+        history_length=max(0, int(data.get("history_length", 0) or 0)),
+        turn_count=max(0, int(data.get("turn_count", 0) or 0)),
+        roll=_roll_from_dict(data.get("roll")),
+    )
+
+
 def game_to_dict(game: Game) -> dict[str, Any]:
     return {
         "version": SNAPSHOT_VERSION,
@@ -210,6 +275,9 @@ def game_to_dict(game: Game) -> dict[str, Any]:
             ),
             "max_rerolls": game.max_rerolls,
             "max_floors": game.max_floors,
+            # Marks that ``current_rerolls`` is adventure spend. Snapshots
+            # without this key refunded hero-reroll spend on load.
+            "reroll_scope": "adventure",
             "current_rerolls": game.current_rerolls,
             "current_floor": game.current_floor,
             "turn_count": game.turn_count,
@@ -247,6 +315,13 @@ def game_from_dict(payload: dict[str, Any]) -> Game:
     data = payload["game"]
     scenario_data = data.get("scenario")
     current_event_data = data.get("current_event")
+    # Legacy snapshots may have spent the budget rerolling heroes, which no
+    # longer exists. Load them with a full adventure budget; new snapshots mark
+    # their reroll scope so real adventure spend survives.
+    legacy_scope = data.get("reroll_scope") != "adventure"
+    current_rerolls = (
+        0 if legacy_scope else int(data.get("current_rerolls", 0))
+    )
     game = Game(
         mode=data.get("mode", "fantasy"),
         player=_player_from_dict(data["player"]),
@@ -255,7 +330,7 @@ def game_from_dict(payload: dict[str, Any]) -> Game:
         ),
         max_rerolls=int(data.get("max_rerolls", 3)),
         max_floors=int(data.get("max_floors", 15)),
-        current_rerolls=int(data.get("current_rerolls", 0)),
+        current_rerolls=current_rerolls,
         current_floor=int(data.get("current_floor", 1)),
         turn_count=int(data.get("turn_count", 0)),
         scenario_options=[

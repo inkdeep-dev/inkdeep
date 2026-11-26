@@ -128,6 +128,9 @@ class GameStateResponse(ApiModel):
     shop: list[ShopItemResponse] = Field(default_factory=list)
     max_rerolls: int
     current_rerolls: int
+    # Server-authoritative: true only while a first failed check has budget left
+    # and the second result has not been taken yet.
+    can_reroll: bool = False
     scenario_option_set_id: str
     character_option_set_id: str
     scenarios: list[str] = Field(default_factory=list)
@@ -147,6 +150,9 @@ class GameStateResponse(ApiModel):
     last_outcome_success: bool | None = None
     last_damage: int | None = None
     last_roll: RollResponse | None = None
+    # The discarded roll when the current check was rerolled, so the receipt can
+    # show both dice; null otherwise.
+    rerolled_from: RollResponse | None = None
     difficulty: int | None = None
     event_rarity: Rarity | None = None
     encounter_resolved: bool = False

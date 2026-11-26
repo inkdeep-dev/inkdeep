@@ -47,7 +47,8 @@ function isGameId(value: string): boolean {
 }
 
 function screenForGameState(game: GameState): GameContextType['currentScreen'] {
-  if (game.isGameOver) {
+  // A fatal check stays on the adventure screen while a reroll can still undo it.
+  if (game.isGameOver && !game.canReroll) {
     return 'defeat';
   }
   if (game.isGameComplete || game.characterDescription) {
@@ -239,42 +240,6 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [handleRateLimit, isRateLimitActive, applyGameState]);
 
-  const rerollCharacters = useCallback(async () => {
-    if (!gameState || gameState.currentRerolls >= gameState.maxRerolls) return;
-    if (isRateLimitActive()) return;
-    
-    const generation = gameGeneration.current;
-    setCurrentScreen('loading');
-    try {
-      const updatedState = await gameApi.rerollCharacters(gameState.uuid);
-      if (generation !== gameGeneration.current) return;
-      applyGameState(updatedState);
-      setRateLimitedUntil(null);
-      setCurrentScreen('character');
-      const rerollsLeft = gameState.maxRerolls - gameState.currentRerolls - 1;
-      toast({
-        title: "Characters Rerolled!",
-        description: `${rerollsLeft} reroll${rerollsLeft === 1 ? '' : 's'} remaining.`
-      });
-    } catch (error) {
-      if (generation !== gameGeneration.current) return;
-      console.error('Failed to reroll characters:', error);
-      if (isRateLimitError(error)) {
-        handleRateLimit(error, 'character');
-        return;
-      }
-      const recovery = await recoverGame(gameState.uuid, 'character', generation);
-      if (generation !== gameGeneration.current) return;
-      // A missing game is already explained by recoverGame.
-      if (recovery === 'gone') return;
-      toast({
-        title: "Could Not Reroll",
-        description: errorDescription(error, "Could not generate new heroes. Please try again."),
-        variant: "destructive"
-      });
-    }
-  }, [gameState, recoverGame, handleRateLimit, isRateLimitActive, applyGameState]);
-
   const selectCharacter = useCallback(async (index: number) => {
     if (!gameState || !gameState.characters) return;
     if (isRateLimitActive()) return;
@@ -320,10 +285,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (generation !== gameGeneration.current) return false;
       applyGameState(updatedState);
       setRateLimitedUntil(null);
-      // A fatal outcome ends the run; the defeat screen replaces the actions.
-      if (updatedState.isGameOver) {
-        setCurrentScreen('defeat');
-      }
+      // A fatal check keeps the adventure screen alive while a reroll is offered.
+      setCurrentScreen(screenForGameState(updatedState));
       return true;
     } catch (error) {
       if (generation !== gameGeneration.current) return false;
@@ -404,6 +367,39 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [gameState, recoverGame, handleRateLimit, isRateLimitActive, applyGameState]);
 
+  const rerollCheck = useCallback(async () => {
+    if (!gameState || !gameState.canReroll) return false;
+    if (isRateLimitActive()) return false;
+    const generation = gameGeneration.current;
+    const fallback = screenForGameState(gameState);
+
+    try {
+      const updatedState = await gameApi.rerollCheck(gameState.uuid);
+      if (generation !== gameGeneration.current) return false;
+      applyGameState(updatedState);
+      setRateLimitedUntil(null);
+      setCurrentScreen(screenForGameState(updatedState));
+      return true;
+    } catch (error) {
+      if (generation !== gameGeneration.current) return false;
+      console.error('Failed to reroll check:', error);
+      if (isRateLimitError(error)) {
+        handleRateLimit(error, fallback);
+        return false;
+      }
+      const recovery = await recoverGame(gameState.uuid, fallback, generation);
+      if (generation !== gameGeneration.current) return false;
+      // A missing game is already explained by recoverGame.
+      if (recovery === 'gone') return false;
+      toast({
+        title: "Could Not Reroll",
+        description: errorDescription(error, "Could not reroll that check. Please try again."),
+        variant: "destructive"
+      });
+      return false;
+    }
+  }, [gameState, recoverGame, handleRateLimit, isRateLimitActive, applyGameState]);
+
   const startOver = useCallback(() => {
     gameGeneration.current++;
     clearStoredGameId();
@@ -420,10 +416,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setCurrentScreen,
     startGame,
     setGameState: applyGameState,
-    rerollCharacters,
     selectCharacter,
     makeChoice,
     nextFloor,
+    rerollCheck,
     purchaseItem,
     startOver
   };

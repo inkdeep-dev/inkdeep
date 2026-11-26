@@ -91,6 +91,7 @@ export const gameApi = {
     return request<GameState>(`/api/games/${uuid}`, undefined, timeoutMs);
   },
 
+  /** @deprecated Hero rerolls are retired; the endpoint always returns 409. */
   rerollCharacters(uuid: string): Promise<GameState> {
     return post<GameState>(`/api/games/${uuid}/reroll-characters`);
   },
@@ -101,6 +102,10 @@ export const gameApi = {
 
   makeChoice(uuid: string, choice: string, useFlourish = false): Promise<GameState> {
     return post<GameState>(`/api/games/${uuid}/choice`, { choice, useFlourish });
+  },
+
+  rerollCheck(uuid: string): Promise<GameState> {
+    return post<GameState>(`/api/games/${uuid}/reroll-check`);
   },
 
   purchaseItem(uuid: string, itemId: string): Promise<GameState> {

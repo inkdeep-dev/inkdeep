@@ -113,6 +113,7 @@ The fake is a test double, not a storyteller. It derives each payload from the p
 - Hero options come from the archetype pool in `api/game/archetypes.py`, not from the model.
 - Encounters cycle one scene per floor (`Floor: N of M`), alternating combats with three `optionStats`-tagged actions and story scenes with no options, so consecutive floors differ.
 - Resolutions read the `Dice:` verdict in the prompt: success costs no health, an ordinary failure proposes one point, and a critical failure proposes the per-event cap. Each outcome echoes the player's action when the prompt includes it.
+- Free-text assessments use a transparent heuristic so fake-mode play can earn Flair: one word or vague phrasing scores `-1`, gamey claims score `-2`, any action of four or more words scores `+1`, and eight or more words scores `+2`. Scene-word overlap also earns `+1`. Two- or three-word generic actions score `0`. The real model still judges actual fit.
 
 Because it is fixed, fake-mode playtests cannot judge prose quality, scene variety beyond the small pool, or model-driven balance. Use a real provider for that. `INK_DEEP_FAKE_DELAY_MS` adds latency to each call, and `INK_DEEP_FAKE_FAIL_MODE` can force `timeout`, `invalid-json`, `http-500`, or `http-502` failures to exercise error handling.
 
@@ -248,7 +249,7 @@ The API image installs base dependencies only, so scene images stay off in Docke
 | `CLOUDFLARE_API_TOKEN` | unset | Bootstrap only: token with Workers AI access |
 | `CLOUDFLARE_IMAGE_MODEL` | `@cf/black-forest-labs/flux-1-schnell` | Bootstrap only: Workers AI image model |
 | `MAX_FLOORS` | `15` | Floors per adventure |
-| `MAX_REROLLS` | `3` | Shared hero reroll budget |
+| `MAX_REROLLS` | `3` | Adventure reroll budget |
 | `MAX_TURNS` | `40` | Per-game action cap |
 | `MAX_ACTION_LENGTH` | `500` | Maximum accepted action length, capped by the Pydantic limit |
 | `RATE_LIMIT_ENABLED` | `true` | Enables the in-process model-call limiter |
@@ -332,7 +333,7 @@ The Playwright config starts every process the suite needs. Stop local servers o
 | --- | --- |
 | `smoke.spec.ts` | landing page, API health, and game creation through the Vite proxy |
 | `happy-path.spec.ts` | landing to epilogue across all fifteen floors, with suggested and free-form actions |
-| `reroll-limit.spec.ts` | shared reroll budget disabled in the UI and rejected with `409` by the API |
+| `reroll-limit.spec.ts` | failed checks spend the adventure budget, the second result stands, and the retired hero reroll route returns `409` |
 | `stale-options.spec.ts` | two tabs share one game; the stale option set gets `409` and recovers without a duplicate outcome |
 | `generation-failure.spec.ts` | `502` from a model call, then a successful retry |
 | `missing-model.spec.ts` | `503` from the credential-free API returns the player to setup |
