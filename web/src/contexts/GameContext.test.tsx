@@ -170,6 +170,21 @@ describe("GameContext defeat", () => {
   });
 });
 
+describe("GameContext choices", () => {
+  it("passes a readied Flourish to the API", async () => {
+    api.makeChoice.mockResolvedValue(state());
+    const { result } = await renderGame();
+
+    let succeeded!: boolean;
+    await act(async () => {
+      succeeded = await result.current.makeChoice("Cross carefully", true);
+    });
+
+    expect(succeeded).toBe(true);
+    expect(api.makeChoice).toHaveBeenCalledWith(UUID, "Cross carefully", true);
+  });
+});
+
 describe("GameContext setup errors", () => {
   const SERVER_DETAIL =
     "Could not generate the first encounter: OpenAI request failed with status 401. " +

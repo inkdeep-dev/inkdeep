@@ -6,6 +6,9 @@ from pathlib import Path
 DEFAULT_GEMINI_MODEL = "gemini-2.5-flash-lite"
 DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1"
 DEFAULT_OPENAI_MODEL = "gpt-4o-mini"
+# Reasoning models spend output tokens on hidden reasoning as well as content,
+# so a small cap can return an empty or truncated reply. Keep room for both.
+DEFAULT_OPENAI_MAX_TOKENS = 4000
 DEFAULT_CORS_ORIGINS = (
     "http://localhost:8080",
     "http://127.0.0.1:8080",
@@ -201,7 +204,10 @@ def get_settings() -> Settings:
         or DEFAULT_OPENAI_MODEL,
         openai_api_key=_env("OPENAI_API_KEY"),
         openai_timeout=float(_env("OPENAI_TIMEOUT", default="120") or "120"),
-        openai_max_tokens=int(_env("OPENAI_MAX_TOKENS", default="1200") or "1200"),
+        openai_max_tokens=int(
+            _env("OPENAI_MAX_TOKENS", default=str(DEFAULT_OPENAI_MAX_TOKENS))
+            or str(DEFAULT_OPENAI_MAX_TOKENS)
+        ),
         google_api_key=_env("GOOGLE_API_KEY"),
         cloudflare_account_id=_env("CLOUDFLARE_ACCOUNT_ID"),
         cloudflare_api_token=_env("CLOUDFLARE_API_TOKEN"),

@@ -7,7 +7,12 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 import google.generativeai as genai
 
-from agent.settings import DEFAULT_GEMINI_MODEL, DEFAULT_OPENAI_BASE_URL, DEFAULT_OPENAI_MODEL
+from agent.settings import (
+    DEFAULT_GEMINI_MODEL,
+    DEFAULT_OPENAI_BASE_URL,
+    DEFAULT_OPENAI_MAX_TOKENS,
+    DEFAULT_OPENAI_MODEL,
+)
 
 
 class ModelClientError(RuntimeError):
@@ -28,6 +33,10 @@ class ModelTransportError(ModelClientError):
 
 class ModelProviderError(ModelClientError):
     """Raised when the provider returns an unsuccessful response."""
+
+
+class ModelEmptyResponseError(ModelProviderError):
+    """Raised when a completion has no content, often after a token-budget cut."""
 
 
 class ModelResponseError(ModelClientError):
@@ -104,7 +113,7 @@ class OpenAIClient(ModelClient):
         model: str = DEFAULT_OPENAI_MODEL,
         timeout: float = 120.0,
         temperature: float = 0.8,
-        max_tokens: int = 1200,
+        max_tokens: int = DEFAULT_OPENAI_MAX_TOKENS,
     ) -> None:
         if not api_key:
             raise ModelConfigurationError("OpenAI API key is not configured")
@@ -187,7 +196,8 @@ class OpenAIClient(ModelClient):
             raise ModelProviderError("OpenAI returned an invalid JSON response") from exc
 
         try:
-            content = body["choices"][0]["message"]["content"]
+            choice = body["choices"][0]
+            content = choice["message"]["content"]
         except (KeyError, IndexError, TypeError) as exc:
             raise ModelProviderError(
                 "OpenAI response did not contain message content"
@@ -200,6 +210,12 @@ class OpenAIClient(ModelClient):
                 if isinstance(part, dict)
             )
         if not isinstance(content, str) or not content.strip():
-            raise ModelProviderError("OpenAI returned an empty response")
+            finish_reason = (
+                choice.get("finish_reason") if isinstance(choice, dict) else None
+            )
+            detail = f" (finish_reason={finish_reason!r})" if finish_reason else ""
+            raise ModelEmptyResponseError(
+                f"OpenAI returned an empty response{detail}"
+            )
 
         return content.strip()

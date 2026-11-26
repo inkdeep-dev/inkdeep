@@ -1,21 +1,58 @@
 import React from 'react';
 import type { RollResult } from '../types/game';
 import { formatModifier, rollVerdict } from '../utils/rolls';
+import { statLabel } from '../utils/stats';
 
 interface RollIndicatorProps {
   roll: RollResult;
   className?: string;
 }
 
+/** True when the improvisation bonus alone changed success into failure or back. */
+const improvisationFlipped = (roll: RollResult): boolean => {
+  if (roll.improvisation === 0) return false;
+  // Natural 1s and 20s override the total, so the bonus cannot claim the flip.
+  if (roll.die === 1 || roll.die === 20) return false;
+  const withoutBonus = roll.total - roll.improvisation;
+  return (roll.total >= roll.dc) !== (withoutBonus >= roll.dc);
+};
+
 export const RollIndicator: React.FC<RollIndicatorProps> = ({ roll, className = '' }) => {
   const verdict = rollVerdict(roll);
   const modifier = formatModifier(roll.modifier);
+  const hasFlourish = roll.flourish && roll.rolls.length > 1;
+  const diceText = hasFlourish
+    ? `2d20 ${roll.rolls.join(', ')} keep ${roll.die}`
+    : `d20 ${roll.die}`;
+  // `roll.modifier` already folds in the improvisation bonus, so show the two
+  // addends separately: a "+2" next to "Improvised +1" otherwise reads as +3.
+  const abilityModifier = roll.modifier - roll.improvisation;
+  let arithmetic = `${diceText}`;
+  if (roll.improvisation !== 0) {
+    if (abilityModifier !== 0) arithmetic += ` ${formatModifier(abilityModifier)}`;
+    arithmetic += ` ${formatModifier(roll.improvisation)} improv`;
+  } else {
+    arithmetic += ` ${modifier}`;
+  }
+  arithmetic += ` = ${roll.total} vs DC ${roll.dc}`;
+  const flipped = improvisationFlipped(roll);
+
+  const rollWord = hasFlourish
+    ? `2d20 rolled ${roll.rolls.join(' and ')}, kept ${roll.die}`
+    : `d20 rolled ${roll.die}`;
+  const ability = roll.stat ? ` using ${statLabel(roll.stat)}` : '';
+  const improvisation =
+    roll.improvisation !== 0
+      ? `, ${formatModifier(roll.improvisation)} of it from improvisation`
+      : '';
+  const flipNote = flipped ? ' Improvisation flipped the outcome.' : '';
+  const note = roll.note ? ` ${roll.note}` : '';
 
   return (
     <div
       role="group"
-      aria-label={`Dice roll: d20 rolled ${roll.die}, ${modifier} modifier, total ${roll.total} against difficulty ${roll.dc}. ${verdict}.`}
-      className={`flex items-center gap-3 animate-dice-pop motion-reduce:animate-none ${className}`}
+      aria-label={`Dice roll: ${rollWord}${ability}, ${modifier} modifier${improvisation}, total ${roll.total} against difficulty ${roll.dc}. ${verdict}.${flipNote}${note}`}
+      className={`flex items-start gap-3 animate-dice-pop motion-reduce:animate-none ${className}`.trim()}
     >
       <span
         aria-hidden="true"
@@ -49,12 +86,53 @@ export const RollIndicator: React.FC<RollIndicatorProps> = ({ roll, className = 
           />
         </svg>
         <span className="relative text-xl font-bold leading-none">{roll.die}</span>
+        {hasFlourish && (
+          <span
+            aria-hidden="true"
+            className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full border border-current px-1 text-[8px] font-semibold uppercase leading-none"
+          >
+            2d
+          </span>
+        )}
       </span>
       <div aria-hidden="true" className="min-w-0">
         <p className="text-sm font-semibold">{verdict}</p>
-        <p className="text-xs opacity-75">
-          d20 {roll.die} {modifier} = {roll.total} vs DC {roll.dc}
-        </p>
+        <p className="text-xs opacity-75">{arithmetic}</p>
+
+        {(roll.stat || roll.improvisation !== 0 || hasFlourish) && (
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-medium uppercase tracking-[0.14em]">
+            {roll.stat && (
+              <span data-testid="roll-stat" className="opacity-80">
+                {statLabel(roll.stat)}
+              </span>
+            )}
+            {roll.improvisation !== 0 && (
+              <span data-testid="roll-improvisation" className="font-semibold">
+                Improvised {formatModifier(roll.improvisation)}
+              </span>
+            )}
+            {hasFlourish && (
+              <span data-testid="roll-flourish" className="opacity-80">
+                Flourish
+              </span>
+            )}
+          </div>
+        )}
+
+        {roll.note && (
+          <p data-testid="roll-note" className="mt-1 text-xs italic opacity-75">
+            {roll.note}
+          </p>
+        )}
+
+        {flipped && (
+          <p
+            data-testid="roll-flip"
+            className="mt-1 text-[11px] font-medium leading-snug"
+          >
+            Improvisation flipped this roll.
+          </p>
+        )}
       </div>
     </div>
   );

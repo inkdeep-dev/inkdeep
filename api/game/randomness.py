@@ -129,7 +129,14 @@ def weighted_choice(rng: random.Random, weights: Mapping[T, float]) -> T:
 
 @dataclass(frozen=True)
 class RollResult:
-    """Outcome of a single d20 roll."""
+    """Outcome of a single d20 roll, with the receipt the player sees.
+
+    ``modifier`` stays the total applied to the die so ``total == die +
+    modifier`` always holds. ``improvisation`` is the part of that modifier the
+    model awarded for a free-text action, and the ability part is the
+    difference. ``rolls`` records every die rolled, which is two when a Flourish
+    grants advantage and the higher one became ``die``.
+    """
 
     die: int
     modifier: int
@@ -137,8 +144,13 @@ class RollResult:
     dc: int
     success: bool
     critical: bool
+    stat: str | None = None
+    improvisation: int = 0
+    rolls: tuple[int, ...] = ()
+    flourish: bool = False
+    note: str = ""
 
-    def as_dict(self) -> dict[str, int | bool]:
+    def as_dict(self) -> dict[str, object]:
         return {
             "die": self.die,
             "modifier": self.modifier,
@@ -146,6 +158,11 @@ class RollResult:
             "dc": self.dc,
             "success": self.success,
             "critical": self.critical,
+            "stat": self.stat,
+            "improvisation": self.improvisation,
+            "rolls": list(self.rolls),
+            "flourish": self.flourish,
+            "note": self.note,
         }
 
     @property
@@ -159,9 +176,15 @@ class RollResult:
 
     def describe(self) -> str:
         """Plain-language sentence the model can narrate around."""
+        if self.flourish and len(self.rolls) > 1:
+            dice = " and ".join(str(value) for value in self.rolls)
+            opening = f"2d20 rolled {dice}, kept {self.die}"
+        else:
+            opening = f"d20 rolled {self.die}"
+        ability = f" using {self.stat}" if self.stat else ""
         return (
-            f"d20 rolled {self.die} {self.modifier:+d} = {self.total} against DC {self.dc}: "
-            f"{self.verdict}."
+            f"{opening} {self.modifier:+d} = {self.total} against DC {self.dc}"
+            f"{ability}: {self.verdict}."
         )
 
 
@@ -172,10 +195,26 @@ class RandomEngine:
         self.seed = seed
         self._rng = rng if rng is not None else random.Random(seed)
 
-    def roll_d20(self, modifier: int = 0, dc: int = 10) -> RollResult:
-        """Roll a d20 against ``dc``; natural 1s and 20s are critical."""
+    def roll_d20(
+        self,
+        modifier: int = 0,
+        dc: int = 10,
+        *,
+        stat: str | None = None,
+        improvisation: int = 0,
+        flourish: bool = False,
+        note: str = "",
+    ) -> RollResult:
+        """Roll a d20 against ``dc``; natural 1s and 20s are critical.
+
+        A Flourish rolls two dice and keeps the higher one, so the kept die is
+        the one that decides criticals and the total.
+        """
         dc = clamp_dc(dc)
-        die = self._rng.randint(1, 20)
+        rolls = (self._rng.randint(1, 20),)
+        if flourish:
+            rolls = (*rolls, self._rng.randint(1, 20))
+        die = max(rolls)
         total = die + int(modifier)
         critical = die in (1, 20)
         if die == 20:
@@ -191,6 +230,11 @@ class RandomEngine:
             dc=dc,
             success=success,
             critical=critical,
+            stat=stat,
+            improvisation=int(improvisation),
+            rolls=rolls,
+            flourish=flourish,
+            note=note,
         )
 
     @staticmethod

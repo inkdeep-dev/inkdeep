@@ -2,7 +2,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from game.core import ItemKind
+from game.core import FLAIR_PER_FLOURISH, MAX_FLAIR, MAX_FLOURISHES, ItemKind
 from game.input import (
     MAX_CHOICE_LENGTH,
     MAX_HERO_NAME_LENGTH,
@@ -52,6 +52,8 @@ class SelectIndexRequest(ApiModel):
 
 class ChoiceRequest(ApiModel):
     choice: str = Field(min_length=1, max_length=MAX_CHOICE_LENGTH)
+    # Spend one held Flourish to roll 2d20 and keep the better die.
+    use_flourish: bool = False
 
     @field_validator("choice")
     @classmethod
@@ -96,6 +98,13 @@ class RollResponse(ApiModel):
     dc: int
     success: bool
     critical: bool
+    # The receipt: which ability was tested, the part of the modifier the model
+    # awarded for improvisation, every die rolled, and the model's short note.
+    stat: str | None = None
+    improvisation: int = 0
+    rolls: list[int] = Field(default_factory=list)
+    flourish: bool = False
+    note: str = ""
 
 
 class GameStateResponse(ApiModel):
@@ -106,6 +115,13 @@ class GameStateResponse(ApiModel):
     character_description: str = ""
     items: list[ItemResponse] = Field(default_factory=list)
     coins: int = 0
+    # Flair is the improvisation score the run has banked; Flourishes are the
+    # advantage charges earned at each threshold.
+    flair: int = 0
+    max_flair: int = MAX_FLAIR
+    flair_per_flourish: int = FLAIR_PER_FLOURISH
+    flourishes: int = 0
+    max_flourishes: int = MAX_FLOURISHES
     health: int = 0
     max_health: int = 0
     is_game_over: bool = False
@@ -121,6 +137,7 @@ class GameStateResponse(ApiModel):
     current_floor: int
     max_floors: int
     adventure_text: str | None = None
+    epilogue_title: str | None = None
     encounter_type: Literal["text", "combat"] | None = None
     options: list[str] = Field(default_factory=list)
     option_stats: list[StatName | None] = Field(default_factory=list)

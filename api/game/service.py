@@ -10,11 +10,15 @@ from uuid import UUID
 
 from agent.clients import ModelClientError, ModelConfigurationError
 from agent.dungeon_master import DungeonMaster
+from agent.parsing import MAX_IMPROVISATION, MIN_IMPROVISATION
 from agent.request_context import check_generation_budget
 from agent.settings import get_settings
 from db.repository import GameNotFoundError, GameRepository
 from game.archetypes import draw_archetypes
 from game.core import (
+    FLAIR_PER_FLOURISH,
+    MAX_FLAIR,
+    MAX_FLOURISHES,
     STATS,
     Character,
     Event,
@@ -22,6 +26,7 @@ from game.core import (
     Item,
     Player,
     Scenario,
+    flair_title,
 )
 from game.images import SceneMatcher
 from game.input import MAX_CHOICE_LENGTH, MAX_HERO_NAME_LENGTH, sanitize_player_text
@@ -378,7 +383,9 @@ class GameService:
         return self._save(game)
 
     @_serialize_mutation
-    def make_choice(self, game_id: UUID, choice: str) -> Game:
+    def make_choice(
+        self, game_id: UUID, choice: str, use_flourish: bool = False
+    ) -> Game:
         game = self._find(game_id)
         if game.is_game_complete:
             raise GameStateError("The adventure is already complete")
@@ -392,6 +399,8 @@ class GameService:
             raise GameStateError("There is no active encounter")
         if game.current_event.event_outcome is not None:
             raise GameStateError("This encounter has already been resolved")
+        if use_flourish and game.player.flourishes <= 0:
+            raise GameStateError("No Flourishes available")
 
         player_choice = sanitize_player_text(choice)
         if not player_choice:
@@ -401,15 +410,51 @@ class GameService:
 
         scenario = self._require_scenario(game)
         character = self._require_character(game)
-        # A suggested option names the ability it tests; free text stays neutral.
-        stat = game.current_event.stat_for_option(player_choice)
+        event = game.current_event
+        if event.is_suggested_option(player_choice):
+            # A suggested option names the ability it tests.
+            stat = event.stat_for_option(player_choice)
+            improvisation = 0
+            note = ""
+        else:
+            # Free text gets one bounded, advisory assessment before the roll.
+            # The dice still decide success; Flair only shifts the odds a little.
+            assessment = self._generate(
+                lambda: self.dungeon_master.assess_improvisation(
+                    scenario=scenario,
+                    character=character,
+                    event=event,
+                    player_prompt=player_choice,
+                    items=list(game.player.inventory),
+                    history=game.event_history,
+                ),
+                "the action assessment",
+            )
+            stat = assessment.stat or event.primary_stat
+            improvisation = max(
+                MIN_IMPROVISATION,
+                min(MAX_IMPROVISATION, int(assessment.improvisation)),
+            )
+            note = assessment.note
+
         modifier = character.modifier(stat) if stat is not None else 0
-        roll = game.action_roll(game.current_event, modifier=modifier)
-        event = self._generate(
+        modifier += improvisation
+        if use_flourish:
+            # A failed generation rolls the whole mutation back, including this.
+            game.spend_flourish()
+        roll = game.action_roll(
+            event,
+            modifier=modifier,
+            stat=stat,
+            improvisation=improvisation,
+            flourish=use_flourish,
+            note=note,
+        )
+        resolved = self._generate(
             lambda: self.dungeon_master.resolve_action(
                 scenario=scenario,
                 character=character,
-                event=game.current_event,
+                event=event,
                 player_prompt=player_choice,
                 roll=roll,
                 items=list(game.player.inventory),
@@ -417,13 +462,18 @@ class GameService:
             ),
             "the action outcome",
         )
-        game.current_event = event
-        game.event_history.append(event)
+        game.current_event = resolved
+        game.event_history.append(resolved)
         game.turn_count += 1
+        # Improvisation pays off even when the dice turn on the hero: the player
+        # is rewarded for the attempt, not only for the outcome.
+        flair_gained = game.award_improvisation(improvisation)
+        if flair_gained:
+            game.player.add_coins(flair_gained)
         # Loot is resolved before the outcome can end the run, so a fatal event
         # still honours the reward it proposed.
-        self._grant_reward(game, event)
-        game.apply_event_damage(event)
+        self._grant_reward(game, resolved)
+        game.apply_event_damage(resolved)
         return self._save(game)
 
     @staticmethod
@@ -490,6 +540,7 @@ class GameService:
                 ),
                 "the epilogue",
             )
+            game.epilogue_title = flair_title(game.player.flair)
             game.is_game_complete = True
             game.current_event = None
             return self._save(game)
@@ -549,6 +600,11 @@ class GameService:
                     _item_payload(item) for item in game.player.inventory
                 ],
                 "coins": game.player.coins,
+                "flair": game.player.flair,
+                "maxFlair": MAX_FLAIR,
+                "flairPerFlourish": FLAIR_PER_FLOURISH,
+                "flourishes": game.player.flourishes,
+                "maxFlourishes": MAX_FLOURISHES,
                 "health": health,
                 "maxHealth": max_health,
                 "isGameOver": game.is_game_over,
@@ -569,6 +625,7 @@ class GameService:
                 "adventureText": game.epilogue
                 if is_complete
                 else (event.event_description if event else None),
+                "epilogueTitle": game.epilogue_title,
                 "encounterType": None if is_terminal else (event.event_type if event else None),
                 "options": [] if is_terminal else (list(event.options) if event else []),
                 "optionStats": (

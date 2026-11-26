@@ -99,8 +99,8 @@ export const gameApi = {
     return post<GameState>(`/api/games/${uuid}/select-character`, { index, optionSetId });
   },
 
-  makeChoice(uuid: string, choice: string): Promise<GameState> {
-    return post<GameState>(`/api/games/${uuid}/choice`, { choice });
+  makeChoice(uuid: string, choice: string, useFlourish = false): Promise<GameState> {
+    return post<GameState>(`/api/games/${uuid}/choice`, { choice, useFlourish });
   },
 
   purchaseItem(uuid: string, itemId: string): Promise<GameState> {

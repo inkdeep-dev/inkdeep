@@ -20,6 +20,29 @@ ITEM_KINDS: tuple[ItemKind, ...] = ("tool", "weapon", "scroll", "treasure")
 
 DEFAULT_ITEM_KIND: ItemKind = "treasure"
 
+# Improvisation is rewarded with Flair. Every FLAIR_PER_FLOURISH points earns a
+# Flourish, up to MAX_FLOURISHES held; a Flourish buys advantage on one roll.
+# The run cap keeps a lucky streak from trivializing the dungeon.
+FLAIR_PER_FLOURISH = 5
+MAX_FLAIR = 30
+MAX_FLOURISHES = 2
+
+# Completion titles, highest threshold first. They read as the hero's legend
+# and turn the Flair meter into a run-long identity, not just a bonus.
+FLAIR_TITLES: tuple[tuple[int, str], ...] = (
+    (24, "The Unbound Improviser"),
+    (12, "The Flourishing Hero"),
+    (6, "The Quick-Witted"),
+)
+
+
+def flair_title(flair: int) -> str:
+    """Return the completion title earned by a run's Flair."""
+    for threshold, title in FLAIR_TITLES:
+        if flair >= threshold:
+            return title
+    return "The Steady Hand"
+
 
 def coerce_item_kind(value: object) -> ItemKind:
     """Normalize an item kind, falling back to ``treasure``."""
@@ -288,6 +311,10 @@ class Player:
     # ``None`` means "not established yet"; the snapshot shows a full pool for
     # a chosen hero, and older snapshots load without a health field.
     health: int | None = None
+    # Flair banks the improvisation bonus the model awarded on free-text
+    # actions. Flourishes are the charges earned at each threshold.
+    flair: int = 0
+    flourishes: int = 0
 
     def reset_health(self, max_health: int) -> int:
         """Restore the hero to the given pool and return the new health."""
@@ -316,6 +343,13 @@ class Player:
         """Credit a non-negative amount and return the new balance."""
         self.coins = max(0, self.coins + max(0, int(amount)))
         return self.coins
+
+    def add_flair(self, amount: int) -> int:
+        """Credit Flair up to the run cap and return what was actually gained."""
+        gain = max(0, int(amount))
+        before = self.flair
+        self.flair = min(MAX_FLAIR, before + gain)
+        return self.flair - before
 
     def spend_coins(self, amount: int) -> bool:
         """Deduct a non-negative amount when the balance covers it."""
@@ -376,11 +410,20 @@ class Event(ABC):
         # it as a one-click link; the server never files anything itself.
         self.image_request_url: str | None = None
 
+    def is_suggested_option(self, choice: str) -> bool:
+        """True when the choice exactly matches one of the offered options."""
+        needle = (choice or "").strip().casefold()
+        if not needle:
+            return False
+        return any(
+            option.strip().casefold() == needle for option in self.options
+        )
+
     def stat_for_option(self, choice: str) -> Stat | None:
         """Return the ability a suggested option tests, if any.
 
-        Only an exact suggestion earns its stat tag; free-text actions stay at
-        the neutral ``+0`` modifier.
+        Only an exact suggestion earns its stat tag; free-text actions are
+        assessed by the dungeon master instead.
         """
         needle = (choice or "").strip().casefold()
         if not needle or len(self.option_stats) != len(self.options):
@@ -434,6 +477,9 @@ class Game:
     event_history: list[Event] = field(default_factory=list)
     is_game_complete: bool = False
     epilogue: str | None = None
+    # The run-long title the hero earned through improvisation, shown with the
+    # epilogue.
+    epilogue_title: str | None = None
     # A terminal defeat state. Unlike completion it is not a win, but both stop
     # the game from accepting further actions.
     is_game_over: bool = False
@@ -473,18 +519,54 @@ class Game:
             self.is_game_over = True
         return applied
 
+    def award_improvisation(self, improvisation: int) -> int:
+        """Credit Flair for a free-text action and grant Flourishes.
+
+        Each threshold crossed converts into one held Flourish, capped at
+        ``MAX_FLOURISHES``. Returns the Flair actually gained, which the service
+        mirrors into coins.
+        """
+        before = self.player.flair
+        gained = self.player.add_flair(max(0, int(improvisation)))
+        if gained:
+            crossed = (
+                self.player.flair // FLAIR_PER_FLOURISH
+                - before // FLAIR_PER_FLOURISH
+            )
+            if crossed > 0:
+                room = MAX_FLOURISHES - self.player.flourishes
+                self.player.flourishes += max(0, min(room, crossed))
+        return gained
+
+    def spend_flourish(self) -> bool:
+        """Spend one held Flourish, returning False when none are held."""
+        if self.player.flourishes <= 0:
+            return False
+        self.player.flourishes -= 1
+        return True
+
     def ensure_rng_seed(self) -> int:
         """Return the game's random seed, creating one for older sessions."""
         if self.rng_seed is None:
             self.rng_seed = secrets.randbits(63)
         return self.rng_seed
 
-    def action_roll(self, event: Event, modifier: int = 0) -> RollResult:
+    def action_roll(
+        self,
+        event: Event,
+        modifier: int = 0,
+        *,
+        stat: str | None = None,
+        improvisation: int = 0,
+        flourish: bool = False,
+        note: str = "",
+    ) -> RollResult:
         """Roll for one action against the event's difficulty.
 
         The sub-seed is derived from stable game state, so the same action on the
         same turn always resolves the same way and no generator state has to be
-        persisted.
+        persisted. The receipt fields ride along so the UI can explain the
+        modifier, and a Flourish rolls two dice and keeps the better one.
         """
         seed = derive_seed(
             self.ensure_rng_seed(),
@@ -493,7 +575,14 @@ class Game:
             self.turn_count,
             event.event_id,
         )
-        return RandomEngine(seed).roll_d20(modifier=modifier, dc=event.difficulty)
+        return RandomEngine(seed).roll_d20(
+            modifier=modifier,
+            dc=event.difficulty,
+            stat=stat,
+            improvisation=improvisation,
+            flourish=flourish,
+            note=note,
+        )
 
     def event_rarity(self, floor: int | None = None) -> Rarity:
         """Draw the encounter rarity for a floor from the seeded table.

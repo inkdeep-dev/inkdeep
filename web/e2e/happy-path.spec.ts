@@ -63,5 +63,5 @@ test("plays a full adventure from landing to epilogue", async ({ page }) => {
 
   await page.getByRole("button", { name: "Begin New Adventure" }).click();
   await expect(page.getByRole("heading", { name: "INKDEEP" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Start Your Adventure" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Enter the dungeon" })).toBeVisible();
 });

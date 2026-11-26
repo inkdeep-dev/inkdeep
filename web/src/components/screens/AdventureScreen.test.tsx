@@ -347,6 +347,82 @@ describe("AdventureScreen health", () => {
   });
 });
 
+describe("AdventureScreen flair and flourishes", () => {
+  beforeEach(() => {
+    context.game = null;
+  });
+
+  it("shows the flair score, its legend title, and charged flourishes", () => {
+    renderScreen({
+      flair: 12,
+      maxFlair: 30,
+      flairPerFlourish: 12,
+      flourishes: 1,
+      maxFlourishes: 2,
+    });
+
+    const rail = screen.getByRole("complementary", {
+      name: "Flair and flourishes",
+    });
+
+    expect(rail).toHaveTextContent("The Flourishing Hero");
+    expect(rail).toHaveTextContent("12 / 30");
+    expect(screen.getByRole("progressbar", { name: "Flair" })).toHaveAttribute(
+      "aria-valuenow",
+      "12",
+    );
+    expect(screen.getAllByTestId("flourish-pip")).toHaveLength(2);
+  });
+
+  it("spends a readied flourish with the next action", async () => {
+    const game = renderScreen({
+      options: ["Cross carefully"],
+      flourishes: 1,
+      maxFlourishes: 2,
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Ready a Flourish" }));
+
+    expect(
+      screen.getByRole("button", { name: "Flourish armed" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(
+      screen.getByText(
+        "Flourish armed — this action rolls 2d20 and keeps the best.",
+      ),
+    ).toHaveAttribute("role", "status");
+
+    fireEvent.click(screen.getByRole("button", { name: /Cross carefully/ }));
+
+    await act(async () => {});
+
+    expect(game.makeChoice).toHaveBeenCalledWith("Cross carefully", true);
+    expect(
+      screen.getByRole("button", { name: "Ready a Flourish" }),
+    ).toBeInTheDocument();
+  });
+
+  it("cannot arm a flourish without a charge", () => {
+    renderScreen({ flourishes: 0 });
+
+    expect(
+      screen.getByRole("button", { name: "No Flourish ready" }),
+    ).toBeDisabled();
+  });
+
+  it("shows the earned legend title in the epilogue", () => {
+    renderScreen({
+      isGameComplete: true,
+      epilogueTitle: "The Unbound Improviser",
+      flair: 24,
+    });
+
+    expect(screen.getByTestId("epilogue-title")).toHaveTextContent(
+      "The Unbound Improviser",
+    );
+  });
+});
+
 describe("AdventureScreen outcome damage", () => {
   beforeEach(() => {
     context.game = null;

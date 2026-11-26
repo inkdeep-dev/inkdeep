@@ -112,12 +112,47 @@ def _current_event(game: Game) -> Event:
     return game.current_event
 
 
+def _roll_modifier(service: GameService, game: Game, choice: str) -> int:
+    """Mirror the modifier ``make_choice`` will use for this exact choice.
+
+    Free text adds the assessment's ability and improvisation bonus, so a seed
+    search that ignored them could pick a seed whose verdict the real action no
+    longer gets.
+    """
+    event = _current_event(game)
+    character = game.player.player_character
+    assert character is not None
+    scenario = game.scenario
+    assert scenario is not None
+    stat = event.stat_for_option(choice)
+    if stat is not None:
+        return character.modifier(stat)
+    assessment = service.dungeon_master.assess_improvisation(
+        scenario=scenario,
+        character=character,
+        event=event,
+        player_prompt=choice,
+        items=list(game.player.inventory),
+        history=game.event_history,
+    )
+    stat = assessment.stat or event.primary_stat
+    base = character.modifier(stat) if stat is not None else 0
+    return base + assessment.improvisation
+
+
 def _seed_for(
-    game: Game, event: Event, *, success: bool, drop: bool
+    service: GameService,
+    game: Game,
+    event: Event,
+    *,
+    success: bool,
+    drop: bool,
+    choice: str = "Descend carefully",
 ) -> int:
+    modifier = _roll_modifier(service, game, choice)
     for seed in range(5000):
         game.rng_seed = seed
-        if game.action_roll(event).success is not success:
+        if game.action_roll(event, modifier=modifier).success is not success:
             continue
         if (game.reward_item(event) is not None) is drop:
             return seed
@@ -365,7 +400,7 @@ def test_successful_resolution_grants_the_reward() -> None:
     event = _current_event(game)
     assert event.reward is not None
 
-    game.rng_seed = _seed_for(game, event, success=True, drop=True)
+    game.rng_seed = _seed_for(service, game, event, success=True, drop=True)
     service.make_choice(game.game_id, "Descend carefully")
 
     game = service._find(game.game_id)
@@ -381,7 +416,7 @@ def test_successful_resolution_can_find_no_loot() -> None:
     game = _ready_game(service)
     event = _current_event(game)
 
-    game.rng_seed = _seed_for(game, event, success=True, drop=False)
+    game.rng_seed = _seed_for(service, game, event, success=True, drop=False)
     service.make_choice(game.game_id, "Descend carefully")
 
     game = service._find(game.game_id)
@@ -395,7 +430,7 @@ def test_failed_resolution_grants_nothing() -> None:
     event = _current_event(game)
     assert event.reward is not None
 
-    game.rng_seed = _seed_for(game, event, success=False, drop=True)
+    game.rng_seed = _seed_for(service, game, event, success=False, drop=True)
     service.make_choice(game.game_id, "Descend carefully")
 
     game = service._find(game.game_id)
@@ -409,7 +444,7 @@ def test_resolved_event_cannot_pay_out_twice() -> None:
     service = _service(RewardModel(_event_payload()))
     game = _ready_game(service)
     event = _current_event(game)
-    game.rng_seed = _seed_for(game, event, success=True, drop=True)
+    game.rng_seed = _seed_for(service, game, event, success=True, drop=True)
     service.make_choice(game.game_id, "Descend carefully")
 
     granted = len(service._find(game.game_id).player.inventory)
@@ -453,7 +488,7 @@ def test_valid_reward_reaches_the_api_snapshot_after_success() -> None:
     service = _service(RewardModel(_event_payload()))
     game = _ready_game(service)
     event = _current_event(game)
-    game.rng_seed = _seed_for(game, event, success=True, drop=True)
+    game.rng_seed = _seed_for(service, game, event, success=True, drop=True)
 
     with _client(service) as client:
         response = client.post(

@@ -24,7 +24,7 @@ test("shows a clear error when the server has no model configured", async ({ pag
   expect(await create.json()).toEqual({ detail: MISSING_MODEL_DETAIL });
 
   await page.goto("/");
-  await page.getByRole("button", { name: "Start Your Adventure" }).click();
+  await page.getByRole("button", { name: "Enter the dungeon" }).click();
   await expect(page.getByRole("heading", { name: "Prepare Your Journey" })).toBeVisible();
   await page.getByLabel("Hero Name").fill("No Model Hero");
   await page.getByRole("button", { name: "Embark on Adventure" }).click();

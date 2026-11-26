@@ -50,17 +50,28 @@ def _ready_game(service: GameService):
     return game
 
 
+def _suggested_action(game) -> str:
+    """Pick an offered option so the turn skips the pre-roll assessment call.
+
+    These repair tests are about the resolution phase, so the extra free-text
+    model call would only complicate their accounting.
+    """
+    assert game.current_event is not None
+    return game.current_event.options[0]
+
+
 def test_repairable_response_succeeds_on_second_call(game_service):
     game = _ready_game(game_service)
+    action = _suggested_action(game)
     with patch.object(
         game_service.dungeon_master.model,
         "get_response",
         side_effect=[INVALID_RESOLUTION, VALID_RESOLUTION],
     ) as call:
-        game_service.make_choice(game.game_id, "Open the door")
+        game_service.make_choice(game.game_id, action)
 
     assert call.call_count == 2
-    assert game.current_event.player_input == "Open the door"
+    assert game.current_event.player_input == action
     assert game.current_event.roll is not None
     assert game.current_event.event_success is game.current_event.roll.success
     assert game.current_event.event_outcome == "The door opens."
@@ -76,7 +87,7 @@ def test_valid_response_is_not_repaired(game_service):
         "get_response",
         return_value=VALID_RESOLUTION,
     ) as call:
-        game_service.make_choice(game.game_id, "Open the door")
+        game_service.make_choice(game.game_id, _suggested_action(game))
 
     assert call.call_count == 1
     assert game.current_event.event_outcome == "The door opens."
@@ -96,6 +107,7 @@ def test_non_repairable_errors_are_called_once_and_leave_game_unchanged(
     error,
 ):
     game = _ready_game(game_service)
+    action = _suggested_action(game)
     before = game_service.snapshot(game)
     with patch.object(
         game_service.dungeon_master.model,
@@ -103,7 +115,7 @@ def test_non_repairable_errors_are_called_once_and_leave_game_unchanged(
         side_effect=error,
     ) as call:
         with pytest.raises(GameGenerationError):
-            game_service.make_choice(game.game_id, "Open the door")
+            game_service.make_choice(game.game_id, action)
 
     assert call.call_count == 1
     assert game_service.snapshot(game) == before
@@ -116,6 +128,7 @@ def test_persistent_malformed_response_returns_typed_error_without_mutating(
     caplog,
 ):
     game = _ready_game(game_service)
+    action = _suggested_action(game)
     before = game_service.snapshot(game)
     with caplog.at_level(logging.WARNING, logger="agent.dungeon_master"):
         with patch.object(
@@ -124,7 +137,7 @@ def test_persistent_malformed_response_returns_typed_error_without_mutating(
             side_effect=[INVALID_RESOLUTION, INVALID_RESOLUTION],
         ) as call:
             with pytest.raises(GameGenerationError) as raised:
-                game_service.make_choice(game.game_id, "Open the door")
+                game_service.make_choice(game.game_id, action)
 
     assert call.call_count == 2
     assert "after repair" in str(raised.value)
@@ -144,11 +157,12 @@ def test_persistent_malformed_response_returns_typed_error_without_mutating(
         ("action resolution", 2, "JSONDecodeError"),
     ]
     assert INVALID_RESOLUTION not in caplog.text
-    assert "Open the door" not in caplog.text
+    assert action not in caplog.text
 
 
 def test_persistent_malformed_response_returns_502_without_state_change(game_service):
     game = _ready_game(game_service)
+    action = _suggested_action(game)
     before = game_service.snapshot(game)
     app.dependency_overrides[get_game_service] = lambda: game_service
     try:
@@ -160,7 +174,7 @@ def test_persistent_malformed_response_returns_502_without_state_change(game_ser
             ):
                 response = client.post(
                     f"/api/games/{game.game_id}/choice",
-                    json={"choice": "Open the door"},
+                    json={"choice": action},
                 )
             assert response.status_code == 502
             assert client.get(f"/api/games/{game.game_id}").json() == before

@@ -310,13 +310,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [gameState, recoverGame, handleRateLimit, isRateLimitActive, applyGameState]);
 
-  const makeChoice = useCallback(async (choice: string) => {
+  const makeChoice = useCallback(async (choice: string, useFlourish = false) => {
     if (!gameState) return false;
     if (isRateLimitActive()) return false;
     const generation = gameGeneration.current;
     
     try {
-      const updatedState = await gameApi.makeChoice(gameState.uuid, choice);
+      const updatedState = await gameApi.makeChoice(gameState.uuid, choice, useFlourish);
       if (generation !== gameGeneration.current) return false;
       applyGameState(updatedState);
       setRateLimitedUntil(null);

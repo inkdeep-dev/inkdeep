@@ -128,7 +128,13 @@ def test_dice_override_the_model_success_claim(game_service: GameService) -> Non
 
     resolved = game_service.make_choice(game.game_id, "Cut the ropes with care")
 
-    assert _current_event(resolved).roll == expected
+    # Free text also carries the assessment's note, so compare the dice facts
+    # the model claimed against; those must not move.
+    resolved_roll = _current_event(resolved).roll
+    assert resolved_roll is not None
+    assert resolved_roll.die == expected.die
+    assert resolved_roll.total == expected.total
+    assert resolved_roll.success is expected.success is False
     assert _current_event(resolved).event_success is False
     assert game_service.snapshot(resolved)["lastOutcomeSuccess"] is False
 
