@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Inkdeep favicon preview</title>
+<link rel="icon" type="image/svg+xml" href="web/public/favicon.svg">
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 40px;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: #0d0b0d;
+    color: #e8e2d6;
+  }
+  h1 { font-size: 18px; font-weight: 600; margin: 0 0 24px; letter-spacing: .02em; }
+  h2 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .12em; opacity: .55; margin: 0 0 12px; }
+  section { margin-bottom: 32px; }
+  .row { display: flex; gap: 16px; flex-wrap: wrap; }
+  .card {
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+    gap: 10px; padding: 16px; border-radius: 10px; min-width: 128px;
+    border: 1px solid rgba(255,255,255,.09);
+  }
+  .card.light { background: #f6f1e6; color: #2a251f; border-color: rgba(0,0,0,.12); }
+  .card.dark { background: #171416; color: #d8d2c6; }
+  .card small { font-size: 11px; opacity: .6; }
+  .tabs { display: flex; flex-direction: column; gap: 10px; }
+  .tabbar { display: flex; gap: 6px; padding: 8px 8px 0; border-radius: 10px 10px 0 0; }
+  .tabbar.light { background: #ded8cb; }
+  .tabbar.dark { background: #211d20; }
+  .tab {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 14px 8px 10px; border-radius: 8px 8px 0 0;
+    font-size: 12px; max-width: 240px;
+  }
+  .tabbar.light .tab { background: #f6f1e6; color: #2a251f; }
+  .tabbar.dark .tab { background: #171416; color: #d8d2c6; }
+  .tab img { width: 16px; height: 16px; display: block; }
+  .browser {
+    border-radius: 10px; overflow: hidden;
+    border: 1px solid rgba(255,255,255,.09);
+  }
+  .page { height: 90px; }
+  .page.light { background: #faf7f0; }
+  .page.dark { background: #0d0b0d; }
+</style>
+</head>
+<body>
+  <h1>Inkdeep favicon &mdash; <code>web/public/favicon.svg</code></h1>
+
+  <section>
+    <h2>Browser tab, light and dark</h2>
+    <div class="tabs">
+      <div class="browser">
+        <div class="tabbar light">
+          <div class="tab"><img src="web/public/favicon.svg" alt="">Inkdeep - AI Dungeon Crawler</div>
+          <div class="tab" style="opacity:.6">New Tab</div>
+        </div>
+        <div class="page light"></div>
+      </div>
+      <div class="browser">
+        <div class="tabbar dark">
+          <div class="tab"><img src="web/public/favicon.svg" alt="">Inkdeep - AI Dungeon Crawler</div>
+          <div class="tab" style="opacity:.6">New Tab</div>
+        </div>
+        <div class="page dark"></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Sizes on dark</h2>
+    <div class="row">
+      <div class="card dark"><img src="web/public/favicon.svg" width="16" height="16" alt=""><small>16 px</small></div>
+      <div class="card dark"><img src="web/public/favicon.svg" width="32" height="32" alt=""><small>32 px</small></div>
+      <div class="card dark"><img src="web/public/favicon.svg" width="64" height="64" alt=""><small>64 px</small></div>
+      <div class="card dark"><img src="web/public/favicon.svg" width="128" height="128" alt=""><small>128 px</small></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Sizes on light</h2>
+    <div class="row">
+      <div class="card light"><img src="web/public/favicon.svg" width="16" height="16" alt=""><small>16 px</small></div>
+      <div class="card light"><img src="web/public/favicon.svg" width="32" height="32" alt=""><small>32 px</small></div>
+      <div class="card light"><img src="web/public/favicon.svg" width="64" height="64" alt=""><small>64 px</small></div>
+      <div class="card light"><img src="web/public/favicon.svg" width="128" height="128" alt=""><small>128 px</small></div>
+    </div>
+  </section>
+</body>
+</html>

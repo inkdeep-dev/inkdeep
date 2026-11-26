@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="Inkdeep logo concept: gold quill nib with amethyst breather">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#161129"/>
+      <stop offset="0.55" stop-color="#0c0a16"/>
+      <stop offset="1" stop-color="#060509"/>
+    </linearGradient>
+    <radialGradient id="aura" cx="50%" cy="48%" r="58%">
+      <stop offset="0" stop-color="#7c3aed" stop-opacity="0.4"/>
+      <stop offset="0.55" stop-color="#7c3aed" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#7c3aed" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0.25" y2="1">
+      <stop offset="0" stop-color="#ffeab0"/>
+      <stop offset="0.4" stop-color="#f2c15b"/>
+      <stop offset="1" stop-color="#b97f1c"/>
+    </linearGradient>
+    <linearGradient id="goldshine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#fff4c9" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#fff4c9" stop-opacity="0.6"/>
+      <stop offset="1" stop-color="#fff4c9" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="amethyst" x1="0.2" y1="0" x2="0.6" y2="1">
+      <stop offset="0" stop-color="#e6ddff"/>
+      <stop offset="0.38" stop-color="#b69cff"/>
+      <stop offset="1" stop-color="#7442e8"/>
+    </linearGradient>
+    <filter id="softglow" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="14"/>
+    </filter>
+  </defs>
+
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <rect width="512" height="512" fill="url(#aura)"/>
+
+  <circle cx="256" cy="292" r="196" fill="none" stroke="#8b5cf6" stroke-width="2" opacity="0.18"/>
+  <circle cx="256" cy="292" r="150" fill="#7c3aed" opacity="0.16" filter="url(#softglow)"/>
+  <circle cx="256" cy="246" r="44" fill="#8b5cf6" opacity="0.35" filter="url(#softglow)"/>
+
+  <path d="M256 118 C298 172 320 230 320 282 C320 344 292 388 256 406 C220 388 192 344 192 282 C192 230 214 172 256 118 Z"
+        fill="url(#gold)" stroke="#8a5a12" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M256 132 C292 180 310 232 310 280 C310 336 286 376 256 392 C226 376 202 336 202 280 C202 232 220 180 256 132 Z"
+        fill="none" stroke="url(#goldshine)" stroke-width="2.5" opacity="0.7"/>
+
+  <path d="M232 210 C220 242 218 276 225 310" fill="none" stroke="#8a5a12" stroke-width="3.5" stroke-linecap="round" opacity="0.55"/>
+  <path d="M280 210 C292 242 294 276 287 310" fill="none" stroke="#8a5a12" stroke-width="3.5" stroke-linecap="round" opacity="0.55"/>
+
+  <path d="M256 266 V390" fill="none" stroke="#0a0814" stroke-width="5" stroke-linecap="round"/>
+  <path d="M256 218 L278 246 L256 274 L234 246 Z" fill="url(#amethyst)" stroke="#0a0814" stroke-width="2" stroke-linejoin="round"/>
+
+  <path d="M256 118 C266 140 274 160 276 180" fill="none" stroke="#fff4c9" stroke-width="3" stroke-linecap="round" opacity="0.75"/>
+
+  <path d="M256 424 C260 432 266 440 266 447 A10 10 0 1 1 246 447 C246 440 252 432 256 424 Z" fill="url(#amethyst)" opacity="0.9"/>
+
+  <g fill="url(#gold)">
+    <path d="M366 166 Q366 182 382 182 Q366 182 366 198 Q366 182 350 182 Q366 182 366 166 Z"/>
+    <path d="M144 232 Q144 243 155 243 Q144 243 144 254 Q144 243 133 243 Q144 243 144 232 Z" fill="#c4b5fd" opacity="0.8"/>
+  </g>
+</svg>

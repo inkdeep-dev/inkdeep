@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="Inkdeep logo concept: tome with a glowing dungeon gate on its cover">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#161129"/>
+      <stop offset="0.55" stop-color="#0c0a16"/>
+      <stop offset="1" stop-color="#060509"/>
+    </linearGradient>
+    <radialGradient id="aura" cx="50%" cy="44%" r="58%">
+      <stop offset="0" stop-color="#7c3aed" stop-opacity="0.42"/>
+      <stop offset="0.55" stop-color="#7c3aed" stop-opacity="0.13"/>
+      <stop offset="1" stop-color="#7c3aed" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffeab0"/>
+      <stop offset="0.45" stop-color="#f2c15b"/>
+      <stop offset="1" stop-color="#c78c22"/>
+    </linearGradient>
+    <linearGradient id="cover" x1="0" y1="0" x2="0.3" y2="1">
+      <stop offset="0" stop-color="#241a44"/>
+      <stop offset="0.6" stop-color="#151029"/>
+      <stop offset="1" stop-color="#0d0a1a"/>
+    </linearGradient>
+    <linearGradient id="portal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a78bfa" stop-opacity="0.95"/>
+      <stop offset="0.45" stop-color="#7c3aed" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#4c1d95" stop-opacity="0.12"/>
+    </linearGradient>
+    <linearGradient id="amethyst" x1="0.2" y1="0" x2="0.6" y2="1">
+      <stop offset="0" stop-color="#efe9ff"/>
+      <stop offset="0.4" stop-color="#c4b5fd"/>
+      <stop offset="1" stop-color="#7442e8"/>
+    </linearGradient>
+    <filter id="softglow" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="10"/>
+    </filter>
+  </defs>
+
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <rect width="512" height="512" fill="url(#aura)"/>
+
+  <g>
+    <rect x="146" y="104" width="240" height="312" rx="10" fill="#0a0813" opacity="0.7"/>
+    <rect x="146" y="84" width="228" height="20" rx="4" fill="#d8c69c"/>
+    <path d="M146 89 H374" stroke="#b7a276" stroke-width="1.5" opacity="0.7"/>
+    <rect x="138" y="96" width="240" height="312" rx="10" fill="url(#cover)" stroke="url(#gold)" stroke-width="6"/>
+    <rect x="120" y="96" width="34" height="312" rx="9" fill="url(#gold)"/>
+    <g stroke="#8a5a12" stroke-width="2.5" opacity="0.55">
+      <path d="M126 138 H148"/>
+      <path d="M126 170 H148"/>
+      <path d="M126 364 H148"/>
+    </g>
+    <rect x="158" y="96" width="2.5" height="312" fill="#0a0813" opacity="0.35"/>
+
+    <path d="M174 358 V250 C174 198 212 164 258 150 C304 164 342 198 342 250 V358 Z" fill="url(#portal)" opacity="0.28" filter="url(#softglow)"/>
+    <path d="M184 358 V254 C184 206 218 174 258 162 C298 174 332 206 332 254 V358" fill="none" stroke="url(#gold)" stroke-width="9" stroke-linecap="round"/>
+    <path d="M202 358 V258 C202 216 228 188 258 178 C288 188 314 216 314 258 V358" fill="none" stroke="#a78bfa" stroke-width="3" opacity="0.4"/>
+    <path d="M220 358 V262 C220 228 238 204 258 196 C278 204 296 228 296 262 V358" fill="none" stroke="#a78bfa" stroke-width="2" opacity="0.2"/>
+
+    <path d="M258 214 C265 233 277 250 277 267 A19 19 0 1 1 239 267 C239 250 251 233 258 214 Z" fill="url(#amethyst)"/>
+    <ellipse cx="251" cy="268" rx="4.5" ry="6.5" fill="#ffffff" opacity="0.6" transform="rotate(-18 251 268)"/>
+  </g>
+
+  <g fill="url(#gold)">
+    <path d="M396 162 Q396 176 410 176 Q396 176 396 190 Q396 176 382 176 Q396 176 396 162 Z"/>
+    <path d="M176 374 Q176 382 184 382 Q176 382 176 390 Q176 382 168 382 Q176 382 176 374 Z" fill="#c4b5fd" opacity="0.8"/>
+  </g>
+</svg>
