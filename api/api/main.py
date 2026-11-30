@@ -6,7 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from agent.clients import ModelClientError
+from agent.clients import ModelClientError, ModelRateLimitError
 from agent.request_context import request_id
 from agent.settings import get_settings
 from api.dependencies import get_image_matcher, get_repository
@@ -60,6 +60,18 @@ app.add_middleware(RequestBudgetMiddleware)
 app.add_middleware(RateLimitMiddleware)
 
 app.include_router(router)
+
+
+@app.exception_handler(ModelRateLimitError)
+async def model_rate_limit_error_handler(
+    request: Request,
+    exc: ModelRateLimitError,
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=429,
+        content={"detail": str(exc)},
+        headers={"Retry-After": str(exc.retry_after)},
+    )
 
 
 @app.exception_handler(ModelClientError)

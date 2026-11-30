@@ -42,6 +42,8 @@ def test_settings_load_rate_limit_and_turn_limits(monkeypatch) -> None:
     monkeypatch.setenv("RATE_LIMIT_CALLS_PER_MINUTE", "3")
     monkeypatch.setenv("RATE_LIMIT_CALLS_PER_GAME", "4")
     monkeypatch.setenv("RATE_LIMIT_DAILY_CALLS", "5")
+    monkeypatch.setenv("RATE_LIMIT_DAILY_CALLS_PER_IP", "6")
+    monkeypatch.setenv("RATE_LIMIT_GAMES_PER_HOUR", "9")
     monkeypatch.setenv("MAX_TURNS", "7")
     monkeypatch.setenv("MAX_ACTION_LENGTH", "42")
     get_settings.cache_clear()
@@ -54,6 +56,8 @@ def test_settings_load_rate_limit_and_turn_limits(monkeypatch) -> None:
     assert settings.rate_limit_calls_per_minute == 3
     assert settings.rate_limit_calls_per_game == 4
     assert settings.rate_limit_daily_calls == 5
+    assert settings.rate_limit_daily_calls_per_ip == 6
+    assert settings.rate_limit_games_per_hour == 9
     assert settings.max_turns == 7
     assert settings.max_action_length == 42
 

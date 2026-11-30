@@ -21,6 +21,8 @@ DEFAULT_RATE_LIMIT_ENABLED = True
 DEFAULT_RATE_LIMIT_CALLS_PER_MINUTE = 30
 DEFAULT_RATE_LIMIT_CALLS_PER_GAME = 60
 DEFAULT_RATE_LIMIT_DAILY_CALLS = 0
+DEFAULT_RATE_LIMIT_DAILY_CALLS_PER_IP = 0
+DEFAULT_RATE_LIMIT_GAMES_PER_HOUR = 20
 DEFAULT_MAX_TURNS = 40
 DEFAULT_MAX_ACTION_LENGTH = 500
 DEFAULT_MODEL = "auto"
@@ -113,6 +115,8 @@ class Settings:
     rate_limit_calls_per_minute: int = DEFAULT_RATE_LIMIT_CALLS_PER_MINUTE
     rate_limit_calls_per_game: int = DEFAULT_RATE_LIMIT_CALLS_PER_GAME
     rate_limit_daily_calls: int = DEFAULT_RATE_LIMIT_DAILY_CALLS
+    rate_limit_daily_calls_per_ip: int = DEFAULT_RATE_LIMIT_DAILY_CALLS_PER_IP
+    rate_limit_games_per_hour: int = DEFAULT_RATE_LIMIT_GAMES_PER_HOUR
     max_turns: int = DEFAULT_MAX_TURNS
     max_action_length: int = DEFAULT_MAX_ACTION_LENGTH
     model: str = DEFAULT_MODEL
@@ -253,6 +257,20 @@ def get_settings() -> Settings:
                 default=str(DEFAULT_RATE_LIMIT_DAILY_CALLS),
             )
             or DEFAULT_RATE_LIMIT_DAILY_CALLS
+        ),
+        rate_limit_daily_calls_per_ip=int(
+            _env(
+                "RATE_LIMIT_DAILY_CALLS_PER_IP",
+                default=str(DEFAULT_RATE_LIMIT_DAILY_CALLS_PER_IP),
+            )
+            or DEFAULT_RATE_LIMIT_DAILY_CALLS_PER_IP
+        ),
+        rate_limit_games_per_hour=int(
+            _env(
+                "RATE_LIMIT_GAMES_PER_HOUR",
+                default=str(DEFAULT_RATE_LIMIT_GAMES_PER_HOUR),
+            )
+            or DEFAULT_RATE_LIMIT_GAMES_PER_HOUR
         ),
         max_turns=int(_env("MAX_TURNS", default=str(DEFAULT_MAX_TURNS)) or DEFAULT_MAX_TURNS),
         max_action_length=int(

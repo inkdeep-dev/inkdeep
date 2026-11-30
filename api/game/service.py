@@ -8,7 +8,7 @@ from functools import wraps
 from typing import Callable, TypeVar
 from uuid import UUID
 
-from agent.clients import ModelClientError, ModelConfigurationError
+from agent.clients import ModelClientError, ModelConfigurationError, ModelRateLimitError
 from agent.dungeon_master import DungeonMaster
 from agent.parsing import MAX_IMPROVISATION, MIN_IMPROVISATION
 from agent.request_context import check_generation_budget
@@ -166,6 +166,9 @@ class GameService:
     def _generate(self, operation: Callable[[], T], label: str) -> T:
         try:
             return operation()
+        except ModelRateLimitError:
+            # Preserve the provider's retry hint so the route can answer 429.
+            raise
         except (ModelClientError, ValueError) as exc:
             self.logger.exception("Generation failed during %s", label)
             raise GameGenerationError(_generation_message(label, exc)) from exc

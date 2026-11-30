@@ -10,6 +10,7 @@ from agent.clients import (
     ModelConfigurationError,
     ModelEmptyResponseError,
     ModelProviderError,
+    ModelRateLimitError,
     ModelTransportError,
     OpenAIClient,
 )
@@ -84,6 +85,40 @@ def test_openai_client_reports_authentication_errors(mock_urlopen: MagicMock) ->
 
     with pytest.raises(ModelAuthenticationError, match="status 401"):
         client.get_response("Describe a tower.")
+
+
+@patch("agent.clients.build_opener")
+def test_openai_client_maps_429_to_rate_limit_error(mock_urlopen: MagicMock) -> None:
+    mock_urlopen.return_value.open.side_effect = HTTPError(
+        "https://example.test/v1/chat/completions",
+        429,
+        "Too Many Requests",
+        {"Retry-After": "12"},
+        io.BytesIO(b'{"detail": "quota"}'),
+    )
+    client = OpenAIClient("<REDACTED:credential>")
+
+    with pytest.raises(ModelRateLimitError, match="rate limited") as exc:
+        client.get_response("Describe a tower.")
+
+    assert exc.value.retry_after == 12
+
+
+@patch("agent.clients.build_opener")
+def test_openai_client_429_defaults_retry_after(mock_urlopen: MagicMock) -> None:
+    mock_urlopen.return_value.open.side_effect = HTTPError(
+        "https://example.test/v1/chat/completions",
+        429,
+        "Too Many Requests",
+        None,
+        io.BytesIO(b"{}"),
+    )
+    client = OpenAIClient("<REDACTED:credential>")
+
+    with pytest.raises(ModelRateLimitError) as exc:
+        client.get_response("Describe a tower.")
+
+    assert exc.value.retry_after == 60
 
 
 @patch("agent.clients.build_opener")

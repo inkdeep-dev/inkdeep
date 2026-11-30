@@ -30,6 +30,16 @@ class ApiModel(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
 
+class BudgetResponse(ApiModel):
+    """Process-wide daily model-call budget for the landing-page indicator."""
+
+    enabled: bool
+    limit: int
+    used: int
+    remaining: int | None
+    resets_at: int
+
+
 class CreateGameRequest(ApiModel):
     mode: Literal["fantasy", "fun"] = "fantasy"
     hero_name: str = Field(min_length=1, max_length=MAX_HERO_NAME_LENGTH)

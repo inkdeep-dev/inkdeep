@@ -5,7 +5,12 @@ from unittest.mock import patch
 
 import pytest
 
-from agent.clients import GeminiModelClient, ModelClientError, OpenAIClient
+from agent.clients import (
+    GeminiModelClient,
+    ModelClientError,
+    ModelRateLimitError,
+    OpenAIClient,
+)
 from agent.factory import create_model_client
 from agent.parsing import parse_resolution
 from agent.settings import DEFAULT_GEMINI_MODEL, get_settings
@@ -41,6 +46,20 @@ def test_gemini_failure_is_an_exception():
         genai.GenerativeModel.return_value.generate_content.side_effect = RuntimeError("offline")
         with pytest.raises(ModelClientError, match="offline"):
             GeminiModelClient("synthetic-key").get_response("hello")
+
+
+def test_gemini_quota_error_maps_to_rate_limit():
+    class QuotaExceeded(Exception):
+        code = 429
+
+    with patch("agent.clients.genai") as genai:
+        genai.GenerativeModel.return_value.generate_content.side_effect = QuotaExceeded(
+            "quota"
+        )
+        with pytest.raises(ModelRateLimitError) as exc:
+            GeminiModelClient("synthetic-key").get_response("hello")
+
+    assert exc.value.retry_after == 60
 
 
 def test_provider_selection(monkeypatch):
