@@ -8,7 +8,7 @@ The enforceable companion to the visual language in [Vision](vision.md). It cove
 - When a surface needs a role that has no token, add a named token to `GameTheme` and both mode objects. Do not scatter new hex values through components.
 - Literal colours belong in `gameTheme.ts`, the `tailwind.config.ts` backgrounds, and the screen scrims. Everywhere else uses a token.
 - `LandingScreen` intentionally calls `gameTheme('fantasy')` in both modes, so the landing page stays dark. Do not make it mode-aware.
-- Common roles: `bg`, `sans`/`display`, `text`/`muted`/`modifier`, `accent`/`rule`, `panel`/`card`, `hud`/`hudControl`, `action`, `cta`/`secondary`/`selected`/`reroll`/`field`, `narrative`/`meta`, `progressFill`/`progressTrack`, and `notice`/`success`/`setback`/`error`/`damage`/`critical`.
+- Common roles: `bg`, `sans`/`display`, `text`/`muted`/`modifier`, `accent`/`rule`, `panel`/`card`, `hud`/`hudControl`, `action`, `cta`/`secondary`/`selected`/`reroll`/`field`, `narrative`/`meta`, `link`, `progressFill`/`progressTrack`, and `notice`/`success`/`setback`/`error`/`damage`/`critical`.
 
 ## Palette
 

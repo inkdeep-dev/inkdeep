@@ -27,6 +27,8 @@ To use another API origin, set `VITE_API_URL` to the API URL when starting Vite.
 
 <!-- /coderabbit-ai-generated:v1 -->
 
+Set `VITE_REPO_URL` at build time to repoint the GitHub backlink (default `https://github.com/inkdeep-dev/inkdeep`); an empty value hides it.
+
 ## Layout
 
 | Path | Contents |

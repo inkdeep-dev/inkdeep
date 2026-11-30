@@ -51,6 +51,8 @@ export interface GameTheme {
   narrative: string;
   /** Muted-gold metadata, such as the ability an action checks. */
   meta: string;
+  /** Quiet inline link: muted, accenting on hover and focus. */
+  link: string;
   /** Fill and track of the slim floor-progress bar. */
   progressFill: string;
   progressTrack: string;
@@ -130,6 +132,10 @@ const FANTASY_THEME: GameTheme = {
     'active:translate-y-0 active:bg-[#c9a86a]/[0.09] focus-visible:border-[#c9a86a]/50 focus-visible:ring-[#c9a86a] focus-visible:ring-offset-0',
   narrative: 'editorial-serif text-[1.0625rem] leading-[1.8] tracking-[0.004em] sm:text-[1.1875rem]',
   meta: 'text-[#b09259]',
+  link:
+    'text-[#a8a2b8] underline decoration-[#c9a86a]/35 underline-offset-[0.2em] transition-colors duration-200 ease-out motion-reduce:transition-none ' +
+    '[@media(hover:hover)]:hover:text-[#c9a86a] [@media(hover:hover)]:hover:decoration-[#c9a86a]/70 ' +
+    'focus-visible:text-[#c9a86a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c9a86a] focus-visible:ring-offset-0',
   progressFill: 'bg-[#c9a86a]/70',
   progressTrack: 'bg-white/[0.1]',
   popup: 'border-white/10 bg-[#191417] text-[#f1e9dc]',
@@ -200,6 +206,10 @@ const FUN_THEME: GameTheme = {
     'active:translate-y-0 active:bg-[#8a5a12]/[0.09] focus-visible:border-[#8a5a12]/50 focus-visible:ring-[#8a5a12] focus-visible:ring-offset-0',
   narrative: 'fun-font text-base leading-[1.75] sm:text-lg',
   meta: 'text-[#8a5a12]/85',
+  link:
+    'text-[#6b6255] underline decoration-[#8a5a12]/30 underline-offset-[0.2em] transition-colors duration-200 ease-out motion-reduce:transition-none ' +
+    '[@media(hover:hover)]:hover:text-[#8a5a12] [@media(hover:hover)]:hover:decoration-[#8a5a12]/60 ' +
+    'focus-visible:text-[#8a5a12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a12] focus-visible:ring-offset-0',
   progressFill: 'bg-[#8a5a12]/65',
   progressTrack: 'bg-black/[0.1]',
   popup: 'border-black/10 bg-[#fffdf8] text-[#3b342c]',

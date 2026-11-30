@@ -13,6 +13,7 @@ import { RarityBadge } from '../RarityBadge';
 import { ShopDrawer } from '../ShopDrawer';
 import { StatBadge } from '../StatBadge';
 import { StartOverButton } from '../StartOverButton';
+import { RepoLink } from '../RepoLink';
 import { HeroSheet } from '../HeroSheet';
 import { SceneBackground } from '../SceneBackground';
 import { staticScreenArt } from '../../utils/staticScreenArt';
@@ -386,7 +387,8 @@ export const AdventureScreen: React.FC = () => {
               errorClassName={classes.error}
             />
           </div>
-          <div className="lg:col-start-3 lg:justify-self-end">
+          <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1 lg:col-start-3 lg:justify-self-end">
+            <RepoLink theme={classes} className="text-[11px]" />
             <StartOverButton appearance="minimal" />
           </div>
         </div>
