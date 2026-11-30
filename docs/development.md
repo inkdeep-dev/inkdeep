@@ -253,9 +253,12 @@ The API image installs base dependencies only, so scene images stay off in Docke
 | `MAX_TURNS` | `40` | Per-game action cap |
 | `MAX_ACTION_LENGTH` | `500` | Maximum accepted action length, capped by the Pydantic limit |
 | `RATE_LIMIT_ENABLED` | `true` | Enables the in-process model-call limiter |
-| `RATE_LIMIT_CALLS_PER_MINUTE` | `30` | Sliding one-minute limit per session; `0` disables |
+| `RATE_LIMIT_CALLS_PER_MINUTE` | `30` | Sliding one-minute limit per client IP; `0` disables |
 | `RATE_LIMIT_CALLS_PER_GAME` | `60` | Lifetime model calls per game; `0` disables |
-| `RATE_LIMIT_DAILY_CALLS` | `0` | UTC-day model-call budget; `0` disables |
+| `RATE_LIMIT_DAILY_CALLS` | `0` | Process-wide UTC-day model-call budget; `0` disables |
+| `RATE_LIMIT_DAILY_CALLS_PER_IP` | `0` | Per-IP UTC-day model-call budget; `0` disables |
+| `RATE_LIMIT_GAMES_PER_HOUR` | `20` | Per-IP game creations per hour; `0` disables |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Proxy addresses trusted for forwarding headers when Uvicorn runs with `--proxy-headers` |
 | `CORS_ORIGINS` | `http://localhost:8080,http://127.0.0.1:8080` | Comma-separated browser origins |
 | `INK_DEEP_STORAGE` | `memory` | `memory` or `sqlite` |
 | `INK_DEEP_SQLITE_PATH` | `api/inkdeep.db` | SQLite file used when storage is `sqlite` |
@@ -273,7 +276,20 @@ The API returns `503` when neither provider key is configured and `INK_DEEP_MODE
 
 Games are held in memory by default. Set `INK_DEEP_STORAGE=sqlite` to persist them in `api/inkdeep.db` (or `INK_DEEP_SQLITE_PATH`) so they survive an API restart. SQLite is intended for local, single-instance use; run one Uvicorn worker.
 
-The rate limiter is also in-process. It keys calls by the `X-Session-ID` header (or the client IP when absent) and does not coordinate across workers or instances. The session ID is client-controlled and is not an authentication mechanism. Use `RATE_LIMIT_DAILY_CALLS` as a spend backstop when running locally. Tests disable the limiter through the `game_service` fixture unless a test installs its own.
+The rate limiter is also in-process. It keys calls by the client IP and does not coordinate across workers or instances. `X-Session-ID` is no longer a quota key. Behind a proxy, run Uvicorn with `--proxy-headers` and set `FORWARDED_ALLOW_IPS` to the proxy address or subnet; otherwise every visitor shares the proxy's budget. Set `RATE_LIMIT_DAILY_CALLS` for a process-wide spend backstop and `RATE_LIMIT_DAILY_CALLS_PER_IP` so one caller cannot exhaust the shared budget. `RATE_LIMIT_GAMES_PER_HOUR` bounds stored games separately, and `GET /api/budget` reports the shared daily counter. Tests disable the limiter through the `game_service` fixture unless a test installs its own.
+
+A single-instance public demo can start from a configuration like this, then tune it against the provider quota:
+
+```dotenv
+RATE_LIMIT_CALLS_PER_MINUTE=6
+RATE_LIMIT_CALLS_PER_GAME=60
+RATE_LIMIT_DAILY_CALLS=200
+RATE_LIMIT_DAILY_CALLS_PER_IP=30
+RATE_LIMIT_GAMES_PER_HOUR=10
+FORWARDED_ALLOW_IPS=10.0.0.0/8
+```
+
+The API image already starts Uvicorn with `--proxy-headers`. Set `FORWARDED_ALLOW_IPS` to the exact proxy address or subnet; a wildcard trusts any client to spoof its address. The limits reset on restart, and a second worker multiplies every one of them.
 
 ## Checks
 
@@ -353,7 +369,7 @@ Run all checks before committing. `build` performs the Vite production build.
 - `web/e2e/` holds the Playwright suite described under checks; `helpers.ts` keeps the fake-model fixtures and shared flow steps in one place.
 - `test_api.py` exercises the HTTP routes with FastAPI's `TestClient`.
 - `test_game_service.py` covers the full loop, reroll limits, and invalid indices.
-- `test_rate_limit.py` covers limiter windows, session and game isolation, daily budgets, `429` responses, `Retry-After`, and turn/action caps.
+- `test_rate_limit.py` covers IP windows, game isolation, daily and per-IP budgets, BYOK buckets, game-creation limits, provider `429` mapping, `Retry-After`, and turn/action caps.
 - `test_openai_client.py`, `test_parsing.py`, and `test_review_regressions.py` cover provider and parser behavior.
 - Tests must not call real providers. Add cases to the fake model if a new prompt is introduced.
 - To override a FastAPI dependency in a test, use `app.dependency_overrides`.
@@ -390,7 +406,7 @@ Run all checks before committing. `build` performs the Vite production build.
 
 - `409 ... changed; reload before selecting`: the option list is stale. Refresh the game state instead of reusing an old tab.
 - `409 Another action is in progress`: a duplicate request is still running. Wait for it to finish.
-- `429 Too many model requests...`: a rate limit was reached. Wait for the `Retry-After` seconds shown by the UI, or start a new adventure when the per-game call limit is exhausted. Local limits reset when the API restarts; distributed limits are not implemented.
+- `429`: a model-call guardrail was reached, or the provider quota is exhausted. Wait for the `Retry-After` seconds shown by the UI, or start a new adventure when the per-game call limit is exhausted. The shared daily budget resets at UTC midnight; all counters reset when the API restarts, and distributed limits are not implemented.
 <!-- coderabbit-ai-generated:v1 -->
 
 <!-- coderabbit-ai-generated-section:v1:cea13c41cd130aa62dea1a4fbec77156f357eca67cf50e04fea1f26ac3e8ab91 -->

@@ -27,6 +27,10 @@ FROM python:3.12-slim-bookworm AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH="/app/.venv/bin:$PATH"
+# Trust forwarding headers only from this address by default. A platform proxy
+# must set FORWARDED_ALLOW_IPS to its own address or subnet, or the client IP
+# stays the proxy and every visitor shares one rate-limit budget.
+ENV FORWARDED_ALLOW_IPS=127.0.0.1
 
 RUN groupadd --system --gid 10001 inkdeep \
     && useradd --system --uid 10001 --gid inkdeep --create-home --shell /usr/sbin/nologin inkdeep \
@@ -44,4 +48,4 @@ EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=3s --start-period=15s --retries=5 \
     CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
 
-CMD ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]

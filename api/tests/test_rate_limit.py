@@ -4,19 +4,26 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
+from agent.clients import ModelRateLimitError
 from agent.dungeon_master import DungeonMaster
+from agent.fake import FakeModel
 from api.dependencies import get_game_service
 from api.main import app
 from db.repository import InMemoryRepository
 from game.rate_limit import (
+    DAILY_RETRY_MESSAGE,
+    GAME_CREATION_RETRY_MESSAGE,
     GAME_RETRY_MESSAGE,
+    IP_DAILY_RETRY_MESSAGE,
     MINUTE_RETRY_MESSAGE,
     RateLimitConfig,
     RateLimiter,
     RateLimitExceeded,
     current_game_id,
-    rate_limit_session,
+    rate_limit_byok,
+    rate_limit_identity,
     rate_limiter,
+    reserve_game_creation,
     reserve_model_call,
 )
 from game.service import GameService, GameStateError
@@ -34,7 +41,8 @@ def test_disabled_limiter_allows_every_call() -> None:
     limiter = RateLimiter(RateLimitConfig(enabled=False, calls_per_minute=0))
 
     for _ in range(100):
-        limiter.reserve("session:a", "game-1")
+        limiter.reserve("ip:a", "game-1")
+        limiter.reserve_game_creation("ip:a")
 
 
 def test_minute_window_resets_after_sixty_seconds() -> None:
@@ -43,29 +51,29 @@ def test_minute_window_resets_after_sixty_seconds() -> None:
         RateLimitConfig(calls_per_minute=2, calls_per_game=0), clock=clock
     )
 
-    limiter.reserve("session:a")
+    limiter.reserve("ip:a")
     clock.now = 10
-    limiter.reserve("session:a")
+    limiter.reserve("ip:a")
     clock.now = 20
 
     with pytest.raises(RateLimitExceeded, match="Too many model requests") as exc:
-        limiter.reserve("session:a")
+        limiter.reserve("ip:a")
     assert exc.value.retry_after == 40
 
     clock.now = 60
-    limiter.reserve("session:a")
+    limiter.reserve("ip:a")
 
 
-def test_sessions_have_independent_minute_windows() -> None:
+def test_identities_have_independent_minute_windows() -> None:
     clock = Clock()
     limiter = RateLimiter(
         RateLimitConfig(calls_per_minute=1, calls_per_game=0), clock=clock
     )
 
-    limiter.reserve("session:a")
+    limiter.reserve("ip:a")
     with pytest.raises(RateLimitExceeded):
-        limiter.reserve("session:a")
-    limiter.reserve("session:b")
+        limiter.reserve("ip:a")
+    limiter.reserve("ip:b")
 
 
 def test_game_limit_is_per_game() -> None:
@@ -73,11 +81,11 @@ def test_game_limit_is_per_game() -> None:
         RateLimitConfig(calls_per_minute=0, calls_per_game=1)
     )
 
-    limiter.reserve("session:a", "game-1")
+    limiter.reserve("ip:a", "game-1")
     with pytest.raises(RateLimitExceeded, match="model-call limit") as exc:
-        limiter.reserve("session:a", "game-1")
+        limiter.reserve("ip:a", "game-1")
     assert exc.value.retry_after == 60
-    limiter.reserve("session:a", "game-2")
+    limiter.reserve("ip:a", "game-2")
 
 
 def test_daily_limit_resets_at_utc_midnight() -> None:
@@ -89,13 +97,33 @@ def test_daily_limit_resets_at_utc_midnight() -> None:
         clock=clock,
     )
 
-    limiter.reserve("session:a")
+    limiter.reserve("ip:a")
     with pytest.raises(RateLimitExceeded, match="daily model-call budget") as exc:
-        limiter.reserve("session:b")
+        limiter.reserve("ip:b")
     assert exc.value.retry_after == 24 * 60 * 60
 
     clock.now = 24 * 60 * 60
-    limiter.reserve("session:b")
+    limiter.reserve("ip:b")
+
+
+def test_per_ip_daily_limit_is_isolated_and_resets() -> None:
+    clock = Clock()
+    limiter = RateLimiter(
+        RateLimitConfig(
+            calls_per_minute=0,
+            calls_per_game=0,
+            daily_calls_per_ip=1,
+        ),
+        clock=clock,
+    )
+
+    limiter.reserve("ip:a")
+    with pytest.raises(RateLimitExceeded, match=IP_DAILY_RETRY_MESSAGE):
+        limiter.reserve("ip:a")
+    limiter.reserve("ip:b")
+
+    clock.now = 24 * 60 * 60
+    limiter.reserve("ip:a")
 
 
 def test_denied_minute_limit_does_not_charge_daily_budget() -> None:
@@ -105,32 +133,144 @@ def test_denied_minute_limit_does_not_charge_daily_budget() -> None:
         clock=clock,
     )
 
-    limiter.reserve("session:a")
+    limiter.reserve("ip:a")
     with pytest.raises(RateLimitExceeded, match="Too many model requests"):
-        limiter.reserve("session:a")
+        limiter.reserve("ip:a")
 
     clock.now = 60
-    limiter.reserve("session:a")
+    limiter.reserve("ip:a")
     clock.now = 120
     with pytest.raises(RateLimitExceeded, match="daily model-call budget"):
-        limiter.reserve("session:a")
+        limiter.reserve("ip:a")
+
+
+def test_byok_skips_shared_daily_budgets() -> None:
+    clock = Clock()
+    limiter = RateLimiter(
+        RateLimitConfig(
+            calls_per_minute=1,
+            calls_per_game=1,
+            daily_calls=1,
+            daily_calls_per_ip=1,
+        ),
+        clock=clock,
+    )
+
+    limiter.reserve("ip:a", "game-1", byok=True)
+    with pytest.raises(RateLimitExceeded, match="Too many model requests"):
+        limiter.reserve("ip:a", "game-1", byok=True)
+
+    clock.now = 60
+    limiter.reserve("ip:a", "game-2", byok=True)
+    assert limiter.budget().used == 0
+
+    clock.now = 120
+    limiter.reserve("ip:a", "game-3")
+    assert limiter.budget().used == 1
+    clock.now = 180
+    with pytest.raises(RateLimitExceeded, match="daily model-call budget"):
+        limiter.reserve("ip:a", "game-4")
+
+
+def test_game_creation_limit_is_per_ip_and_resets() -> None:
+    clock = Clock()
+    limiter = RateLimiter(
+        RateLimitConfig(calls_per_minute=0, games_per_hour=1), clock=clock
+    )
+
+    limiter.reserve_game_creation("ip:a")
+    with pytest.raises(RateLimitExceeded, match=GAME_CREATION_RETRY_MESSAGE) as exc:
+        limiter.reserve_game_creation("ip:a")
+    assert exc.value.retry_after == 60 * 60
+    limiter.reserve_game_creation("ip:b")
+
+    clock.now = 60 * 60
+    limiter.reserve_game_creation("ip:a")
+
+
+def test_budget_status_reports_used_and_remaining() -> None:
+    clock = Clock()
+    limiter = RateLimiter(
+        RateLimitConfig(calls_per_minute=0, calls_per_game=0, daily_calls=5),
+        clock=clock,
+    )
+
+    limiter.reserve("ip:a")
+    limiter.reserve("ip:a")
+    status = limiter.budget()
+
+    assert status.enabled is True
+    assert status.limit == 5
+    assert status.used == 2
+    assert status.remaining == 3
+    assert status.resets_at == 24 * 60 * 60
+
+    clock.now = 24 * 60 * 60
+    assert limiter.budget().used == 0
+    assert limiter.budget().remaining == 5
+
+
+def test_budget_status_is_disabled_without_a_daily_cap() -> None:
+    limiter = RateLimiter(RateLimitConfig(calls_per_minute=0, calls_per_game=0))
+
+    status = limiter.budget()
+
+    assert status.enabled is False
+    assert status.limit == 0
+    assert status.used == 0
+    assert status.remaining is None
 
 
 def test_reserve_model_call_uses_context() -> None:
     limiter = RateLimiter(
         RateLimitConfig(calls_per_minute=1, calls_per_game=0)
     )
-    limiter_token = rate_limiter.set(limiter)
-    session_token = rate_limit_session.set("session:a")
-    game_token = current_game_id.set("game-1")
+    limiter_ctx = rate_limiter.set(limiter)
+    identity_ctx = rate_limit_identity.set("ip:a")
+    game_ctx = current_game_id.set("game-1")
     try:
         reserve_model_call()
         with pytest.raises(RateLimitExceeded, match=MINUTE_RETRY_MESSAGE):
             reserve_model_call()
     finally:
-        current_game_id.reset(game_token)
-        rate_limit_session.reset(session_token)
-        rate_limiter.reset(limiter_token)
+        current_game_id.reset(game_ctx)
+        rate_limit_identity.reset(identity_ctx)
+        rate_limiter.reset(limiter_ctx)
+
+
+def test_reserve_model_call_respects_byok_context() -> None:
+    limiter = RateLimiter(
+        RateLimitConfig(calls_per_minute=0, calls_per_game=0, daily_calls=1)
+    )
+    limiter_ctx = rate_limiter.set(limiter)
+    identity_ctx = rate_limit_identity.set("ip:a")
+    byok_ctx = rate_limit_byok.set(True)
+    try:
+        reserve_model_call()
+        reserve_model_call()
+        assert limiter.budget().used == 0
+
+        rate_limit_byok.reset(byok_ctx)
+        reserve_model_call()
+        assert limiter.budget().used == 1
+    finally:
+        rate_limit_identity.reset(identity_ctx)
+        rate_limiter.reset(limiter_ctx)
+
+
+def test_reserve_game_creation_uses_context() -> None:
+    limiter = RateLimiter(
+        RateLimitConfig(calls_per_minute=0, games_per_hour=1)
+    )
+    limiter_ctx = rate_limiter.set(limiter)
+    identity_ctx = rate_limit_identity.set("ip:a")
+    try:
+        reserve_game_creation()
+        with pytest.raises(RateLimitExceeded, match=GAME_CREATION_RETRY_MESSAGE):
+            reserve_game_creation()
+    finally:
+        rate_limit_identity.reset(identity_ctx)
+        rate_limiter.reset(limiter_ctx)
 
 
 def test_limiter_reads_settings_without_importing_settings_module() -> None:
@@ -139,6 +279,8 @@ def test_limiter_reads_settings_without_importing_settings_module() -> None:
         rate_limit_calls_per_minute=4,
         rate_limit_calls_per_game=8,
         rate_limit_daily_calls=16,
+        rate_limit_daily_calls_per_ip=2,
+        rate_limit_games_per_hour=3,
     )
 
     limiter = RateLimiter.from_settings(settings)
@@ -148,6 +290,8 @@ def test_limiter_reads_settings_without_importing_settings_module() -> None:
         calls_per_minute=4,
         calls_per_game=8,
         daily_calls=16,
+        daily_calls_per_ip=2,
+        games_per_hour=3,
     )
 
 
@@ -187,16 +331,95 @@ def test_api_returns_429_with_retry_after(client: TestClient) -> None:
     assert second.json()["detail"] == MINUTE_RETRY_MESSAGE
 
 
-def test_api_sessions_are_isolated(client: TestClient) -> None:
+def test_api_session_header_rotation_does_not_bypass_ip_limit(
+    client: TestClient,
+) -> None:
     _set_limiter(RateLimitConfig(calls_per_minute=1, calls_per_game=0))
 
     first = _choose_hero(client, headers={"X-Session-ID": "session-a"})
     same = _choose_hero(client, headers={"X-Session-ID": "session-a"})
-    other = _choose_hero(client, headers={"X-Session-ID": "session-b"})
+    rotated = _choose_hero(client, headers={"X-Session-ID": "session-b"})
 
     assert first.status_code == 200
     assert same.status_code == 429
-    assert other.status_code == 200
+    assert rotated.status_code == 429
+    assert rotated.headers["Retry-After"] == "60"
+
+
+def test_api_without_session_header_uses_ip(client: TestClient) -> None:
+    _set_limiter(
+        RateLimitConfig(calls_per_minute=1, calls_per_game=0, games_per_hour=0)
+    )
+
+    first = _choose_hero(client)
+    second = _choose_hero(client, headers={"X-Session-ID": "rotated"})
+
+    assert first.status_code == 200
+    assert second.status_code == 429
+
+
+def test_api_daily_budget_stops_model_calls(client: TestClient) -> None:
+    _set_limiter(
+        RateLimitConfig(
+            calls_per_minute=0, calls_per_game=0, daily_calls=1, games_per_hour=0
+        )
+    )
+
+    first = _choose_hero(client)
+    second = _choose_hero(client)
+
+    assert first.status_code == 200
+    assert second.status_code == 429
+    assert second.json()["detail"] == DAILY_RETRY_MESSAGE
+    assert int(second.headers["Retry-After"]) >= 1
+
+
+def test_api_game_creation_limit(client: TestClient) -> None:
+    _set_limiter(
+        RateLimitConfig(calls_per_minute=0, calls_per_game=0, games_per_hour=1)
+    )
+
+    first = client.post("/api/games", json={"heroName": "Mira"})
+    second = client.post("/api/games", json={"heroName": "Mira"})
+
+    assert first.status_code == 201
+    assert second.status_code == 429
+    assert second.json()["detail"] == GAME_CREATION_RETRY_MESSAGE
+    assert int(second.headers["Retry-After"]) >= 1
+
+
+def test_api_budget_endpoint_reports_usage(client: TestClient) -> None:
+    _set_limiter(
+        RateLimitConfig(
+            calls_per_minute=0, calls_per_game=0, daily_calls=5, games_per_hour=0
+        )
+    )
+
+    response = client.get("/api/budget")
+    assert response.status_code == 200
+    assert response.headers["Cache-Control"] == "no-store"
+    body = response.json()
+    assert body["enabled"] is True
+    assert body["limit"] == 5
+    assert body["used"] == 0
+    assert body["remaining"] == 5
+    assert body["resetsAt"] > 0
+
+    assert _choose_hero(client).status_code == 200
+    used = client.get("/api/budget").json()
+    assert used["used"] == 1
+    assert used["remaining"] == 4
+
+
+def test_api_budget_endpoint_is_disabled_without_a_cap(client: TestClient) -> None:
+    _set_limiter(RateLimitConfig(calls_per_minute=0, calls_per_game=0))
+
+    body = client.get("/api/budget").json()
+
+    assert body["enabled"] is False
+    assert body["limit"] == 0
+    assert body["used"] == 0
+    assert body["remaining"] is None
 
 
 def test_api_per_game_limit(client: TestClient) -> None:
@@ -219,6 +442,35 @@ def test_api_per_game_limit(client: TestClient) -> None:
     assert limited.status_code == 429
     assert limited.json()["detail"] == GAME_RETRY_MESSAGE
     assert int(limited.headers["Retry-After"]) >= 1
+
+
+def test_api_provider_rate_limit_maps_to_429(client: TestClient) -> None:
+    class LimitedModel(FakeModel):
+        def get_response(self, prompt: str) -> str:
+            raise ModelRateLimitError(
+                "The model provider is rate limited. Try again later.", 17
+            )
+
+    service = GameService(
+        repository=InMemoryRepository(),
+        dungeon_master=DungeonMaster(LimitedModel()),
+        max_floors=2,
+        max_rerolls=1,
+    )
+    previous_override = app.dependency_overrides[get_game_service]
+    app.dependency_overrides[get_game_service] = lambda: service
+    try:
+        created = client.post("/api/games", json={"heroName": "Mira"}).json()
+        response = client.post(
+            f"/api/games/{created['uuid']}/select-character",
+            json={"index": 0, "optionSetId": created["characterOptionSetId"]},
+        )
+    finally:
+        app.dependency_overrides[get_game_service] = previous_override
+
+    assert response.status_code == 429
+    assert response.headers["Retry-After"] == "17"
+    assert "rate limited" in response.json()["detail"]
 
 
 def test_repair_attempts_count_against_the_limit(fake_model) -> None:

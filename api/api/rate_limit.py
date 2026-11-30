@@ -2,14 +2,17 @@
 
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from game.rate_limit import rate_limit_session, rate_limiter
+from game.rate_limit import rate_limit_identity, rate_limiter
 
-SESSION_HEADER = b"x-session-id"
-MAX_SESSION_KEY_LENGTH = 128
+
+def _bind(var, value):
+    """Bind a request-scoped context variable and return its reset handle."""
+
+    return var.set(value)
 
 
 class RateLimitMiddleware:
-    """Resolve a session key once per request for ``reserve_model_call``."""
+    """Resolve a trusted client identity once per request."""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
@@ -20,22 +23,24 @@ class RateLimitMiddleware:
             return
 
         limiter = getattr(getattr(scope.get("app"), "state", None), "rate_limiter", None)
-        limiter_token = rate_limiter.set(limiter)
-        session_token = rate_limit_session.set(_session_key(scope))
+        limiter_ctx = _bind(rate_limiter, limiter)
+        identity_ctx = _bind(rate_limit_identity, _identity_key(scope))
         try:
             await self.app(scope, receive, send)
         finally:
-            rate_limit_session.reset(session_token)
-            rate_limiter.reset(limiter_token)
+            rate_limit_identity.reset(identity_ctx)
+            rate_limiter.reset(limiter_ctx)
 
 
-def _session_key(scope: Scope) -> str:
-    headers = dict(scope.get("headers") or [])
-    raw_session = headers.get(SESSION_HEADER)
-    if raw_session:
-        session = raw_session.decode("latin-1").strip()
-        if session:
-            return f"session:{session[:MAX_SESSION_KEY_LENGTH]}"
+def _identity_key(scope: Scope) -> str:
+    """Return the trusted client key.
+
+    Uvicorn rewrites ``scope["client"]`` from the forwarding headers only when
+    proxy-header handling is enabled and the peer is in
+    ``FORWARDED_ALLOW_IPS``. Without that trust, the peer address is the only
+    safe identity. The client-supplied ``X-Session-ID`` is deliberately ignored
+    because a script can rotate it.
+    """
 
     client = scope.get("client")
     host = client[0] if client else "unknown"

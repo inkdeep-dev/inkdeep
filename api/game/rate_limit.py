@@ -12,6 +12,7 @@ from threading import Lock
 from typing import Any
 
 WINDOW_SECONDS = 60.0
+HOUR_SECONDS = 60 * 60
 DAY_SECONDS = 24 * 60 * 60
 MINUTE_RETRY_MESSAGE = "Too many model requests. Wait a moment and try again."
 GAME_RETRY_MESSAGE = (
@@ -19,6 +20,12 @@ GAME_RETRY_MESSAGE = (
 )
 DAILY_RETRY_MESSAGE = (
     "The daily model-call budget has been exhausted. Try again tomorrow."
+)
+IP_DAILY_RETRY_MESSAGE = (
+    "Your daily model-call budget has been exhausted. Try again tomorrow."
+)
+GAME_CREATION_RETRY_MESSAGE = (
+    "Too many adventures started. Wait a moment and try again."
 )
 
 
@@ -30,6 +37,19 @@ class RateLimitConfig:
     calls_per_minute: int = 30
     calls_per_game: int = 60
     daily_calls: int = 0
+    daily_calls_per_ip: int = 0
+    games_per_hour: int = 20
+
+
+@dataclass(frozen=True)
+class BudgetStatus:
+    """Snapshot of the process-wide daily model-call budget."""
+
+    enabled: bool
+    limit: int
+    used: int
+    remaining: int | None
+    resets_at: int
 
 
 class RateLimitExceeded(Exception):
@@ -41,7 +61,7 @@ class RateLimitExceeded(Exception):
 
 
 class RateLimiter:
-    """Thread-safe, per-process limiter keyed by session and game."""
+    """Thread-safe, per-process limiter keyed by client IP and game."""
 
     def __init__(
         self,
@@ -53,9 +73,11 @@ class RateLimiter:
         self._clock = clock
         self._lock = Lock()
         self._minute_windows: dict[str, deque[float]] = {}
+        self._game_creation_windows: dict[str, deque[float]] = {}
         self._game_calls: dict[str, int] = {}
         self._daily_day: int | None = None
         self._daily_calls = 0
+        self._ip_daily_calls: dict[str, int] = {}
         self._last_prune = 0.0
 
     @classmethod
@@ -68,11 +90,24 @@ class RateLimiter:
                 calls_per_minute=int(settings.rate_limit_calls_per_minute),
                 calls_per_game=int(settings.rate_limit_calls_per_game),
                 daily_calls=int(settings.rate_limit_daily_calls),
+                daily_calls_per_ip=int(settings.rate_limit_daily_calls_per_ip),
+                games_per_hour=int(settings.rate_limit_games_per_hour),
             )
         )
 
-    def reserve(self, session_key: str, game_id: str | None = None) -> None:
-        """Reserve one model call or raise ``RateLimitExceeded``."""
+    def reserve(
+        self,
+        identity: str,
+        game_id: str | None = None,
+        *,
+        byok: bool = False,
+    ) -> None:
+        """Reserve one model call or raise ``RateLimitExceeded``.
+
+        ``identity`` is the trusted client key (the connection IP). BYOK traffic
+        still consumes the minute and per-game limits but not the shared daily
+        budget, because the caller pays the provider directly.
+        """
 
         config = self.config
         if not config.enabled:
@@ -83,15 +118,25 @@ class RateLimiter:
             self._reset_daily(now)
             self._prune_windows(now)
 
-            if config.daily_calls > 0 and self._daily_calls >= config.daily_calls:
-                raise RateLimitExceeded(
-                    DAILY_RETRY_MESSAGE,
-                    self._seconds_until_utc_midnight(now),
-                )
+            if not byok:
+                if config.daily_calls > 0 and self._daily_calls >= config.daily_calls:
+                    raise RateLimitExceeded(
+                        DAILY_RETRY_MESSAGE,
+                        self._seconds_until_utc_midnight(now),
+                    )
+                if (
+                    config.daily_calls_per_ip > 0
+                    and self._ip_daily_calls.get(identity, 0)
+                    >= config.daily_calls_per_ip
+                ):
+                    raise RateLimitExceeded(
+                        IP_DAILY_RETRY_MESSAGE,
+                        self._seconds_until_utc_midnight(now),
+                    )
 
             window: deque[float] | None = None
             if config.calls_per_minute > 0:
-                window = self._minute_windows.setdefault(session_key, deque())
+                window = self._minute_windows.setdefault(identity, deque())
                 cutoff = now - WINDOW_SECONDS
                 while window and window[0] <= cutoff:
                     window.popleft()
@@ -106,28 +151,82 @@ class RateLimiter:
                 if game_calls >= config.calls_per_game:
                     raise RateLimitExceeded(GAME_RETRY_MESSAGE, 60)
 
-            if config.daily_calls > 0:
-                self._daily_calls += 1
+            if not byok:
+                if config.daily_calls > 0:
+                    self._daily_calls += 1
+                if config.daily_calls_per_ip > 0:
+                    self._ip_daily_calls[identity] = (
+                        self._ip_daily_calls.get(identity, 0) + 1
+                    )
             if window is not None:
                 window.append(now)
             if game_id is not None and config.calls_per_game > 0:
                 self._game_calls[game_id] = self._game_calls.get(game_id, 0) + 1
+
+    def reserve_game_creation(self, identity: str) -> None:
+        """Limit how many games one client can create without model calls."""
+
+        config = self.config
+        if not config.enabled or config.games_per_hour <= 0:
+            return
+
+        now = self._clock()
+        with self._lock:
+            self._prune_windows(now)
+            window = self._game_creation_windows.setdefault(identity, deque())
+            cutoff = now - HOUR_SECONDS
+            while window and window[0] <= cutoff:
+                window.popleft()
+            if len(window) >= config.games_per_hour:
+                raise RateLimitExceeded(
+                    GAME_CREATION_RETRY_MESSAGE,
+                    math.ceil(window[0] + HOUR_SECONDS - now),
+                )
+            window.append(now)
+
+    def budget(self) -> BudgetStatus:
+        """Return the process-wide daily budget with used and remaining counts."""
+
+        now = self._clock()
+        with self._lock:
+            self._reset_daily(now)
+            limit = self.config.daily_calls
+            enabled = limit > 0
+            used = self._daily_calls
+            return BudgetStatus(
+                enabled=enabled,
+                limit=max(0, limit),
+                used=used,
+                remaining=max(0, limit - used) if enabled else None,
+                resets_at=math.ceil(
+                    (int(now // DAY_SECONDS) + 1) * DAY_SECONDS
+                ),
+            )
 
     def _reset_daily(self, now: float) -> None:
         day = int(now // DAY_SECONDS)
         if day != self._daily_day:
             self._daily_day = day
             self._daily_calls = 0
+            self._ip_daily_calls.clear()
 
     def _prune_windows(self, now: float) -> None:
         if now - self._last_prune < WINDOW_SECONDS:
             return
         cutoff = now - WINDOW_SECONDS
-        for session_key, window in list(self._minute_windows.items()):
+        for identity, window in list(self._minute_windows.items()):
             while window and window[0] <= cutoff:
                 window.popleft()
             if not window:
-                del self._minute_windows[session_key]
+                del self._minute_windows[identity]
+
+        cutoff = now - HOUR_SECONDS
+        for identity, window in list(self._game_creation_windows.items()):
+            while window and window[0] <= cutoff:
+                window.popleft()
+            if not window:
+                del self._game_creation_windows[identity]
+
         self._last_prune = now
 
     @staticmethod
@@ -139,8 +238,13 @@ class RateLimiter:
 rate_limiter: ContextVar[RateLimiter | None] = ContextVar(
     "rate_limiter", default=None
 )
-rate_limit_session: ContextVar[str | None] = ContextVar(
-    "rate_limit_session", default=None
+rate_limit_identity: ContextVar[str | None] = ContextVar(
+    "rate_limit_identity", default=None
+)
+# Set by the bring-your-own-key dependency (#107) only after it resolves a
+# supplied key. Never infer it from an unvalidated client header.
+rate_limit_byok: ContextVar[bool] = ContextVar(
+    "rate_limit_byok", default=False
 )
 current_game_id: ContextVar[str | None] = ContextVar(
     "current_game_id", default=None
@@ -148,9 +252,22 @@ current_game_id: ContextVar[str | None] = ContextVar(
 
 
 def reserve_model_call() -> None:
-    """Count a provider request against the current session and game."""
+    """Count a provider request against the current client and game."""
 
     limiter = rate_limiter.get()
-    session_key = rate_limit_session.get()
-    if limiter is not None and session_key:
-        limiter.reserve(session_key, current_game_id.get())
+    identity = rate_limit_identity.get()
+    if limiter is not None and identity:
+        limiter.reserve(
+            identity,
+            current_game_id.get(),
+            byok=rate_limit_byok.get(),
+        )
+
+
+def reserve_game_creation() -> None:
+    """Count a game creation against the current client."""
+
+    limiter = rate_limiter.get()
+    identity = rate_limit_identity.get()
+    if limiter is not None and identity:
+        limiter.reserve_game_creation(identity)

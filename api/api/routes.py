@@ -1,10 +1,12 @@
 from collections.abc import Callable
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
+from agent.clients import ModelRateLimitError
 from api.dependencies import get_game_service
 from api.schemas import (
+    BudgetResponse,
     ChoiceRequest,
     CreateGameRequest,
     GameStateResponse,
@@ -12,7 +14,7 @@ from api.schemas import (
     SelectIndexRequest,
 )
 from game.core import Game
-from game.rate_limit import RateLimitExceeded
+from game.rate_limit import RateLimitExceeded, reserve_game_creation
 from game.service import (
     GameGenerationError,
     GameNotFound,
@@ -36,6 +38,12 @@ def _respond(
             detail=str(exc),
             headers={"Retry-After": str(exc.retry_after)},
         ) from exc
+    except ModelRateLimitError as exc:
+        raise HTTPException(
+            status_code=429,
+            detail=str(exc),
+            headers={"Retry-After": str(exc.retry_after)},
+        ) from exc
     except GameNotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ShopItemNotFound as exc:
@@ -47,15 +55,36 @@ def _respond(
     return GameStateResponse.model_validate(service.snapshot(game))
 
 
+@router.get("/budget", response_model=BudgetResponse)
+def get_budget(request: Request, response: Response) -> BudgetResponse:
+    """Report the shared daily budget without spending a model call."""
+
+    response.headers["Cache-Control"] = "no-store"
+    limiter = getattr(request.app.state, "rate_limiter", None)
+    if limiter is None:
+        return BudgetResponse(
+            enabled=False, limit=0, used=0, remaining=None, resets_at=0
+        )
+    status = limiter.budget()
+    return BudgetResponse(
+        enabled=status.enabled,
+        limit=status.limit,
+        used=status.used,
+        remaining=status.remaining,
+        resets_at=status.resets_at,
+    )
+
+
 @router.post("/games", response_model=GameStateResponse, status_code=201)
 def create_game(
     request: CreateGameRequest,
     service: GameService = Depends(get_game_service),
 ) -> GameStateResponse:
-    return _respond(
-        service,
-        lambda: service.create_game(request.mode, request.hero_name),
-    )
+    def operation() -> Game:
+        reserve_game_creation()
+        return service.create_game(request.mode, request.hero_name)
+
+    return _respond(service, operation)
 
 
 @router.get("/games/{game_id}", response_model=GameStateResponse)

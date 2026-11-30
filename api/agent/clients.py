@@ -39,6 +39,14 @@ class ModelEmptyResponseError(ModelProviderError):
     """Raised when a completion has no content, often after a token-budget cut."""
 
 
+class ModelRateLimitError(ModelClientError):
+    """Raised when the provider reports an exhausted quota or rate limit."""
+
+    def __init__(self, message: str, retry_after: int = 60) -> None:
+        super().__init__(message)
+        self.retry_after = max(1, int(retry_after))
+
+
 class ModelResponseError(ModelClientError):
     """Raised when model output remains invalid after one repair attempt."""
 
@@ -46,6 +54,39 @@ class ModelResponseError(ModelClientError):
 class _NoRedirects(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
+
+
+DEFAULT_RETRY_AFTER = 60
+
+
+def _retry_after_seconds(headers: object) -> int:
+    """Read a numeric ``Retry-After`` without trusting provider error bodies."""
+
+    raw = None
+    try:
+        raw = headers.get("Retry-After") if headers is not None else None
+    except (AttributeError, TypeError):
+        raw = None
+    if raw:
+        try:
+            return max(1, int(float(str(raw).strip())))
+        except (TypeError, ValueError):
+            pass
+    return DEFAULT_RETRY_AFTER
+
+
+def _is_quota_error(error: Exception) -> bool:
+    """Detect Gemini's resource-exhausted class without importing grpc types."""
+
+    code = getattr(error, "code", None)
+    if code is not None:
+        if code == 429:
+            return True
+        text = str(code).upper()
+        if "RESOURCE_EXHAUSTED" in text or "429" in text:
+            return True
+    text = str(error).upper()
+    return "RESOURCE_EXHAUSTED" in text or "429" in text
 
 
 class ModelClient(ABC):
@@ -93,6 +134,10 @@ class GeminiModelClient(ModelClient):
             response = self.model.generate_content(prompt)
             return response.text
         except Exception as e:
+            if _is_quota_error(e):
+                raise ModelRateLimitError(
+                    "The Gemini provider is rate limited. Try again later."
+                ) from e
             raise ModelClientError(f"Error communicating with Gemini model: {e}") from e
 
 
@@ -184,6 +229,11 @@ class OpenAIClient(ModelClient):
                 exc.close()
             except OSError:
                 pass  # Cleanup must not mask the provider status.
+            if exc.code == 429:
+                raise ModelRateLimitError(
+                    "The model provider is rate limited. Try again later.",
+                    _retry_after_seconds(exc.headers),
+                ) from exc
             error_class = (
                 ModelAuthenticationError if exc.code in {401, 403} else ModelProviderError
             )

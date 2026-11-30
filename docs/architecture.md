@@ -124,10 +124,11 @@ All game endpoints return the same `GameStateResponse` shape.
 | `POST` | `/api/games/{uuid}/reroll-check` | — | Reroll the failed check; `409` when no reroll is offered or the budget is spent |
 | `POST` | `/api/games/{uuid}/next-floor` | — | Advance or finish the adventure |
 | `POST` | `/api/games/{uuid}/shop/purchase` | `{ "itemId": "silver-lockpick" }` | Buy one catalog item; returns `404` for an unknown id and `409` for insufficient coins or a duplicate unique item |
+| `GET` | `/api/budget` | — | Read-only daily model budget: `enabled`, `limit`, `used`, `remaining`, `resetsAt` |
 | `GET` | `/` | — | Welcome message |
 | `GET` | `/health` | — | `{"status": "ok"}` |
 
-Model-call guardrails use an `X-Session-ID` request header. The frontend generates a random ID once per browser tab and persists it in `sessionStorage`; requests without the header fall back to the client IP. Limits are per process: calls in a sliding one-minute window, calls per game, and an optional UTC-day budget. A denied call returns `429` with a `Retry-After` header.
+Model-call guardrails key on the trusted client address, never on a client-supplied header. Uvicorn rewrites the peer address from the forwarding headers only when `--proxy-headers` is enabled and the immediate peer is in `FORWARDED_ALLOW_IPS`; otherwise the proxy address is the identity and every visitor shares one budget. Limits are per process: a sliding one-minute window per IP, a per-game counter, an optional per-IP UTC-day budget, and an optional process-wide UTC-day budget. `POST /api/games` has its own per-IP hourly limit so storage cannot be filled by requests that never call the model. A denied call returns `429` with a `Retry-After` header. Requests resolved as bring-your-own-key skip the daily budgets but still count against the minute and per-game limits.
 
 Important response fields:
 
@@ -154,7 +155,7 @@ Error responses use a JSON object with a `detail` field:
 
 <!-- /coderabbit-ai-generated:v1 -->
 
-- `429` — a model-call guardrail was exceeded. `detail` is a safe message and `Retry-After` is the minimum number of seconds to wait.
+- `429` — a model-call guardrail was exceeded, or the model provider reported an exhausted quota. `detail` is a safe message and `Retry-After` is the minimum number of seconds to wait.
 - `404` — unknown game or unknown shop item.
 - `409` — illegal state transition, stale option set, an action already in progress, a Flourish requested with none held, a rejected shop purchase (insufficient coins or a duplicate unique item), or any action taken after the adventure is over.
 <!-- coderabbit-ai-generated:v1 -->
@@ -213,8 +214,13 @@ Screens whose layout never changes do not go through the matcher. Landing, setup
 
 ## Operational limits
 
-- No authentication or accounts. The `X-Session-ID` header is client-controlled, so it separates honest sessions but is not a security boundary; a client can rotate it.
-- Model calls are limited per process by a sliding one-minute session window, a per-game counter, and an optional daily budget. Repair attempts count as calls. The limiter is not shared across API instances and resets when the process restarts; use the daily budget as a backstop for local or single-instance deployments.
+- No authentication or accounts. The web client still sends `X-Session-ID`, but the API ignores it; it is not a quota key, and rotating it does not change any limit.
+- Model calls are limited per process by a sliding one-minute window keyed on the client IP, a per-game counter, an optional per-IP UTC-day budget, and an optional process-wide UTC-day budget. Repair attempts count as calls. Provider quota failures surface as `429` with `Retry-After` instead of `502`.
+- When a model key is supplied per request (bring-your-own-key), that request skips both daily budgets but still consumes the per-IP minute window and the per-game counter.
+- The shared daily budget is exposed read-only at `GET /api/budget` as `enabled`, `limit`, `used`, `remaining`, and `resetsAt` (`Cache-Control: no-store`). It is disabled when `RATE_LIMIT_DAILY_CALLS` is `0`.
+- `POST /api/games` has a separate per-IP hourly limit (default 20) so storage cannot be filled by requests that never make a model call.
+- The limiter is not shared across API instances and resets when the process restarts. Run one Uvicorn worker; a multi-worker deployment would multiply every limit.
+- Behind a platform proxy, start Uvicorn with `--proxy-headers` and set `FORWARDED_ALLOW_IPS` to the proxy address or subnet. If the trust list misses the proxy, every visitor appears as the proxy and shares one budget; if it is too broad, a client can spoof its address. The API image enables proxy headers and trusts only `127.0.0.1` by default.
 - Each game has a configurable turn cap and each action has a configurable maximum length. The API rejects oversized actions with `422`; direct service calls raise `GameStateError`.
 - CORS is configured from `CORS_ORIGINS`; defaults allow the local Vite origins only, and `Retry-After` is exposed to the browser.
 - The API is intended for local or single-instance use. Storage defaults to memory, where a restart loses every game. SQLite persistence can be enabled for restarts but does not add multi-instance locking.
