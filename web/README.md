@@ -56,6 +56,10 @@ pnpm --dir web build
 
 There is no browser test suite yet. `build` is the TypeScript/Vite verification step.
 
+## Social metadata
+
+`index.html` uses `%SITE_URL%` for the canonical URL and the social image. The build replaces it with `VITE_SITE_URL`, falling back to the GitHub Pages project site (`https://inkdeep-dev.github.io/inkdeep`). Set `VITE_SITE_URL` to the deployed origin when hosting elsewhere, then check that `dist/index.html` contains absolute URLs.
+
 ## API contract
 
 Keep `src/types/game.ts` aligned with `../api/api/schemas.py` and `../docs/architecture.md`. In particular, do not rename camelCase fields or drop `scenarioOptionSetId` / `characterOptionSetId`; stale selections are rejected with `409`.
