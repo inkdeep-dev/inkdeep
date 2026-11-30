@@ -37,8 +37,7 @@ export const LandingScreen: React.FC = () => {
             The dungeon writes back.
           </p>
           <p className={`mx-auto max-w-xl text-sm leading-relaxed md:text-base ${classes.muted}`}>
-            Pick a hero, then type what you do. The dice decide how it lands. Rooms are invented as
-            you reach them, and the dungeon master comments on your choices.
+            A hero, a dungeon, and a dungeon master inventing it as you go.
           </p>
         </div>
 
@@ -59,7 +58,7 @@ export const LandingScreen: React.FC = () => {
 
         <div className="space-y-3">
           <p className={`text-[10px] uppercase tracking-[0.26em] ${classes.muted}`}>
-            Fantasy or funny. Improvising helps.
+            No two runs end the same way.
           </p>
           <RepoLink
             theme={classes}
