@@ -70,7 +70,7 @@ SHOP_CATALOG: tuple[ShopItem, ...] = (
     ShopItem(
         item_id="healing-draught",
         name="Healing Draught",
-        description="A bitter tonic that tastes faintly of pine. Buy as many as you dare.",
+        description="A bitter medicine that tastes a little like pine. Buy as many as you dare.",
         rarity="common",
         kind="treasure",
         unique=False,
@@ -92,14 +92,14 @@ SHOP_CATALOG: tuple[ShopItem, ...] = (
     ShopItem(
         item_id="oathblade",
         name="Oathblade",
-        description="A sword that hums when a promise is near to breaking.",
+        description="A sword that hums when a promise is about to break.",
         rarity="epic",
         kind="weapon",
     ),
     ShopItem(
         item_id="crown-of-tides",
         name="Crown of Tides",
-        description="Salt-crusted gold that remembers every coast it has seen.",
+        description="A gold crown covered in salt. It remembers every coast it has seen.",
         rarity="legendary",
         kind="treasure",
     ),

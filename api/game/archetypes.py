@@ -46,8 +46,8 @@ ARCHETYPES: tuple[Archetype, ...] = (
         key="rogue",
         name="Rogue",
         blurb=(
-            "A quick-fingered survivor of alleys and locked rooms, always first "
-            "through a door and last to explain why."
+            "A fast thief who opens locks and moves without a sound. Always first "
+            "through a door, and last to say why."
         ),
         stats={
             "strength": 10,
@@ -62,8 +62,8 @@ ARCHETYPES: tuple[Archetype, ...] = (
         key="sellsword",
         name="Sellsword",
         blurb=(
-            "A hardened mercenary who has fought for coin in a dozen petty wars "
-            "and can read a fight before it starts."
+            "A soldier who fights for pay and has seen many small wars. Such a "
+            "fighter can spot a fight before it starts."
         ),
         stats={
             "strength": 15,
@@ -78,8 +78,8 @@ ARCHETYPES: tuple[Archetype, ...] = (
         key="knight",
         name="Knight",
         blurb=(
-            "An oathbound warrior in dented plate who still keeps a promise made "
-            "to someone long gone."
+            "A sworn warrior in worn armor who still keeps a promise made to "
+            "someone long ago."
         ),
         stats={
             "strength": 14,
@@ -94,8 +94,8 @@ ARCHETYPES: tuple[Archetype, ...] = (
         key="ranger",
         name="Ranger",
         blurb=(
-            "A patient tracker who reads footprints, weather, and the mood of a "
-            "forest better than any map."
+            "A patient hunter who reads tracks and weather better than any map. "
+            "This hunter knows when a forest is dangerous."
         ),
         stats={
             "strength": 12,
@@ -110,8 +110,8 @@ ARCHETYPES: tuple[Archetype, ...] = (
         key="cleric",
         name="Cleric",
         blurb=(
-            "A wandering healer whose prayers close wounds and whose mace ends "
-            "arguments."
+            "A traveling healer whose prayers close wounds and whose heavy mace "
+            "ends arguments."
         ),
         stats={
             "strength": 12,
@@ -126,8 +126,8 @@ ARCHETYPES: tuple[Archetype, ...] = (
         key="wizard",
         name="Wizard",
         blurb=(
-            "A scholar of the arcane with a scorched spellbook and a bad habit of "
-            "testing theories in person."
+            "A scholar of magic with a burned spellbook who cannot stop testing "
+            "new spells."
         ),
         stats={
             "strength": 8,
@@ -142,8 +142,8 @@ ARCHETYPES: tuple[Archetype, ...] = (
         key="barbarian",
         name="Barbarian",
         blurb=(
-            "A mountain-raised fighter who solves most problems by hitting them "
-            "once, and very hard."
+            "A fighter from the mountains who solves most problems by hitting "
+            "them once, and very hard."
         ),
         stats={
             "strength": 16,
@@ -158,8 +158,8 @@ ARCHETYPES: tuple[Archetype, ...] = (
         key="bard",
         name="Bard",
         blurb=(
-            "A silver-tongued performer whose songs bend a room and whose jokes "
-            "have talked the party out of more fights than their swords won."
+            "A charming singer whose songs can sway a room and whose jokes stop "
+            "fights before swords are drawn."
         ),
         stats={
             "strength": 9,
