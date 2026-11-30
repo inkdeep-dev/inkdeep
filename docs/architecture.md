@@ -38,6 +38,7 @@ The browser owns presentation and screen navigation. The API owns game state and
 - `src/components/ShopDrawer.tsx` is the shop drawer opened beside the coin balance. It renders the server catalog with prices, rarity, and owned state, disables unaffordable entries, asks for confirmation, and refuses to send a second purchase while one is in flight.
 - `src/components/HealthIndicator.tsx` shows `health / maxHealth` in the adventure top row. The numbers are text, and the indicator carries a `Health 4 of 6` label, so health is never conveyed by an icon or colour alone. `src/components/screens/DefeatScreen.tsx` replaces the action card once the run is over and shows a short summary (hero, floor, coins, items, last outcome) with a restart action.
 - `src/utils/api.ts` is the typed client. It uses `/api` by default, or `VITE_API_URL`, and aborts requests after 120 seconds. Error responses are surfaced through the API's `detail` field.
+- `src/components/RepoLink.tsx` is the one outbound link: a quiet GitHub anchor on the landing, adventure, and defeat screens. It reads `VITE_REPO_URL` (default `https://github.com/inkdeep-dev/inkdeep`), and an empty value hides it so a fork can opt out.
 - `src/types/game.ts` defines the JSON contract. Keep it in sync with `api/api/schemas.py`.
 
 ### API: `api/api/`

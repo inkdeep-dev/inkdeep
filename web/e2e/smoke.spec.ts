@@ -5,6 +5,10 @@ test("landing page and deterministic API are available", async ({ page, request 
 
   await expect(page.getByRole("heading", { name: "INKDEEP" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Enter the dungeon" })).toBeVisible();
+  const repoLink = page.getByRole("link", { name: "View the Inkdeep source on GitHub" });
+  await expect(repoLink).toHaveAttribute("href", "https://github.com/inkdeep-dev/inkdeep");
+  await expect(repoLink).toHaveAttribute("target", "_blank");
+  await expect(repoLink).toHaveAttribute("rel", "noopener noreferrer");
 
   const health = await request.get("http://127.0.0.1:8000/health");
   expect(health.ok()).toBe(true);

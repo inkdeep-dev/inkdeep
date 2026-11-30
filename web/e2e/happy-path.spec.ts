@@ -58,6 +58,9 @@ test("plays a full adventure from landing to epilogue", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Epilogue" })).toBeVisible();
   await expect(page.getByText(EPILOGUE_TEXT)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Adventure Complete!" })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "View the Inkdeep source on GitHub" }),
+  ).toBeVisible();
   await expect(page.getByText(OUTCOME_PATTERN)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Finish Adventure" })).toHaveCount(0);
 

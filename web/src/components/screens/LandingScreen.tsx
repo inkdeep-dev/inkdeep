@@ -3,6 +3,7 @@ import { ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useGame } from '../../contexts/GameContext';
 import { StaticScreenBackground } from '../StaticScreenBackground';
+import { RepoLink } from '../RepoLink';
 import { gameTheme } from '../../theme/gameTheme';
 
 /**
@@ -56,9 +57,16 @@ export const LandingScreen: React.FC = () => {
           </Button>
         </div>
 
-        <p className={`text-[10px] uppercase tracking-[0.26em] ${classes.muted}`}>
-          Fantasy or funny. Improvising helps.
-        </p>
+        <div className="space-y-3">
+          <p className={`text-[10px] uppercase tracking-[0.26em] ${classes.muted}`}>
+            Fantasy or funny. Improvising helps.
+          </p>
+          <RepoLink
+            theme={classes}
+            lead="Built in the open — source, docs, and contribution guide on"
+            className="text-[11px]"
+          />
+        </div>
       </div>
     </div>
   );

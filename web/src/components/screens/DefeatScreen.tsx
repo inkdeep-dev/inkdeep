@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useGame } from '../../contexts/GameContext';
 import { StaticScreenBackground } from '../StaticScreenBackground';
+import { RepoLink } from '../RepoLink';
 import { gameTheme } from '../../theme/gameTheme';
 
 /**
@@ -111,6 +112,12 @@ export const DefeatScreen: React.FC = () => {
             Back to start
           </Button>
         </div>
+
+        <RepoLink
+          theme={classes}
+          lead="Built in the open — source, docs, and contribution guide on"
+          className="text-center text-[11px]"
+        />
       </div>
     </div>
   );
