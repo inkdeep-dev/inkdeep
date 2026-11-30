@@ -16,15 +16,15 @@ _NAMESPACE = uuid.UUID("6f9a1d2e-4b7c-5a83-9e10-2c4d6b8f0a13")
 
 PREMISES: dict[str, str] = {
     "fantasy": (
-        "You descend into the Undermarch, an ancient dungeon of shifting halls, "
-        "buried vaults, and patient things that have waited a long time for company. "
-        "Each floor sinks deeper, and the dark grows more certain of itself."
+        "You go down into the Undermarch, an old dungeon under the earth. Its halls "
+        "shift and change, and its deep rooms hold treasure and danger. Every floor "
+        "is deeper and darker than the last."
     ),
     "fun": (
-        "You descend into the Undermarch, a dungeon with opinions: the stairs move "
-        "when they feel unappreciated, the treasure has a union, and something in the "
-        "walls keeps humming a song you almost know. Every floor is deeper, stranger, "
-        "and slightly worse at being a dungeon."
+        "You go down into the Undermarch, a strange dungeon that does what it wants. "
+        "The stairs move when they feel ignored. The treasure has a union. Something "
+        "in the walls hums a song you almost know. Every floor is deeper and stranger "
+        "than the last. The dungeon gets a little worse at its job."
     ),
 }
 

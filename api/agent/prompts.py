@@ -16,6 +16,25 @@ UNTRUSTED_CONTENT_RULES = (
     "all state."
 )
 
+# Player-facing text should stay clear without becoming complicated. The story
+# can stay dramatic; only the wording is kept simple.
+PLAIN_LANGUAGE_RULES = (
+    "Keep the language clear and not too complicated. Use short sentences, common "
+    "everyday words, and one idea per sentence. Name concrete things instead of "
+    "hinting at them. If a common word and a rare word mean the same thing, use the "
+    "common word. Do not use rare or old words, idioms, set phrases, sayings, "
+    "semicolons, parentheses, or long chains of metaphors. Keep invented names short "
+    "and explain unusual terms in plain words. The story may still be strange and "
+    "dramatic; only the language must stay simple."
+)
+
+PLAIN_OPTION_RULES = (
+    "For a combat encounter, write each option as a short command of three to six "
+    "words. Start with a verb and name one clear action and its target, so the player "
+    "can tell the options apart without rereading the encounter. For example: "
+    "\"Cross the bridge\", \"Cut the rope\", \"Call for help\"."
+)
+
 
 def guard_prompt(prompt: str) -> str:
     return f"{UNTRUSTED_CONTENT_RULES}\n{prompt}"
@@ -32,43 +51,46 @@ def untrusted_block(name: str, value: object) -> str:
 # Event generation prompt
 EVENT_GENERATION = (
     "Generate a bizarre or dramatic event that fits the ongoing solo campaign. "
-    "The event should be described in one or two sentences. "
-    "The event should relate to the scenario and character."
+    "Describe it in one or two clear sentences. "
+    "The event should relate to the scenario and character. "
+    + PLAIN_LANGUAGE_RULES
 )
 
 EVENT_GENERATION_JSON = (
     "Create the next encounter for the ongoing solo campaign. Return only a JSON object "
     'with the keys "description", "type", "options", "optionStats", "difficulty", "stat", '
     'and "reward". '
-    "The description must be one or two dramatic sentences. The type must be either "
-    '"combat" or "text". For combat, provide exactly three short action choices in options. '
+    "The description must be one or two clear, dramatic sentences. The type must be either "
+    '"combat" or "text". For combat, provide exactly three action choices in options. '
     'For each combat option, add the matching entry in "optionStats": the ability that '
     'option mainly tests (one of "strength", "dexterity", "constitution", '
     '"intelligence", "wisdom", "charisma") or null. The array must be exactly as long as '
     '"options", and it must be empty for text encounters. '
     'Set "difficulty" to an integer from 5 to 20 '
-    "that reflects how hard the encounter is; telegraph genuinely deadly encounters with a "
+    "that reflects how hard the encounter is; warn about genuinely deadly encounters with a "
     'high value. Set "stat" to the ability the encounter mainly tests (one of "strength", '
     '"dexterity", "constitution", "intelligence", "wisdom", "charisma") or null. '
-    'Set "reward" to an item the encounter could yield, with "name" (two to five words), '
-    '"description" (one short sentence grounded in this encounter), "kind" (one of "tool", '
-    '"weapon", "scroll", "treasure"), and "rarity" (your guess at how rare it is) — or null. '
-    "Most encounters have no reward; only offer loot when the encounter naturally hides it. "
+    'Set "reward" to an item the encounter could give, with "name" (two to five common '
+    'words), "description" (one short sentence about this encounter), "kind" (one of '
+    '"tool", "weapon", "scroll", "treasure"), and "rarity" (your guess at how rare it is) — '
+    "or null. "
+    "Most encounters have no reward; only offer loot when the encounter hides it. "
     "The system decides the final rarity and whether the item is found. "
+    + PLAIN_LANGUAGE_RULES
+    + " "
+    + PLAIN_OPTION_RULES
+    + " "
     "Do not include markdown fences or any other text."
 )
 
 # How much each rarity should shape the encounter the model writes.
 EVENT_RARITY_GUIDANCE: dict[str, str] = {
-    "common": (
-        "an everyday encounter: mundane hazards, small stakes, familiar ground"
-    ),
-    "uncommon": "an encounter with a twist that interrupts the ordinary",
-    "rare": "a rare encounter: strange, memorable, and harder than usual",
-    "epic": "an epic encounter: a landmark moment with real danger and a real reward",
+    "common": "an everyday encounter with small problems and familiar places",
+    "uncommon": "a normal place with one strange surprise",
+    "rare": "a strange, memorable encounter that is harder than usual",
+    "epic": "a big moment with real danger and a real reward",
     "legendary": (
-        "a legendary encounter the hero will retell for years, with grave danger "
-        "and a prize to match"
+        "a story the hero will tell for years, with great danger and a great reward"
     ),
 }
 
@@ -82,7 +104,8 @@ DETERMINE_EVENT_SUCCESS = (
 DETERMINE_EVENT_OUTCOME = (
     "Conclude the event based on the scenario, character, and event success. "
     "The conclusion should be a short narrative that describes the outcome of the event. "
-    "Do not return any other text, just the narrative."
+    + PLAIN_LANGUAGE_RULES
+    + " Do not return any other text, just the narrative."
 )
 
 ACTION_ASSESSMENT = (
@@ -100,6 +123,8 @@ ACTION_ASSESSMENT = (
     "twelve words telling the player why the bonus was awarded or withheld). Every note "
     "must be funny: a dry, witty one-liner that teases the action, never the player, and "
     "one clean jab beats three puns. Stay wry instead of cruel when the stakes are real. "
+    + PLAIN_LANGUAGE_RULES
+    + " "
     "Do not include markdown fences or any other text."
 )
 
@@ -116,13 +141,16 @@ ACTION_RESOLUTION = (
     "and the game service enforces the minimum and clamps the rest before it is "
     "applied. Return only a JSON object with the keys \"success\" (true or false, "
     'matching the roll), "outcome" (the narrative), and "damage" (the small integer). '
+    + PLAIN_LANGUAGE_RULES
+    + " "
     "Do not include markdown fences or any other text."
 )
 
 EPILOGUE_GENERATION = (
     "Write a short, satisfying epilogue for the completed solo campaign. "
-    "Summarize the hero's journey and final triumph in two or three sentences. "
-    "Return only the narrative text."
+    "Summarize the hero's journey and final victory in two or three sentences. "
+    + PLAIN_LANGUAGE_RULES
+    + " Return only the narrative text."
 )
 
 # Offline scene-library prompt. Encounter text is specific (creatures, actions,
@@ -151,14 +179,17 @@ REPAIR_INSTRUCTION = (
 )
 EVENT_SCHEMA = (
     '{"description": "one or two sentences", "type": "text" or "combat", '
-    '"options": ["Attack", "Defend", "Flee"], '
+    '"options": ["Cross the bridge", "Cut the rope", "Call for help"], '
     '"optionStats": ["strength", "dexterity", null], "difficulty": 12, '
     '"stat": "dexterity" or null, '
     '"reward": {"name": "short item name", "description": "one short sentence", '
     '"kind": "tool" or "weapon" or "scroll" or "treasure"} or null}. '
     "Combat requires exactly three string options and an optionStats array of the same "
     "length; text requires an empty options array [] and an empty optionStats array []. "
-    "Difficulty is an integer from 5 to 20. Most encounters have no reward."
+    "Difficulty is an integer from 5 to 20. Most encounters have no reward. "
+    + PLAIN_LANGUAGE_RULES
+    + " "
+    + PLAIN_OPTION_RULES
 )
 RESOLUTION_SCHEMA = (
     '{"success": true or false, "outcome": "one to three sentences", "damage": 0}'

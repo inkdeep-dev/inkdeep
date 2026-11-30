@@ -26,13 +26,13 @@ _META_INSTRUCTION_RE = re.compile(
 )
 
 SAFE_EVENT_FALLBACK = (
-    "A strange silence settles over the path ahead, and the moment passes."
+    "A strange silence falls on the road ahead, and then the moment passes."
 )
 SAFE_OUTCOME_FALLBACK = (
-    "The action's result is lost in the shifting dark, and the story moves on."
+    "The result is lost in the dark, and the story moves on."
 )
-SAFE_OPTION_FALLBACK = "Take a cautious step forward."
-SAFE_NARRATIVE_FALLBACK = "The tale takes an uncertain turn."
+SAFE_OPTION_FALLBACK = "Take a careful step forward."
+SAFE_NARRATIVE_FALLBACK = "The story takes a strange turn."
 
 
 def is_meta_instruction(text: str) -> bool:

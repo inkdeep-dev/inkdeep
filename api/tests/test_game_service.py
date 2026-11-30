@@ -10,7 +10,7 @@ def test_game_service_completes_full_adventure(game_service: GameService) -> Non
     # The dungeon is fixed, so creation already leaves the player choosing a hero.
     assert game.scenario_options == []
     assert game.scenario is not None
-    assert game.scenario.scenario_description.startswith("You descend into the Undermarch")
+    assert game.scenario.scenario_description.startswith("You go down into the Undermarch")
     assert len(game.character_options) == 3
 
     game = game_service.select_character(
