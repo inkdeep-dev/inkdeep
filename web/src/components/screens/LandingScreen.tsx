@@ -34,7 +34,7 @@ export const LandingScreen: React.FC = () => {
           </h1>
           <span aria-hidden="true" className={`mx-auto block h-px w-16 ${classes.rule}`} />
           <p className={`text-lg leading-snug md:text-xl ${classes.muted}`}>
-            The dungeon writes back.
+            No two runs end the same way.
           </p>
           <p className={`mx-auto max-w-xl text-sm leading-relaxed md:text-base ${classes.muted}`}>
             A hero, a dungeon, and a dungeon master inventing it as you go.
@@ -56,16 +56,11 @@ export const LandingScreen: React.FC = () => {
           </Button>
         </div>
 
-        <div className="space-y-3">
-          <p className={`text-[10px] uppercase tracking-[0.26em] ${classes.muted}`}>
-            No two runs end the same way.
-          </p>
-          <RepoLink
-            theme={classes}
-            lead="Built in the open — source, docs, and contribution guide on"
-            className="text-[11px]"
-          />
-        </div>
+        <RepoLink
+          theme={classes}
+          lead="Built in the open — source, docs, and contribution guide on"
+          className="text-[11px]"
+        />
       </div>
     </div>
   );
