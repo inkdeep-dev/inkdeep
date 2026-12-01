@@ -7,6 +7,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 import google.generativeai as genai
 
+from agent.provider_quota import record_provider_headers
 from agent.settings import (
     DEFAULT_GEMINI_MODEL,
     DEFAULT_OPENAI_BASE_URL,
@@ -75,6 +76,17 @@ def _retry_after_seconds(headers: object) -> int:
     return DEFAULT_RETRY_AFTER
 
 
+def _record_token_usage(total: object) -> None:
+    """Count provider-reported tokens without trusting malformed usage data."""
+
+    if isinstance(total, bool) or not isinstance(total, int) or total <= 0:
+        return
+    # Import lazily: the limiter lives in the game layer.
+    from game.rate_limit import record_model_tokens
+
+    record_model_tokens(total)
+
+
 def _is_quota_error(error: Exception) -> bool:
     """Detect Gemini's resource-exhausted class without importing grpc types."""
 
@@ -132,6 +144,8 @@ class GeminiModelClient(ModelClient):
         """
         try:
             response = self.model.generate_content(prompt)
+            usage = getattr(response, "usage_metadata", None)
+            _record_token_usage(getattr(usage, "total_token_count", None))
             return response.text
         except Exception as e:
             if _is_quota_error(e):
@@ -212,6 +226,8 @@ class OpenAIClient(ModelClient):
                 "Authorization": f"Bearer {self.api_key}",
                 "Content-Type": "application/json",
                 "Accept": "application/json",
+                # Groq's edge rejects urllib's default user agent with 403.
+                "User-Agent": "Inkdeep/0.1",
             },
             method="POST",
         )
@@ -223,6 +239,7 @@ class OpenAIClient(ModelClient):
         timeout = min(self.timeout, budget.remaining()) if budget else self.timeout
         try:
             with build_opener(_NoRedirects()).open(request, timeout=timeout) as response:
+                record_provider_headers(response.headers)
                 body = json.loads(response.read().decode("utf-8"))
         except HTTPError as exc:
             try:
@@ -230,6 +247,7 @@ class OpenAIClient(ModelClient):
             except OSError:
                 pass  # Cleanup must not mask the provider status.
             if exc.code == 429:
+                record_provider_headers(exc.headers)
                 raise ModelRateLimitError(
                     "The model provider is rate limited. Try again later.",
                     _retry_after_seconds(exc.headers),
@@ -244,6 +262,10 @@ class OpenAIClient(ModelClient):
             raise ModelTransportError(f"OpenAI request failed: {exc}") from exc
         except json.JSONDecodeError as exc:
             raise ModelProviderError("OpenAI returned an invalid JSON response") from exc
+
+        usage = body.get("usage") if isinstance(body, dict) else None
+        if isinstance(usage, dict):
+            _record_token_usage(usage.get("total_tokens"))
 
         try:
             choice = body["choices"][0]

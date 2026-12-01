@@ -2,10 +2,18 @@ import pytest
 
 from agent.dungeon_master import DungeonMaster
 from agent.fake import FakeModel
+from agent.provider_quota import reset_provider_quota
 from api.main import app
 from db.repository import InMemoryRepository
 from game.rate_limit import RateLimitConfig, RateLimiter
 from game.service import GameService
+
+
+@pytest.fixture(autouse=True)
+def clear_provider_quota():
+    reset_provider_quota()
+    yield
+    reset_provider_quota()
 
 
 @pytest.fixture(autouse=True)

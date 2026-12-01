@@ -1,18 +1,68 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useGame } from '../../contexts/GameContext';
 import { StaticScreenBackground } from '../StaticScreenBackground';
 import { RepoLink } from '../RepoLink';
+import { LanternBudget } from '../LanternBudget';
 import { gameTheme } from '../../theme/gameTheme';
+import { gameApi } from '../../utils/api';
+import type { Budget } from '../../types/game';
 
 /**
  * The title screen is the brand's front door, so it keeps the dark editorial
  * identity in both modes; only the committed art changes behind it.
  */
 export const LandingScreen: React.FC = () => {
-  const { gameMode, setCurrentScreen } = useGame();
+  const { gameMode, rateLimitedUntil, setCurrentScreen } = useGame();
+  const [budget, setBudget] = useState<Budget | null>(null);
   const classes = gameTheme('fantasy');
+
+  useEffect(() => {
+    let cancelled = false;
+    gameApi
+      .getBudget()
+      .then((next) => {
+        if (!cancelled) setBudget(next);
+      })
+      .catch(() => {
+        // The landing page stays usable when the budget endpoint is down.
+        if (!cancelled) setBudget(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [rateLimitedUntil]);
+
+  const tokenBudget = budget?.tokens;
+  const showTokens = Boolean(
+    tokenBudget?.enabled && tokenBudget.limit > 0 && tokenBudget.remaining !== null
+  );
+  const showCalls = Boolean(
+    !showTokens && budget?.enabled && budget.remaining !== null
+  );
+  const serverRemaining =
+    budget && budget.limit > 0 ? Math.max(0, budget.limit - budget.used) : null;
+  const providerRemaining = budget?.provider?.remainingRequests ?? null;
+  const providerBinding =
+    providerRemaining !== null &&
+    (serverRemaining === null || providerRemaining < serverRemaining);
+
+  let callLine = '';
+  if (budget && budget.remaining !== null) {
+    const callWord = budget.remaining === 1 ? 'call' : 'calls';
+    callLine =
+      budget.remaining === 0
+        ? 'The demo has used all its calls for today.'
+        : `${budget.remaining} demo ${callWord} left today.`;
+  }
+
+  const callNote =
+    providerBinding && serverRemaining === null
+      ? "The model provider's shared, org-wide quota."
+      : providerBinding
+        ? "The model provider's shared, org-wide quota is lower right now."
+        : 'Shared installation budget; resets at midnight UTC.';
 
   return (
     <div
@@ -55,6 +105,25 @@ export const LandingScreen: React.FC = () => {
             </span>
           </Button>
         </div>
+
+        {showTokens && tokenBudget ? (
+          <LanternBudget tokens={tokenBudget} theme={classes} />
+        ) : showCalls ? (
+          <div aria-live="polite" className="space-y-1.5">
+            <p
+              data-testid="budget-indicator"
+              className={`text-[11px] font-medium uppercase tracking-[0.18em] ${classes.accent}`}
+            >
+              {callLine}
+            </p>
+            <p
+              data-testid="budget-note"
+              className={`text-[11px] leading-relaxed ${classes.muted}`}
+            >
+              {callNote}
+            </p>
+          </div>
+        ) : null}
 
         <RepoLink
           theme={classes}

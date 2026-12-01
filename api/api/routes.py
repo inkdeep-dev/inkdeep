@@ -4,14 +4,18 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
 from agent.clients import ModelRateLimitError
+from agent.provider_quota import latest_provider_quota
+from agent.settings import get_settings
 from api.dependencies import get_game_service
 from api.schemas import (
     BudgetResponse,
     ChoiceRequest,
     CreateGameRequest,
     GameStateResponse,
+    ProviderBudgetResponse,
     PurchaseRequest,
     SelectIndexRequest,
+    TokenBudgetResponse,
 )
 from game.core import Game
 from game.rate_limit import RateLimitExceeded, reserve_game_creation
@@ -61,17 +65,67 @@ def get_budget(request: Request, response: Response) -> BudgetResponse:
 
     response.headers["Cache-Control"] = "no-store"
     limiter = getattr(request.app.state, "rate_limiter", None)
-    if limiter is None:
-        return BudgetResponse(
-            enabled=False, limit=0, used=0, remaining=None, resets_at=0
+    status = limiter.budget() if limiter is not None else None
+    server_enabled = bool(status and status.enabled)
+
+    quota = latest_provider_quota()
+    provider = (
+        ProviderBudgetResponse(
+            remaining_requests=quota.remaining_requests,
+            limit_requests=quota.limit_requests,
+            reset_requests=quota.reset_requests,
+            remaining_tokens=quota.remaining_tokens,
         )
-    status = limiter.budget()
+        if quota is not None
+        else None
+    )
+    settings = get_settings()
+    fake_model = settings.model == "fake"
+
+    if server_enabled and provider is not None and provider.remaining_requests is not None:
+        # Never overpromise: the provider's org-wide quota may be lower.
+        remaining = min(status.remaining or 0, provider.remaining_requests)
+    elif server_enabled:
+        remaining = status.remaining
+    elif provider is not None:
+        remaining = provider.remaining_requests
+    else:
+        remaining = None
+
+    if server_enabled and provider is not None:
+        source = "both"
+    elif provider is not None:
+        source = "provider"
+    else:
+        source = "server"
+
+    token_status = limiter.token_budget() if limiter is not None else None
+    tokens_enabled = not fake_model and bool(token_status and token_status.enabled)
+    estimated_runs = None
+    if (
+        token_status is not None
+        and token_status.enabled
+        and token_status.remaining is not None
+        and settings.demo_tokens_per_run > 0
+    ):
+        estimated_runs = token_status.remaining // settings.demo_tokens_per_run
+
     return BudgetResponse(
-        enabled=status.enabled,
-        limit=status.limit,
-        used=status.used,
-        remaining=status.remaining,
-        resets_at=status.resets_at,
+        enabled=not fake_model
+        and (server_enabled or provider is not None or tokens_enabled),
+        source=source,
+        limit=status.limit if status else 0,
+        used=status.used if status else 0,
+        remaining=remaining,
+        resets_at=status.resets_at if status else 0,
+        provider=provider,
+        tokens=TokenBudgetResponse(
+            enabled=tokens_enabled,
+            limit=token_status.limit if token_status else 0,
+            used=token_status.used if token_status else 0,
+            remaining=token_status.remaining if token_status else None,
+            estimated_runs=estimated_runs,
+        ),
     )
 
 

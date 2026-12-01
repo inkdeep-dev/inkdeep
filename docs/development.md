@@ -257,6 +257,8 @@ The API image installs base dependencies only, so scene images stay off in Docke
 | `RATE_LIMIT_CALLS_PER_GAME` | `60` | Lifetime model calls per game; `0` disables |
 | `RATE_LIMIT_DAILY_CALLS` | `0` | Process-wide UTC-day model-call budget; `0` disables |
 | `RATE_LIMIT_DAILY_CALLS_PER_IP` | `0` | Per-IP UTC-day model-call budget; `0` disables |
+| `RATE_LIMIT_DAILY_TOKENS` | `0` | Process-wide UTC-day model-token budget counted from provider `usage`; `0` disables |
+| `DEMO_TOKENS_PER_RUN` | `60000` | Rough run-size estimate for the landing lantern; not a quota |
 | `RATE_LIMIT_GAMES_PER_HOUR` | `20` | Per-IP game creations per hour; `0` disables |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Proxy addresses trusted for forwarding headers when Uvicorn runs with `--proxy-headers` |
 | `CORS_ORIGINS` | `http://localhost:8080,http://127.0.0.1:8080` | Comma-separated browser origins |
@@ -276,7 +278,7 @@ The API returns `503` when neither provider key is configured and `INK_DEEP_MODE
 
 Games are held in memory by default. Set `INK_DEEP_STORAGE=sqlite` to persist them in `api/inkdeep.db` (or `INK_DEEP_SQLITE_PATH`) so they survive an API restart. SQLite is intended for local, single-instance use; run one Uvicorn worker.
 
-The rate limiter is also in-process. It keys calls by the client IP and does not coordinate across workers or instances. `X-Session-ID` is no longer a quota key. Behind a proxy, run Uvicorn with `--proxy-headers` and set `FORWARDED_ALLOW_IPS` to the proxy address or subnet; otherwise every visitor shares the proxy's budget. Set `RATE_LIMIT_DAILY_CALLS` for a process-wide spend backstop and `RATE_LIMIT_DAILY_CALLS_PER_IP` so one caller cannot exhaust the shared budget. `RATE_LIMIT_GAMES_PER_HOUR` bounds stored games separately, and `GET /api/budget` reports the shared daily counter. Tests disable the limiter through the `game_service` fixture unless a test installs its own.
+The rate limiter is also in-process. It keys calls by the client IP and does not coordinate across workers or instances. `X-Session-ID` is no longer a quota key. Behind a proxy, run Uvicorn with `--proxy-headers` and set `FORWARDED_ALLOW_IPS` to the proxy address or subnet; otherwise every visitor shares the proxy's budget. Set `RATE_LIMIT_DAILY_CALLS` for a process-wide spend backstop and `RATE_LIMIT_DAILY_CALLS_PER_IP` so one caller cannot exhaust the shared budget. `RATE_LIMIT_DAILY_TOKENS` adds a process-wide token backstop counted from the provider's `usage` field; it is checked before the next call, so one call can overshoot it. `DEMO_TOKENS_PER_RUN` only shapes the landing estimate. `RATE_LIMIT_GAMES_PER_HOUR` bounds stored games separately, and `GET /api/budget` reports the shared daily counters. Tests disable the limiter through the `game_service` fixture unless a test installs its own.
 
 A single-instance public demo can start from a configuration like this, then tune it against the provider quota:
 
@@ -285,6 +287,8 @@ RATE_LIMIT_CALLS_PER_MINUTE=6
 RATE_LIMIT_CALLS_PER_GAME=60
 RATE_LIMIT_DAILY_CALLS=200
 RATE_LIMIT_DAILY_CALLS_PER_IP=30
+RATE_LIMIT_DAILY_TOKENS=200000
+DEMO_TOKENS_PER_RUN=60000
 RATE_LIMIT_GAMES_PER_HOUR=10
 FORWARDED_ALLOW_IPS=10.0.0.0/8
 ```

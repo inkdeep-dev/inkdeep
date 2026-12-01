@@ -66,7 +66,7 @@ Settings are read from the environment, with `api/.env` loaded as a fallback sou
 - `GOOGLE_API_KEY`, `GEMINI_MODEL`.
 - `MAX_FLOORS`, `MAX_REROLLS`.
 - `CORS_ORIGINS`.
-- `RATE_LIMIT_ENABLED`, `RATE_LIMIT_CALLS_PER_MINUTE`, `RATE_LIMIT_CALLS_PER_GAME`, `RATE_LIMIT_DAILY_CALLS`, `RATE_LIMIT_DAILY_CALLS_PER_IP`, `RATE_LIMIT_GAMES_PER_HOUR`.
+- `RATE_LIMIT_ENABLED`, `RATE_LIMIT_CALLS_PER_MINUTE`, `RATE_LIMIT_CALLS_PER_GAME`, `RATE_LIMIT_DAILY_CALLS`, `RATE_LIMIT_DAILY_CALLS_PER_IP`, `RATE_LIMIT_DAILY_TOKENS`, `DEMO_TOKENS_PER_RUN`, `RATE_LIMIT_GAMES_PER_HOUR`.
 - `OPENAI_TIMEOUT` (default 120 seconds) and `OPENAI_MAX_TOKENS` (default 4000). Reasoning models spend part of that cap on hidden reasoning, so leave room for the reply as well.
 
 The limiter keys model calls on the client IP. Behind a proxy, run Uvicorn with `--proxy-headers` and set `FORWARDED_ALLOW_IPS` to the proxy address or subnet.

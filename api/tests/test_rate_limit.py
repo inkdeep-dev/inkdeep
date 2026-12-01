@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from agent.clients import ModelRateLimitError
 from agent.dungeon_master import DungeonMaster
 from agent.fake import FakeModel
+from agent.provider_quota import record_provider_headers
 from api.dependencies import get_game_service
 from api.main import app
 from db.repository import InMemoryRepository
@@ -23,6 +24,7 @@ from game.rate_limit import (
     rate_limit_byok,
     rate_limit_identity,
     rate_limiter,
+    record_model_tokens,
     reserve_game_creation,
     reserve_model_call,
 )
@@ -221,6 +223,62 @@ def test_budget_status_is_disabled_without_a_daily_cap() -> None:
     assert status.remaining is None
 
 
+def test_token_budget_tracks_usage_and_resets() -> None:
+    clock = Clock()
+    limiter = RateLimiter(
+        RateLimitConfig(calls_per_minute=0, calls_per_game=0, daily_tokens=1000),
+        clock=clock,
+    )
+
+    limiter.record_tokens(250)
+    status = limiter.token_budget()
+
+    assert status.enabled is True
+    assert status.limit == 1000
+    assert status.used == 250
+    assert status.remaining == 750
+
+    clock.now = 24 * 60 * 60
+    assert limiter.token_budget().used == 0
+    assert limiter.token_budget().remaining == 1000
+
+
+def test_token_budget_blocks_calls_after_exhaustion() -> None:
+    limiter = RateLimiter(
+        RateLimitConfig(calls_per_minute=0, calls_per_game=0, daily_tokens=100)
+    )
+
+    limiter.reserve("ip:a")
+    limiter.record_tokens(100)
+
+    with pytest.raises(RateLimitExceeded, match="token budget"):
+        limiter.reserve("ip:a")
+
+
+def test_token_budget_skips_byok() -> None:
+    limiter = RateLimiter(
+        RateLimitConfig(calls_per_minute=0, calls_per_game=0, daily_tokens=100)
+    )
+
+    limiter.reserve("ip:a", byok=True)
+    limiter.record_tokens(100, byok=True)
+
+    assert limiter.token_budget().used == 0
+    limiter.reserve("ip:a")
+
+
+def test_record_model_tokens_uses_context() -> None:
+    limiter = RateLimiter(
+        RateLimitConfig(calls_per_minute=0, calls_per_game=0, daily_tokens=100)
+    )
+    limiter_ctx = rate_limiter.set(limiter)
+    try:
+        record_model_tokens(40)
+        assert limiter.token_budget().used == 40
+    finally:
+        rate_limiter.reset(limiter_ctx)
+
+
 def test_reserve_model_call_uses_context() -> None:
     limiter = RateLimiter(
         RateLimitConfig(calls_per_minute=1, calls_per_game=0)
@@ -280,6 +338,7 @@ def test_limiter_reads_settings_without_importing_settings_module() -> None:
         rate_limit_calls_per_game=8,
         rate_limit_daily_calls=16,
         rate_limit_daily_calls_per_ip=2,
+        rate_limit_daily_tokens=32,
         rate_limit_games_per_hour=3,
     )
 
@@ -291,6 +350,7 @@ def test_limiter_reads_settings_without_importing_settings_module() -> None:
         calls_per_game=8,
         daily_calls=16,
         daily_calls_per_ip=2,
+        daily_tokens=32,
         games_per_hour=3,
     )
 
@@ -417,9 +477,169 @@ def test_api_budget_endpoint_is_disabled_without_a_cap(client: TestClient) -> No
     body = client.get("/api/budget").json()
 
     assert body["enabled"] is False
+    assert body["source"] == "server"
     assert body["limit"] == 0
     assert body["used"] == 0
     assert body["remaining"] is None
+    assert body["provider"] is None
+
+
+def test_api_budget_endpoint_reports_provider_only(client: TestClient) -> None:
+    _set_limiter(RateLimitConfig(calls_per_minute=0, calls_per_game=0))
+    record_provider_headers(
+        {
+            "x-ratelimit-remaining-requests": "12",
+            "x-ratelimit-limit-requests": "1000",
+            "x-ratelimit-reset-requests": "2m59s",
+            "x-ratelimit-remaining-tokens": "150000",
+        }
+    )
+
+    body = client.get("/api/budget").json()
+
+    assert body["enabled"] is True
+    assert body["source"] == "provider"
+    assert body["limit"] == 0
+    assert body["used"] == 0
+    assert body["remaining"] == 12
+    assert body["provider"] == {
+        "remainingRequests": 12,
+        "limitRequests": 1000,
+        "resetRequests": "2m59s",
+        "remainingTokens": 150000,
+    }
+
+
+def test_api_budget_endpoint_never_exceeds_provider_remaining(
+    client: TestClient,
+) -> None:
+    _set_limiter(
+        RateLimitConfig(
+            calls_per_minute=0, calls_per_game=0, daily_calls=5, games_per_hour=0
+        )
+    )
+    record_provider_headers({"x-ratelimit-remaining-requests": "2"})
+
+    body = client.get("/api/budget").json()
+
+    assert body["source"] == "both"
+    assert body["limit"] == 5
+    assert body["remaining"] == 2
+
+
+def test_api_budget_endpoint_keeps_the_lower_server_remaining(
+    client: TestClient,
+) -> None:
+    _set_limiter(
+        RateLimitConfig(
+            calls_per_minute=0, calls_per_game=0, daily_calls=5, games_per_hour=0
+        )
+    )
+    assert _choose_hero(client).status_code == 200
+    record_provider_headers({"x-ratelimit-remaining-requests": "40"})
+
+    body = client.get("/api/budget").json()
+
+    assert body["source"] == "both"
+    assert body["remaining"] == 4
+
+
+def test_api_budget_endpoint_reports_the_installation_counter(
+    client: TestClient,
+) -> None:
+    _set_limiter(
+        RateLimitConfig(
+            calls_per_minute=0,
+            calls_per_game=0,
+            daily_calls=5,
+            daily_calls_per_ip=1,
+            games_per_hour=0,
+        )
+    )
+
+    assert _choose_hero(client).status_code == 200
+    # The same caller is over the per-IP cap, but the installation budget is
+    # what the landing page reports and it still has room.
+    assert _choose_hero(client).status_code == 429
+
+    body = client.get("/api/budget").json()
+
+    assert body["enabled"] is True
+    assert body["source"] == "server"
+    assert body["limit"] == 5
+    assert body["used"] == 1
+    assert body["remaining"] == 4
+
+
+def test_api_budget_endpoint_reports_token_budget(
+    client: TestClient, monkeypatch
+) -> None:
+    _set_limiter(
+        RateLimitConfig(
+            calls_per_minute=0,
+            calls_per_game=0,
+            daily_tokens=120_000,
+            games_per_hour=0,
+        )
+    )
+    app.state.rate_limiter.record_tokens(25_000)
+    monkeypatch.setattr(
+        "api.routes.get_settings",
+        lambda: SimpleNamespace(model="openai", demo_tokens_per_run=60_000),
+    )
+
+    body = client.get("/api/budget").json()
+
+    assert body["enabled"] is True
+    assert body["source"] == "server"
+    assert body["tokens"] == {
+        "enabled": True,
+        "limit": 120_000,
+        "used": 25_000,
+        "remaining": 95_000,
+        "estimatedRuns": 1,
+    }
+
+
+def test_api_budget_endpoint_is_enabled_by_tokens_alone(client: TestClient) -> None:
+    _set_limiter(
+        RateLimitConfig(
+            calls_per_minute=0,
+            calls_per_game=0,
+            daily_tokens=50_000,
+            games_per_hour=0,
+        )
+    )
+
+    body = client.get("/api/budget").json()
+
+    assert body["enabled"] is True
+    assert body["limit"] == 0
+    assert body["remaining"] is None
+    assert body["tokens"]["remaining"] == 50_000
+
+
+def test_api_budget_endpoint_is_disabled_for_the_fake_model(
+    client: TestClient, monkeypatch
+) -> None:
+    _set_limiter(
+        RateLimitConfig(
+            calls_per_minute=0,
+            calls_per_game=0,
+            daily_calls=5,
+            daily_tokens=50_000,
+            games_per_hour=0,
+        )
+    )
+    monkeypatch.setattr(
+        "api.routes.get_settings",
+        lambda: SimpleNamespace(model="fake", demo_tokens_per_run=60_000),
+    )
+
+    body = client.get("/api/budget").json()
+
+    assert body["enabled"] is False
+    assert body["tokens"]["enabled"] is False
 
 
 def test_api_per_game_limit(client: TestClient) -> None:
