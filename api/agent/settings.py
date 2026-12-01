@@ -22,6 +22,10 @@ DEFAULT_RATE_LIMIT_CALLS_PER_MINUTE = 30
 DEFAULT_RATE_LIMIT_CALLS_PER_GAME = 60
 DEFAULT_RATE_LIMIT_DAILY_CALLS = 0
 DEFAULT_RATE_LIMIT_DAILY_CALLS_PER_IP = 0
+DEFAULT_RATE_LIMIT_DAILY_TOKENS = 0
+# Rough UI-only estimate for translating a token budget into full runs. The
+# limiter never uses this; deployments can tune it against measured runs.
+DEFAULT_DEMO_TOKENS_PER_RUN = 60_000
 DEFAULT_RATE_LIMIT_GAMES_PER_HOUR = 20
 DEFAULT_MAX_TURNS = 40
 DEFAULT_MAX_ACTION_LENGTH = 500
@@ -116,6 +120,8 @@ class Settings:
     rate_limit_calls_per_game: int = DEFAULT_RATE_LIMIT_CALLS_PER_GAME
     rate_limit_daily_calls: int = DEFAULT_RATE_LIMIT_DAILY_CALLS
     rate_limit_daily_calls_per_ip: int = DEFAULT_RATE_LIMIT_DAILY_CALLS_PER_IP
+    rate_limit_daily_tokens: int = DEFAULT_RATE_LIMIT_DAILY_TOKENS
+    demo_tokens_per_run: int = DEFAULT_DEMO_TOKENS_PER_RUN
     rate_limit_games_per_hour: int = DEFAULT_RATE_LIMIT_GAMES_PER_HOUR
     max_turns: int = DEFAULT_MAX_TURNS
     max_action_length: int = DEFAULT_MAX_ACTION_LENGTH
@@ -264,6 +270,20 @@ def get_settings() -> Settings:
                 default=str(DEFAULT_RATE_LIMIT_DAILY_CALLS_PER_IP),
             )
             or DEFAULT_RATE_LIMIT_DAILY_CALLS_PER_IP
+        ),
+        rate_limit_daily_tokens=int(
+            _env(
+                "RATE_LIMIT_DAILY_TOKENS",
+                default=str(DEFAULT_RATE_LIMIT_DAILY_TOKENS),
+            )
+            or DEFAULT_RATE_LIMIT_DAILY_TOKENS
+        ),
+        demo_tokens_per_run=int(
+            _env(
+                "DEMO_TOKENS_PER_RUN",
+                default=str(DEFAULT_DEMO_TOKENS_PER_RUN),
+            )
+            or DEFAULT_DEMO_TOKENS_PER_RUN
         ),
         rate_limit_games_per_hour=int(
             _env(

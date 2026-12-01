@@ -124,7 +124,7 @@ All game endpoints return the same `GameStateResponse` shape.
 | `POST` | `/api/games/{uuid}/reroll-check` | — | Reroll the failed check; `409` when no reroll is offered or the budget is spent |
 | `POST` | `/api/games/{uuid}/next-floor` | — | Advance or finish the adventure |
 | `POST` | `/api/games/{uuid}/shop/purchase` | `{ "itemId": "silver-lockpick" }` | Buy one catalog item; returns `404` for an unknown id and `409` for insufficient coins or a duplicate unique item |
-| `GET` | `/api/budget` | — | Read-only daily model budget: `enabled`, `limit`, `used`, `remaining`, `resetsAt` |
+| `GET` | `/api/budget` | — | Read-only daily model budget: `enabled`, `source`, call counters, advisory `provider` quota, and the daily `tokens` budget |
 | `GET` | `/` | — | Welcome message |
 | `GET` | `/health` | — | `{"status": "ok"}` |
 
@@ -215,9 +215,11 @@ Screens whose layout never changes do not go through the matcher. Landing, setup
 ## Operational limits
 
 - No authentication or accounts. The web client still sends `X-Session-ID`, but the API ignores it; it is not a quota key, and rotating it does not change any limit.
-- Model calls are limited per process by a sliding one-minute window keyed on the client IP, a per-game counter, an optional per-IP UTC-day budget, and an optional process-wide UTC-day budget. Repair attempts count as calls. Provider quota failures surface as `429` with `Retry-After` instead of `502`.
-- When a model key is supplied per request (bring-your-own-key), that request skips both daily budgets but still consumes the per-IP minute window and the per-game counter.
-- The shared daily budget is exposed read-only at `GET /api/budget` as `enabled`, `limit`, `used`, `remaining`, and `resetsAt` (`Cache-Control: no-store`). It is disabled when `RATE_LIMIT_DAILY_CALLS` is `0`.
+- Model calls are limited per process by a sliding one-minute window keyed on the client IP, a per-game counter, an optional per-IP UTC-day budget, an optional process-wide UTC-day call budget, and an optional process-wide UTC-day token budget. Repair attempts count as calls. Provider quota failures surface as `429` with `Retry-After` instead of `502`.
+- Token usage is read from the provider's `usage` field after each reply and added to the shared daily counter. The token cap is checked before the next call, so one call can overshoot it; the provider remains the hard backstop. A provider that omits `usage` leaves the counter unchanged, so the token budget only bites when the configured provider reports it (for example, Groq does; keep the call budget on as a backstop otherwise).
+- When a model key is supplied per request (bring-your-own-key), that request skips the shared daily call and token budgets but still consumes the per-IP minute window and the per-game counter.
+- The shared daily budget is exposed read-only at `GET /api/budget` as `enabled`, `source`, `limit`, `used`, `remaining`, `resetsAt`, an advisory `provider` object, and a `tokens` object (`enabled`, `limit`, `used`, `remaining`, `estimatedRuns`) (`Cache-Control: no-store`). `source` is `server`, `provider`, or `both`; when both exist, the call `remaining` is the smaller of the server counter and the provider's reported remaining requests so the landing page never overpromises. `estimatedRuns` is a rough UI estimate from `DEMO_TOKENS_PER_RUN`, never a quota. The endpoint is disabled when there is neither a call cap, a token cap, nor a captured provider quota, and when `INK_DEEP_MODEL=fake`.
+- The OpenAI-compatible client keeps only the last four provider quota headers in memory (`x-ratelimit-remaining-requests`, `x-ratelimit-limit-requests`, `x-ratelimit-reset-requests`, `x-ratelimit-remaining-tokens`). They are advisory and shared org-wide, not per visitor, and are never logged with the key or error body. `remainingTokens` is the current per-minute window, not a daily total; the server's own token counter is the daily number. `GET /api/budget` never spends a model call. Bring-your-own-key requests (#107) skip the shared counter and should ignore the shared indicator once that flow lands.
 - `POST /api/games` has a separate per-IP hourly limit (default 20) so storage cannot be filled by requests that never make a model call.
 - The limiter is not shared across API instances and resets when the process restarts. Run one Uvicorn worker; a multi-worker deployment would multiply every limit.
 - Behind a platform proxy, start Uvicorn with `--proxy-headers` and set `FORWARDED_ALLOW_IPS` to the proxy address or subnet. If the trust list misses the proxy, every visitor appears as the proxy and shares one budget; if it is too broad, a client can spoof its address. The API image enables proxy headers and trusts only `127.0.0.1` by default.

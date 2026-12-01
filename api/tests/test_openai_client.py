@@ -14,12 +14,14 @@ from agent.clients import (
     ModelTransportError,
     OpenAIClient,
 )
+from agent.provider_quota import ProviderQuota, latest_provider_quota
 from agent.settings import DEFAULT_OPENAI_MAX_TOKENS
 
 
-def _response(body: dict) -> MagicMock:
+def _response(body: dict, headers: dict | None = None) -> MagicMock:
     response = MagicMock()
     response.read.return_value = json.dumps(body).encode("utf-8")
+    response.headers = headers or {}
     response.__enter__.return_value = response
     return response
 
@@ -42,6 +44,7 @@ def test_openai_client_sends_chat_completion(mock_urlopen: MagicMock) -> None:
     request = mock_urlopen.return_value.open.call_args.args[0]
     assert request.full_url == "https://example.test/v1/chat/completions"
     assert request.get_header("Authorization") == "Bearer secret"
+    assert request.get_header("User-agent") == "Inkdeep/0.1"
     payload = json.loads(request.data)
     assert payload["model"] == "test-model"
     assert payload["max_tokens"] == DEFAULT_OPENAI_MAX_TOKENS
@@ -169,6 +172,105 @@ def test_remote_insecure_endpoint_rejected(url):
 ])
 def test_secure_or_loopback_endpoint_allowed(url):
     assert OpenAIClient("synthetic-key", base_url=url).base_url == url
+
+
+@patch("agent.clients.build_opener")
+def test_openai_client_records_provider_quota_headers(mock_opener: MagicMock) -> None:
+    mock_opener.return_value.open.return_value = _response(
+        {"choices": [{"message": {"content": "result"}}]},
+        headers={
+            "x-ratelimit-remaining-requests": "12",
+            "x-ratelimit-limit-requests": "1000",
+            "x-ratelimit-reset-requests": "2m59.56s",
+            "x-ratelimit-remaining-tokens": "150000",
+        },
+    )
+    client = OpenAIClient(api_key="<REDACTED:credential>")
+
+    client.get_response("Describe a tower.")
+
+    assert latest_provider_quota() == ProviderQuota(
+        remaining_requests=12,
+        limit_requests=1000,
+        reset_requests="2m59.56s",
+        remaining_tokens=150000,
+    )
+
+
+@patch("agent.clients.build_opener")
+def test_openai_client_records_provider_quota_on_429(mock_opener: MagicMock) -> None:
+    mock_opener.return_value.open.side_effect = HTTPError(
+        "https://example.test/v1/chat/completions",
+        429,
+        "Too Many Requests",
+        {
+            "x-ratelimit-remaining-requests": "0",
+            "x-ratelimit-limit-requests": "1000",
+            "Retry-After": "12",
+        },
+        io.BytesIO(b'{"detail": "quota"}'),
+    )
+    client = OpenAIClient("<REDACTED:credential>")
+
+    with pytest.raises(ModelRateLimitError):
+        client.get_response("Describe a tower.")
+
+    quota = latest_provider_quota()
+    assert quota is not None
+    assert quota.remaining_requests == 0
+    assert quota.limit_requests == 1000
+    assert quota.reset_requests is None
+
+
+@patch("agent.clients.build_opener")
+def test_openai_client_ignores_unknown_or_malformed_quota_headers(
+    mock_opener: MagicMock,
+) -> None:
+    mock_opener.return_value.open.return_value = _response(
+        {"choices": [{"message": {"content": "result"}}]},
+        headers={
+            "x-ratelimit-remaining-requests": "not-a-number",
+            "x-ratelimit-reset-requests": 42,
+            "x-secret": "<REDACTED:credential>",
+        },
+    )
+    client = OpenAIClient(api_key="<REDACTED:credential>")
+
+    client.get_response("Describe a tower.")
+
+    assert latest_provider_quota() is None
+
+
+@patch("agent.clients.build_opener")
+@patch("game.rate_limit.record_model_tokens")
+def test_openai_client_records_usage_tokens(
+    mock_record, mock_opener: MagicMock
+) -> None:
+    mock_opener.return_value.open.return_value = _response(
+        {
+            "choices": [{"message": {"content": "result"}}],
+            "usage": {"total_tokens": 321},
+        }
+    )
+    OpenAIClient(api_key="<REDACTED:credential>").get_response("Describe a tower.")
+
+    mock_record.assert_called_once_with(321)
+
+
+@patch("agent.clients.build_opener")
+@patch("game.rate_limit.record_model_tokens")
+def test_openai_client_ignores_malformed_usage_tokens(
+    mock_record, mock_opener: MagicMock
+) -> None:
+    mock_opener.return_value.open.return_value = _response(
+        {
+            "choices": [{"message": {"content": "result"}}],
+            "usage": {"total_tokens": "321"},
+        }
+    )
+    OpenAIClient(api_key="<REDACTED:credential>").get_response("Describe a tower.")
+
+    mock_record.assert_not_called()
 
 
 @patch("agent.clients.build_opener")

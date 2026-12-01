@@ -24,6 +24,9 @@ DAILY_RETRY_MESSAGE = (
 IP_DAILY_RETRY_MESSAGE = (
     "Your daily model-call budget has been exhausted. Try again tomorrow."
 )
+DAILY_TOKEN_RETRY_MESSAGE = (
+    "The daily model-token budget has been exhausted. Try again tomorrow."
+)
 GAME_CREATION_RETRY_MESSAGE = (
     "Too many adventures started. Wait a moment and try again."
 )
@@ -38,6 +41,7 @@ class RateLimitConfig:
     calls_per_game: int = 60
     daily_calls: int = 0
     daily_calls_per_ip: int = 0
+    daily_tokens: int = 0
     games_per_hour: int = 20
 
 
@@ -50,6 +54,16 @@ class BudgetStatus:
     used: int
     remaining: int | None
     resets_at: int
+
+
+@dataclass(frozen=True)
+class TokenBudgetStatus:
+    """Snapshot of the process-wide daily model-token budget."""
+
+    enabled: bool
+    limit: int
+    used: int
+    remaining: int | None
 
 
 class RateLimitExceeded(Exception):
@@ -77,6 +91,7 @@ class RateLimiter:
         self._game_calls: dict[str, int] = {}
         self._daily_day: int | None = None
         self._daily_calls = 0
+        self._daily_tokens = 0
         self._ip_daily_calls: dict[str, int] = {}
         self._last_prune = 0.0
 
@@ -91,6 +106,7 @@ class RateLimiter:
                 calls_per_game=int(settings.rate_limit_calls_per_game),
                 daily_calls=int(settings.rate_limit_daily_calls),
                 daily_calls_per_ip=int(settings.rate_limit_daily_calls_per_ip),
+                daily_tokens=int(settings.rate_limit_daily_tokens),
                 games_per_hour=int(settings.rate_limit_games_per_hour),
             )
         )
@@ -131,6 +147,14 @@ class RateLimiter:
                 ):
                     raise RateLimitExceeded(
                         IP_DAILY_RETRY_MESSAGE,
+                        self._seconds_until_utc_midnight(now),
+                    )
+                if (
+                    config.daily_tokens > 0
+                    and self._daily_tokens >= config.daily_tokens
+                ):
+                    raise RateLimitExceeded(
+                        DAILY_TOKEN_RETRY_MESSAGE,
                         self._seconds_until_utc_midnight(now),
                     )
 
@@ -203,11 +227,39 @@ class RateLimiter:
                 ),
             )
 
+    def token_budget(self) -> TokenBudgetStatus:
+        """Return the process-wide daily token budget."""
+
+        now = self._clock()
+        with self._lock:
+            self._reset_daily(now)
+            limit = self.config.daily_tokens
+            enabled = limit > 0
+            used = self._daily_tokens
+            return TokenBudgetStatus(
+                enabled=enabled,
+                limit=max(0, limit),
+                used=used,
+                remaining=max(0, limit - used) if enabled else None,
+            )
+
+    def record_tokens(self, tokens: int, *, byok: bool = False) -> None:
+        """Add actual provider token usage to the process-wide daily budget."""
+
+        config = self.config
+        if not config.enabled or config.daily_tokens <= 0 or byok or tokens <= 0:
+            return
+        now = self._clock()
+        with self._lock:
+            self._reset_daily(now)
+            self._daily_tokens += int(tokens)
+
     def _reset_daily(self, now: float) -> None:
         day = int(now // DAY_SECONDS)
         if day != self._daily_day:
             self._daily_day = day
             self._daily_calls = 0
+            self._daily_tokens = 0
             self._ip_daily_calls.clear()
 
     def _prune_windows(self, now: float) -> None:
@@ -271,3 +323,11 @@ def reserve_game_creation() -> None:
     identity = rate_limit_identity.get()
     if limiter is not None and identity:
         limiter.reserve_game_creation(identity)
+
+
+def record_model_tokens(tokens: int) -> None:
+    """Count provider-reported tokens against the shared daily budget."""
+
+    limiter = rate_limiter.get()
+    if limiter is not None:
+        limiter.record_tokens(tokens, byok=rate_limit_byok.get())

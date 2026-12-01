@@ -39,6 +39,34 @@ export interface GameOptions {
   heroName: string;
 }
 
+/** Advisory quota from the model provider's last response, shared org-wide. */
+export interface ProviderBudget {
+  remainingRequests: number | null;
+  limitRequests: number | null;
+  resetRequests: string | null;
+  remainingTokens: number | null;
+}
+
+export interface Budget {
+  enabled: boolean;
+  source: 'server' | 'provider' | 'both';
+  limit: number;
+  used: number;
+  remaining: number | null;
+  resetsAt: number;
+  provider: ProviderBudget | null;
+  tokens: TokenBudget;
+}
+
+export interface TokenBudget {
+  enabled: boolean;
+  limit: number;
+  used: number;
+  remaining: number | null;
+  /** A rough server-configured estimate, not a quota. */
+  estimatedRuns: number | null;
+}
+
 export interface RollResult {
   die: number;
   modifier: number;

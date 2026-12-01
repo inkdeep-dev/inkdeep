@@ -1,4 +1,4 @@
-import { GameOptions, GameState } from '../types/game';
+import { Budget, GameOptions, GameState } from '../types/game';
 
 const API_BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 const SESSION_STORAGE_KEY = 'inkdeep-session-id';
@@ -83,6 +83,11 @@ function post<T>(path: string, body?: unknown): Promise<T> {
 }
 
 export const gameApi = {
+  /** Read-only shared budget; safe to poll on mount and after a 429. */
+  getBudget(timeoutMs = 5_000): Promise<Budget> {
+    return request<Budget>('/api/budget', undefined, timeoutMs);
+  },
+
   createGame(options: GameOptions): Promise<GameState> {
     return post<GameState>('/api/games', options);
   },

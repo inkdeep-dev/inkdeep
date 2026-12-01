@@ -30,14 +30,37 @@ class ApiModel(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
 
-class BudgetResponse(ApiModel):
-    """Process-wide daily model-call budget for the landing-page indicator."""
+class ProviderBudgetResponse(ApiModel):
+    """Advisory quota from the last provider response, shared org-wide."""
+
+    remaining_requests: int | None = None
+    limit_requests: int | None = None
+    reset_requests: str | None = None
+    remaining_tokens: int | None = None
+
+
+class TokenBudgetResponse(ApiModel):
+    """Process-wide daily token budget for the landing-page lantern gauge."""
 
     enabled: bool
     limit: int
     used: int
     remaining: int | None
+    # A rough, server-configured estimate; the limiter never uses it.
+    estimated_runs: int | None = None
+
+
+class BudgetResponse(ApiModel):
+    """Process-wide daily model-call budget for the landing-page indicator."""
+
+    enabled: bool
+    source: Literal["server", "provider", "both"]
+    limit: int
+    used: int
+    remaining: int | None
     resets_at: int
+    provider: ProviderBudgetResponse | None = None
+    tokens: TokenBudgetResponse
 
 
 class CreateGameRequest(ApiModel):
