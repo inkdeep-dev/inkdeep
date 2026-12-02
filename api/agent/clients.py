@@ -1,6 +1,7 @@
 import json
 from abc import ABC, abstractmethod
 from ipaddress import ip_address
+from threading import Lock
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -26,6 +27,14 @@ class ModelConfigurationError(ModelClientError):
 
 class ModelAuthenticationError(ModelConfigurationError):
     """Raised when the provider rejects the configured credentials."""
+
+
+class BYOKAuthenticationError(ModelAuthenticationError):
+    """Raised when a caller-supplied provider credential is rejected.
+
+    Kept distinct so the API can answer ``401`` after the request-scoped BYOK
+    flag has already been reset by dependency teardown.
+    """
 
 
 class ModelTransportError(ModelClientError):
@@ -87,6 +96,45 @@ def _record_token_usage(total: object) -> None:
     record_model_tokens(total)
 
 
+def _byok_request() -> bool:
+    """Whether this request pays for its own provider calls."""
+
+    # Import lazily: the limiter lives in the game layer.
+    from game.rate_limit import rate_limit_byok
+
+    return rate_limit_byok.get()
+
+
+def _record_shared_provider_headers(headers: object) -> None:
+    """Keep the shared quota gauge free of another payer's responses."""
+
+    if _byok_request():
+        return
+    record_provider_headers(headers)
+
+
+def _is_auth_error(error: Exception) -> bool:
+    """Detect Gemini's rejected-key classes without importing grpc types."""
+
+    code = getattr(error, "code", None)
+    if code is not None:
+        if code in {401, 403}:
+            return True
+        text = str(code).upper()
+        if "UNAUTHENTICATED" in text or "PERMISSION_DENIED" in text:
+            return True
+    text = str(error).upper()
+    return any(
+        marker in text
+        for marker in (
+            "API_KEY_INVALID",
+            "API KEY NOT VALID",
+            "UNAUTHENTICATED",
+            "PERMISSION_DENIED",
+        )
+    )
+
+
 def _is_quota_error(error: Exception) -> bool:
     """Detect Gemini's resource-exhausted class without importing grpc types."""
 
@@ -129,8 +177,12 @@ class GeminiModelClient(ModelClient):
         """
         self.api_key = api_key
         self.model_name = model_name
-        genai.configure(api_key=self.api_key)
-        self.model = genai.GenerativeModel(model_name=self.model_name)
+
+    # ``google.generativeai`` keeps the API key in process-global state, so a
+    # request-scoped BYOK key could otherwise be used by a concurrent request.
+    # Configure and call under one lock; Gemini calls serialize, which is an
+    # acceptable cost for the demo and keeps every key inside its request.
+    _lock = Lock()
 
     def get_response(self, prompt: str) -> str:
         """
@@ -143,7 +195,10 @@ class GeminiModelClient(ModelClient):
             str: The model's response.
         """
         try:
-            response = self.model.generate_content(prompt)
+            with self._lock:
+                genai.configure(**{"api_key": self.api_key})
+                model = genai.GenerativeModel(model_name=self.model_name)
+                response = model.generate_content(prompt)
             usage = getattr(response, "usage_metadata", None)
             _record_token_usage(getattr(usage, "total_token_count", None))
             return response.text
@@ -151,6 +206,15 @@ class GeminiModelClient(ModelClient):
             if _is_quota_error(e):
                 raise ModelRateLimitError(
                     "The Gemini provider is rate limited. Try again later."
+                ) from e
+            if _is_auth_error(e):
+                raise ModelAuthenticationError(
+                    "The Gemini provider rejected the API key."
+                ) from e
+            if _byok_request():
+                # Never forward a provider error body for another payer's key.
+                raise ModelClientError(
+                    "Error communicating with the Gemini model."
                 ) from e
             raise ModelClientError(f"Error communicating with Gemini model: {e}") from e
 
@@ -239,7 +303,7 @@ class OpenAIClient(ModelClient):
         timeout = min(self.timeout, budget.remaining()) if budget else self.timeout
         try:
             with build_opener(_NoRedirects()).open(request, timeout=timeout) as response:
-                record_provider_headers(response.headers)
+                _record_shared_provider_headers(response.headers)
                 body = json.loads(response.read().decode("utf-8"))
         except HTTPError as exc:
             try:
@@ -247,7 +311,7 @@ class OpenAIClient(ModelClient):
             except OSError:
                 pass  # Cleanup must not mask the provider status.
             if exc.code == 429:
-                record_provider_headers(exc.headers)
+                _record_shared_provider_headers(exc.headers)
                 raise ModelRateLimitError(
                     "The model provider is rate limited. Try again later.",
                     _retry_after_seconds(exc.headers),

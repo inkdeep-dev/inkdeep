@@ -146,6 +146,16 @@ def test_denied_minute_limit_does_not_charge_daily_budget() -> None:
         limiter.reserve("ip:a")
 
 
+def test_byok_still_respects_the_per_game_cap() -> None:
+    limiter = RateLimiter(
+        RateLimitConfig(calls_per_minute=0, calls_per_game=1)
+    )
+
+    limiter.reserve("ip:a", "game-1", byok=True)
+    with pytest.raises(RateLimitExceeded, match=GAME_RETRY_MESSAGE):
+        limiter.reserve("ip:a", "game-1", byok=True)
+
+
 def test_byok_skips_shared_daily_budgets() -> None:
     clock = Clock()
     limiter = RateLimiter(
@@ -159,17 +169,15 @@ def test_byok_skips_shared_daily_budgets() -> None:
     )
 
     limiter.reserve("ip:a", "game-1", byok=True)
-    with pytest.raises(RateLimitExceeded, match="Too many model requests"):
-        limiter.reserve("ip:a", "game-1", byok=True)
-
-    clock.now = 60
-    limiter.reserve("ip:a", "game-2", byok=True)
+    # The BYOK day bucket is separate from the shared per-IP day bucket and
+    # enforces the same configured cap; it stops BYOK from being unthrottled.
+    with pytest.raises(RateLimitExceeded, match="own key"):
+        limiter.reserve("ip:a", "game-2", byok=True)
     assert limiter.budget().used == 0
 
-    clock.now = 120
+    clock.now = 60
     limiter.reserve("ip:a", "game-3")
     assert limiter.budget().used == 1
-    clock.now = 180
     with pytest.raises(RateLimitExceeded, match="daily model-call budget"):
         limiter.reserve("ip:a", "game-4")
 

@@ -8,7 +8,13 @@ from functools import wraps
 from typing import Callable, TypeVar
 from uuid import UUID
 
-from agent.clients import ModelClientError, ModelConfigurationError, ModelRateLimitError
+from agent.clients import (
+    BYOKAuthenticationError,
+    ModelAuthenticationError,
+    ModelClientError,
+    ModelConfigurationError,
+    ModelRateLimitError,
+)
 from agent.dungeon_master import DungeonMaster
 from agent.parsing import MAX_IMPROVISATION, MIN_IMPROVISATION
 from agent.request_context import check_generation_budget
@@ -33,7 +39,7 @@ from game.images import SceneMatcher
 from game.input import MAX_CHOICE_LENGTH, MAX_HERO_NAME_LENGTH, sanitize_player_text
 from game.premise import build_scenario
 from game.randomness import derive_seed
-from game.rate_limit import current_game_id
+from game.rate_limit import current_game_id, rate_limit_byok
 from game.shop import SHOP_CATALOG, find_shop_item
 
 T = TypeVar("T")
@@ -169,6 +175,14 @@ class GameService:
         except ModelRateLimitError:
             # Preserve the provider's retry hint so the route can answer 429.
             raise
+        except ModelAuthenticationError as exc:
+            # A BYOK secret belongs to the caller, so it gets a clean 401
+            # instead of the shared-key 502 with a remediation hint. The flag is
+            # reset before exception handlers run, so mark the exception itself.
+            if rate_limit_byok.get():
+                raise BYOKAuthenticationError(str(exc)) from exc
+            self.logger.exception("Generation failed during %s", label)
+            raise GameGenerationError(_generation_message(label, exc)) from exc
         except (ModelClientError, ValueError) as exc:
             self.logger.exception("Generation failed during %s", label)
             raise GameGenerationError(_generation_message(label, exc)) from exc

@@ -1,14 +1,17 @@
+from collections.abc import AsyncIterator
 from functools import lru_cache
 from threading import Lock
 
-from fastapi import HTTPException
+from fastapi import Depends, HTTPException, Request
 
+from agent.byok import BYOKCredential, BYOKError, resolve_credential
 from agent.clients import ModelConfigurationError
 from agent.dungeon_master import DungeonMaster
 from agent.factory import create_model_client
 from agent.settings import get_settings
 from db.repository import GameRepository, InMemoryRepository, SQLiteRepository
 from game.images import SceneMatcher, build_image_matcher
+from game.rate_limit import rate_limit_byok
 from game.service import GameService
 
 _repository_lock = Lock()
@@ -62,9 +65,38 @@ get_image_matcher.cache_clear = _cached_image_matcher.cache_clear
 get_image_matcher.cache_info = _cached_image_matcher.cache_info
 
 
-def get_game_service() -> GameService:
+async def get_byok_credential(request: Request) -> AsyncIterator[BYOKCredential | None]:
+    """Resolve an optional bring-your-own-key credential for this request.
+
+    The key is accepted only through headers so it cannot land in a URL, an
+    access log, or a request body captured by validation errors. The context
+    flag tells the shared-budget limiter that the caller pays the provider.
+    """
+
     try:
-        model = create_model_client()
+        credential = resolve_credential(
+            request.headers.get("X-Provider"),
+            request.headers.get("X-Provider-Key"),
+            request.headers.get("X-Provider-Model"),
+            request.headers.get("X-Provider-Base-URL"),
+        )
+    except BYOKError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    flag_reset = rate_limit_byok.set(credential is not None)
+    try:
+        yield credential
+    finally:
+        # The request's asyncio task would discard this anyway; resetting keeps
+        # the flag scoped even if the dependency runs in a reused context.
+        rate_limit_byok.reset(flag_reset)
+
+
+def get_game_service(
+    credential: BYOKCredential | None = Depends(get_byok_credential),
+) -> GameService:
+    try:
+        model = create_model_client(credential=credential)
     except ModelConfigurationError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     dungeon_master = DungeonMaster(model)

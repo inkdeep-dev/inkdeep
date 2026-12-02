@@ -1,11 +1,20 @@
 
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
-import { GameContextType, GameMode, GameOptions, GameState } from '../types/game';
+import {
+  ByokSettings,
+  GameContextType,
+  GameMode,
+  GameOptions,
+  GameState,
+  ProviderId,
+} from '../types/game';
 import { ApiError, gameApi } from '../utils/api';
 import { toast } from '@/hooks/use-toast';
 
 const GAME_ID_STORAGE_KEY = 'inkdeep.gameId';
+const BYOK_STORAGE_KEY = 'inkdeep.byok';
 const GAME_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PROVIDER_IDS: ProviderId[] = ['openai', 'groq', 'gemini'];
 
 const GameContext = createContext<GameContextType | undefined>(undefined);
 
@@ -44,6 +53,49 @@ function clearStoredGameId() {
 
 function isGameId(value: string): boolean {
   return GAME_ID_PATTERN.test(value);
+}
+
+function isByokSettings(value: unknown): value is ByokSettings {
+  if (typeof value !== 'object' || value === null) return false;
+  const candidate = value as Partial<ByokSettings>;
+  return (
+    PROVIDER_IDS.includes(candidate.provider as ProviderId) &&
+    typeof candidate.supplied === 'string' &&
+    candidate.supplied.length > 0 &&
+    typeof candidate.model === 'string'
+  );
+}
+
+/** Read the opt-in per-tab credential, discarding a malformed stored value. */
+function readStoredByok(): ByokSettings | null {
+  try {
+    const raw = getSessionStorage()?.getItem(BYOK_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (!isByokSettings(parsed)) {
+      getSessionStorage()?.removeItem(BYOK_STORAGE_KEY);
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function saveStoredByok(settings: ByokSettings) {
+  try {
+    getSessionStorage()?.setItem(BYOK_STORAGE_KEY, JSON.stringify(settings));
+  } catch {
+    // Remembering is best-effort when storage is unavailable.
+  }
+}
+
+function clearStoredByok() {
+  try {
+    getSessionStorage()?.removeItem(BYOK_STORAGE_KEY);
+  } catch {
+    // Forget must not throw when storage is unavailable.
+  }
 }
 
 function screenForGameState(game: GameState): GameContextType['currentScreen'] {
@@ -105,6 +157,41 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [gameMode, setGameMode] = useState<GameMode>('fantasy');
   const [currentScreen, setCurrentScreen] = useState<GameContextType['currentScreen']>('landing');
   const [rateLimitedUntil, setRateLimitedUntil] = useState<number | null>(null);
+  // The credential is memory-only unless the player explicitly opts into
+  // session storage. localStorage is never used.
+  const [byok, setByokState] = useState<ByokSettings | null>(() => readStoredByok());
+  const [byokRemembered, setByokRememberedState] = useState<boolean>(
+    () => readStoredByok() !== null
+  );
+  // Action callbacks stay stable while still seeing the latest credential.
+  const byokRef = useRef<ByokSettings | null>(byok);
+  byokRef.current = byok;
+
+  const setByok = useCallback((settings: ByokSettings | null) => {
+    byokRef.current = settings;
+    setByokState(settings);
+    if (!settings) {
+      clearStoredByok();
+    } else if (byokRemembered) {
+      saveStoredByok(settings);
+    }
+  }, [byokRemembered]);
+
+  const setByokRemembered = useCallback((remembered: boolean) => {
+    setByokRememberedState(remembered);
+    if (!remembered) {
+      clearStoredByok();
+    } else if (byokRef.current) {
+      saveStoredByok(byokRef.current);
+    }
+  }, []);
+
+  const forgetByok = useCallback(() => {
+    byokRef.current = null;
+    setByokState(null);
+    setByokRememberedState(false);
+    clearStoredByok();
+  }, []);
 
   const applyGameState = useCallback((next: GameState | null) => {
     setGameState(next);
@@ -147,7 +234,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     let cancelled = false;
     void (async () => {
       try {
-        const restoredState = await gameApi.getGame(storedId, 5_000);
+        const restoredState = await gameApi.getGame(storedId, 5_000, byokRef.current);
         if (cancelled || generation !== gameGeneration.current) return;
         applyGameState(restoredState);
         setGameMode(restoredState.mode);
@@ -184,7 +271,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   ): Promise<'recovered' | 'gone' | 'failed'> => {
     if (generation !== gameGeneration.current) return 'failed';
     try {
-      const updatedState = await gameApi.getGame(uuid, 5_000);
+      const updatedState = await gameApi.getGame(uuid, 5_000, byokRef.current);
       if (generation !== gameGeneration.current) return 'failed';
       applyGameState(updatedState);
       setCurrentScreen(screenForGameState(updatedState));
@@ -214,7 +301,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setCurrentScreen('loading');
     
     try {
-      const newGameState = await gameApi.createGame(options);
+      const newGameState = await gameApi.createGame(options, byokRef.current);
       if (generation !== gameGeneration.current) return;
       applyGameState(newGameState);
       saveGameId(newGameState.uuid);
@@ -250,7 +337,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const updatedState = await gameApi.selectCharacter(
         gameState.uuid,
         index,
-        gameState.characterOptionSetId
+        gameState.characterOptionSetId,
+        byokRef.current
       );
       if (generation !== gameGeneration.current) return;
       applyGameState(updatedState);
@@ -281,7 +369,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const generation = gameGeneration.current;
     
     try {
-      const updatedState = await gameApi.makeChoice(gameState.uuid, choice, useFlourish);
+      const updatedState = await gameApi.makeChoice(gameState.uuid, choice, useFlourish, byokRef.current);
       if (generation !== gameGeneration.current) return false;
       applyGameState(updatedState);
       setRateLimitedUntil(null);
@@ -311,7 +399,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const generation = gameGeneration.current;
 
     try {
-      const updatedState = await gameApi.purchaseItem(gameState.uuid, itemId);
+      const updatedState = await gameApi.purchaseItem(gameState.uuid, itemId, byokRef.current);
       if (generation !== gameGeneration.current) return false;
       applyGameState(updatedState);
       const bought = updatedState.shop?.find((item) => item.id === itemId);
@@ -342,7 +430,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const generation = gameGeneration.current;
     
     try {
-      const updatedState = await gameApi.nextFloor(gameState.uuid);
+      const updatedState = await gameApi.nextFloor(gameState.uuid, byokRef.current);
       if (generation !== gameGeneration.current) return false;
       applyGameState(updatedState);
       setRateLimitedUntil(null);
@@ -374,7 +462,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const fallback = screenForGameState(gameState);
 
     try {
-      const updatedState = await gameApi.rerollCheck(gameState.uuid);
+      const updatedState = await gameApi.rerollCheck(gameState.uuid, byokRef.current);
       if (generation !== gameGeneration.current) return false;
       applyGameState(updatedState);
       setRateLimitedUntil(null);
@@ -412,8 +500,13 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     gameMode,
     currentScreen,
     rateLimitedUntil,
+    byok,
+    byokRemembered,
     setGameMode,
     setCurrentScreen,
+    setByok,
+    setByokRemembered,
+    forgetByok,
     startGame,
     setGameState: applyGameState,
     selectCharacter,

@@ -1,4 +1,4 @@
-import { Budget, GameOptions, GameState } from '../types/game';
+import { Budget, ByokSettings, GameOptions, GameState } from '../types/game';
 
 const API_BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 const SESSION_STORAGE_KEY = 'inkdeep-session-id';
@@ -41,7 +41,28 @@ function parseRetryAfter(response: Response): number | null {
   return Number.isFinite(seconds) && seconds >= 0 ? seconds : null;
 }
 
-async function request<T>(path: string, init?: RequestInit, timeoutMs = 120_000): Promise<T> {
+/**
+ * Headers that carry a caller-supplied provider credential. Only sent when the
+ * player supplied one; the budget endpoint never receives them.
+ */
+function byokHeaders(byok?: ByokSettings | null): Record<string, string> {
+  const supplied = byok?.supplied.trim();
+  if (!byok || !supplied) return {};
+  const headers: Record<string, string> = {
+    'X-Provider': byok.provider,
+    'X-Provider-Key': supplied,
+  };
+  const model = byok.model.trim();
+  if (model) headers['X-Provider-Model'] = model;
+  return headers;
+}
+
+async function request<T>(
+  path: string,
+  init?: RequestInit,
+  timeoutMs = 120_000,
+  byok?: ByokSettings | null
+): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const sessionId = getSessionId();
@@ -53,6 +74,7 @@ async function request<T>(path: string, init?: RequestInit, timeoutMs = 120_000)
         'Content-Type': 'application/json',
         ...(sessionId ? { 'X-Session-ID': sessionId } : {}),
         ...init?.headers,
+        ...byokHeaders(byok),
       },
     });
 
@@ -75,11 +97,20 @@ async function request<T>(path: string, init?: RequestInit, timeoutMs = 120_000)
   }
 }
 
-function post<T>(path: string, body?: unknown): Promise<T> {
-  return request<T>(path, {
-    method: 'POST',
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+function post<T>(
+  path: string,
+  body?: unknown,
+  byok?: ByokSettings | null
+): Promise<T> {
+  return request<T>(
+    path,
+    {
+      method: 'POST',
+      body: body === undefined ? undefined : JSON.stringify(body),
+    },
+    120_000,
+    byok
+  );
 }
 
 export const gameApi = {
@@ -88,36 +119,58 @@ export const gameApi = {
     return request<Budget>('/api/budget', undefined, timeoutMs);
   },
 
-  createGame(options: GameOptions): Promise<GameState> {
-    return post<GameState>('/api/games', options);
+  createGame(options: GameOptions, byok?: ByokSettings | null): Promise<GameState> {
+    return post<GameState>('/api/games', options, byok);
   },
 
-  getGame(uuid: string, timeoutMs = 120_000): Promise<GameState> {
-    return request<GameState>(`/api/games/${uuid}`, undefined, timeoutMs);
+  getGame(
+    uuid: string,
+    timeoutMs = 120_000,
+    byok?: ByokSettings | null
+  ): Promise<GameState> {
+    return request<GameState>(`/api/games/${uuid}`, undefined, timeoutMs, byok);
   },
 
   /** @deprecated Hero rerolls are retired; the endpoint always returns 409. */
-  rerollCharacters(uuid: string): Promise<GameState> {
-    return post<GameState>(`/api/games/${uuid}/reroll-characters`);
+  rerollCharacters(uuid: string, byok?: ByokSettings | null): Promise<GameState> {
+    return post<GameState>(`/api/games/${uuid}/reroll-characters`, undefined, byok);
   },
 
-  selectCharacter(uuid: string, index: number, optionSetId: string): Promise<GameState> {
-    return post<GameState>(`/api/games/${uuid}/select-character`, { index, optionSetId });
+  selectCharacter(
+    uuid: string,
+    index: number,
+    optionSetId: string,
+    byok?: ByokSettings | null
+  ): Promise<GameState> {
+    return post<GameState>(
+      `/api/games/${uuid}/select-character`,
+      { index, optionSetId },
+      byok
+    );
   },
 
-  makeChoice(uuid: string, choice: string, useFlourish = false): Promise<GameState> {
-    return post<GameState>(`/api/games/${uuid}/choice`, { choice, useFlourish });
+  makeChoice(
+    uuid: string,
+    choice: string,
+    useFlourish = false,
+    byok?: ByokSettings | null
+  ): Promise<GameState> {
+    return post<GameState>(`/api/games/${uuid}/choice`, { choice, useFlourish }, byok);
   },
 
-  rerollCheck(uuid: string): Promise<GameState> {
-    return post<GameState>(`/api/games/${uuid}/reroll-check`);
+  rerollCheck(uuid: string, byok?: ByokSettings | null): Promise<GameState> {
+    return post<GameState>(`/api/games/${uuid}/reroll-check`, undefined, byok);
   },
 
-  purchaseItem(uuid: string, itemId: string): Promise<GameState> {
-    return post<GameState>(`/api/games/${uuid}/shop/purchase`, { itemId });
+  purchaseItem(
+    uuid: string,
+    itemId: string,
+    byok?: ByokSettings | null
+  ): Promise<GameState> {
+    return post<GameState>(`/api/games/${uuid}/shop/purchase`, { itemId }, byok);
   },
 
-  nextFloor(uuid: string): Promise<GameState> {
-    return post<GameState>(`/api/games/${uuid}/next-floor`);
+  nextFloor(uuid: string, byok?: ByokSettings | null): Promise<GameState> {
+    return post<GameState>(`/api/games/${uuid}/next-floor`, undefined, byok);
   },
 };

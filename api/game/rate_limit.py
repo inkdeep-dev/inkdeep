@@ -24,6 +24,10 @@ DAILY_RETRY_MESSAGE = (
 IP_DAILY_RETRY_MESSAGE = (
     "Your daily model-call budget has been exhausted. Try again tomorrow."
 )
+IP_DAILY_BYOK_RETRY_MESSAGE = (
+    "Your daily request budget for your own key has been exhausted. "
+    "Try again tomorrow."
+)
 DAILY_TOKEN_RETRY_MESSAGE = (
     "The daily model-token budget has been exhausted. Try again tomorrow."
 )
@@ -93,6 +97,9 @@ class RateLimiter:
         self._daily_calls = 0
         self._daily_tokens = 0
         self._ip_daily_calls: dict[str, int] = {}
+        # BYOK gets its own per-IP day bucket. It cannot drain the shared
+        # process-wide budget or the visitor's shared per-IP allowance.
+        self._ip_daily_byok_calls: dict[str, int] = {}
         self._last_prune = 0.0
 
     @classmethod
@@ -122,7 +129,9 @@ class RateLimiter:
 
         ``identity`` is the trusted client key (the connection IP). BYOK traffic
         still consumes the minute and per-game limits but not the shared daily
-        budget, because the caller pays the provider directly.
+        budget, because the caller pays the provider directly. It uses a
+        separate per-IP day bucket so it can neither drain the shared budget nor
+        run without any daily cap when one is configured.
         """
 
         config = self.config
@@ -157,6 +166,15 @@ class RateLimiter:
                         DAILY_TOKEN_RETRY_MESSAGE,
                         self._seconds_until_utc_midnight(now),
                     )
+            elif (
+                config.daily_calls_per_ip > 0
+                and self._ip_daily_byok_calls.get(identity, 0)
+                >= config.daily_calls_per_ip
+            ):
+                raise RateLimitExceeded(
+                    IP_DAILY_BYOK_RETRY_MESSAGE,
+                    self._seconds_until_utc_midnight(now),
+                )
 
             window: deque[float] | None = None
             if config.calls_per_minute > 0:
@@ -182,6 +200,10 @@ class RateLimiter:
                     self._ip_daily_calls[identity] = (
                         self._ip_daily_calls.get(identity, 0) + 1
                     )
+            elif config.daily_calls_per_ip > 0:
+                self._ip_daily_byok_calls[identity] = (
+                    self._ip_daily_byok_calls.get(identity, 0) + 1
+                )
             if window is not None:
                 window.append(now)
             if game_id is not None and config.calls_per_game > 0:
@@ -261,6 +283,7 @@ class RateLimiter:
             self._daily_calls = 0
             self._daily_tokens = 0
             self._ip_daily_calls.clear()
+            self._ip_daily_byok_calls.clear()
 
     def _prune_windows(self, now: float) -> None:
         if now - self._last_prune < WINDOW_SECONDS:
