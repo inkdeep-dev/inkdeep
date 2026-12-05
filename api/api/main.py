@@ -6,7 +6,12 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from agent.clients import ModelClientError, ModelRateLimitError
+from agent.clients import (
+    BYOKAuthenticationError,
+    ModelAuthenticationError,
+    ModelClientError,
+    ModelRateLimitError,
+)
 from agent.request_context import request_id
 from agent.settings import get_settings
 from api.dependencies import get_image_matcher, get_repository
@@ -71,6 +76,29 @@ async def model_rate_limit_error_handler(
         status_code=429,
         content={"detail": str(exc)},
         headers={"Retry-After": str(exc.retry_after)},
+    )
+
+
+@app.exception_handler(BYOKAuthenticationError)
+async def byok_authentication_error_handler(
+    request: Request,
+    exc: BYOKAuthenticationError,
+) -> JSONResponse:
+    # The caller owns this secret; never echo the provider body or the value.
+    return JSONResponse(
+        status_code=401,
+        content={"detail": "The provider rejected this key."},
+    )
+
+
+@app.exception_handler(ModelAuthenticationError)
+async def model_authentication_error_handler(
+    request: Request,
+    exc: ModelAuthenticationError,
+) -> JSONResponse:
+    return JSONResponse(
+        status_code=502,
+        content={"detail": "The model provider rejected the server's credentials."},
     )
 
 

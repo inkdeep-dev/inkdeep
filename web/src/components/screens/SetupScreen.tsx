@@ -6,6 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useGame } from '../../contexts/GameContext';
 import { GameMode, GameOptions } from '../../types/game';
 import { StaticScreenBackground } from '../StaticScreenBackground';
+import { ByokPanel } from '../ByokPanel';
+import { useSharedBudget } from '../../hooks/useSharedBudget';
 import { gameTheme } from '../../theme/gameTheme';
 
 /** Name used when the player does not care to type one of their own. */
@@ -15,11 +17,16 @@ export const SetupScreen: React.FC = () => {
   const { startGame, gameMode, setGameMode, rateLimitedUntil } = useGame();
   const [heroName, setHeroName] = useState(DEFAULT_HERO_NAME);
   const [now, setNow] = useState(() => Date.now());
+  const budget = useSharedBudget(rateLimitedUntil);
 
   const rateLimitSeconds = typeof rateLimitedUntil === 'number'
     ? Math.max(0, Math.ceil((rateLimitedUntil - now) / 1000))
     : 0;
   const isRateLimited = rateLimitSeconds > 0;
+  const exhausted = Boolean(
+    (budget?.tokens.enabled && budget.tokens.remaining === 0) ||
+      (!budget?.tokens.enabled && budget?.enabled && budget.remaining === 0)
+  );
 
   useEffect(() => {
     if (!isRateLimited) return;
@@ -117,6 +124,8 @@ export const SetupScreen: React.FC = () => {
               maxLength={30}
             />
           </div>
+
+          <ByokPanel theme={classes} budget={budget} defaultOpen={exhausted} />
 
           {isRateLimited && (
             <div

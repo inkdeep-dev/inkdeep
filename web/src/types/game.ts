@@ -39,6 +39,20 @@ export interface GameOptions {
   heroName: string;
 }
 
+/** Providers the Inkdeep API will proxy a caller-supplied key to. */
+export type ProviderId = 'openai' | 'groq' | 'gemini';
+
+/**
+ * A bring-your-own-key credential. It stays in memory unless the player opts
+ * into session storage for this tab; it is never written to localStorage.
+ */
+export interface ByokSettings {
+  provider: ProviderId;
+  supplied: string;
+  /** Empty means the provider's default model. */
+  model: string;
+}
+
 /** Advisory quota from the model provider's last response, shared org-wide. */
 export interface ProviderBudget {
   remainingRequests: number | null;
@@ -153,8 +167,15 @@ export interface GameContextType {
   gameMode: GameMode;
   currentScreen: 'landing' | 'setup' | 'loading' | 'character' | 'adventure' | 'defeat';
   rateLimitedUntil: number | null;
+  /** The caller-supplied provider credential, or null for the shared demo key. */
+  byok: ByokSettings | null;
+  /** True when the credential is kept in this tab's session storage. */
+  byokRemembered: boolean;
   setGameMode: (mode: GameMode) => void;
   setCurrentScreen: (screen: GameContextType['currentScreen']) => void;
+  setByok: (settings: ByokSettings | null) => void;
+  setByokRemembered: (remembered: boolean) => void;
+  forgetByok: () => void;
   startGame: (options: GameOptions) => Promise<void>;
   setGameState: (state: GameState) => void;
   selectCharacter: (index: number) => Promise<void>;

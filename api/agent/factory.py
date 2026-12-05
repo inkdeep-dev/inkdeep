@@ -1,3 +1,4 @@
+from agent.byok import BYOKCredential
 from agent.clients import (
     GeminiModelClient,
     ModelClient,
@@ -8,7 +9,18 @@ from agent.fake import FakeModel
 from agent.settings import VALID_MODELS, Settings, get_settings
 
 
-def create_model_client(settings: Settings | None = None) -> ModelClient:
+def create_model_client(
+    settings: Settings | None = None,
+    *,
+    credential: BYOKCredential | None = None,
+) -> ModelClient:
+    """Build the model client for this request.
+
+    ``credential`` is a bring-your-own-key credential resolved by the API
+    dependency. It overrides the configured provider for this request only; the
+    fake model still wins so tests and local runs never leave the process.
+    """
+
     settings = settings or get_settings()
     if settings.model not in VALID_MODELS:
         raise ModelConfigurationError(
@@ -18,6 +30,16 @@ def create_model_client(settings: Settings | None = None) -> ModelClient:
         return FakeModel(
             delay_ms=settings.fake_delay_ms,
             fail_mode=settings.fake_fail_mode,
+        )
+    if credential is not None:
+        if credential.base_url is None:
+            return GeminiModelClient(credential.supplied, model_name=credential.model)
+        return OpenAIClient(
+            credential.supplied,
+            base_url=credential.base_url,
+            model=credential.model,
+            timeout=settings.openai_timeout,
+            max_tokens=settings.openai_max_tokens,
         )
     if settings.model == "openai":
         if not settings.openai_api_key:

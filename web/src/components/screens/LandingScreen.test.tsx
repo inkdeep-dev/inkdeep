@@ -47,6 +47,11 @@ const makeContext = (overrides: Partial<GameContextType> = {}): GameContextType 
   gameMode: 'fantasy',
   currentScreen: 'landing',
   rateLimitedUntil: null,
+  byok: null,
+  byokRemembered: false,
+  setByok: vi.fn(),
+  setByokRemembered: vi.fn(),
+  forgetByok: vi.fn(),
   setGameMode: vi.fn(),
   setCurrentScreen: vi.fn(),
   startGame: vi.fn().mockResolvedValue(undefined),
@@ -85,13 +90,15 @@ describe('LandingScreen budget', () => {
     expect(getBudget).toHaveBeenCalledTimes(1);
   });
 
-  it('hides the indicator when the budget is disabled', async () => {
+  it('shows an empty gauge when no shared budget is configured', async () => {
     getBudget.mockResolvedValue(budget({ enabled: false, remaining: null }));
 
     renderScreen();
 
-    await screen.findByText('Enter the dungeon');
-    expect(screen.queryByTestId('budget-indicator')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('lantern-gauge')).toBeInTheDocument();
+    expect(screen.getByTestId('budget-indicator')).toHaveTextContent(
+      'No shared demo budget is configured on this server.'
+    );
   });
 
   it('uses the provider quota when it is lower than the server budget', async () => {
@@ -119,14 +126,16 @@ describe('LandingScreen budget', () => {
     );
   });
 
-  it('says so when no free calls are left', async () => {
+  it('says so when no free calls are left and closes the free gauge', async () => {
     getBudget.mockResolvedValue(budget({ used: 5, remaining: 0 }));
 
     renderScreen();
 
-    expect(await screen.findByTestId('budget-indicator')).toHaveTextContent(
-      'The demo has used all its calls for today'
+    expect(await screen.findByTestId('free-provider-status')).toHaveTextContent(
+      'No demo calls left today'
     );
+    expect(await screen.findByLabelText('OpenAI key')).toBeInTheDocument();
+    expect(screen.queryByTestId('lantern-budget')).not.toBeInTheDocument();
   });
 
   it('shows the lantern for the token budget', async () => {
@@ -171,12 +180,11 @@ describe('LandingScreen budget', () => {
 
     renderScreen();
 
-    expect(await screen.findByTestId('lantern-copy')).toHaveTextContent(
-      'The lantern is out. It refills at midnight UTC.'
+    expect(await screen.findByTestId('free-provider-status')).toHaveTextContent(
+      'No demo fuel left today'
     );
-    expect(screen.getByTestId('lantern-note')).toHaveTextContent(
-      'Shared demo budget.'
-    );
+    expect(await screen.findByLabelText('OpenAI key')).toBeInTheDocument();
+    expect(screen.queryByTestId('lantern-budget')).not.toBeInTheDocument();
   });
 
   it('falls back to the percentage when there is no run estimate', async () => {
@@ -219,5 +227,21 @@ describe('LandingScreen budget', () => {
       '1 demo call left today'
     );
     expect(getBudget).toHaveBeenCalledTimes(2);
+  });
+
+  it('offers a personal key when the shared token budget is spent', async () => {
+    getBudget.mockResolvedValue(
+      budget({ tokens: tokenBudget({ remaining: 0, estimatedRuns: 0 }) })
+    );
+
+    renderScreen();
+
+    expect(await screen.findByTestId('byok-exhausted-note')).toHaveTextContent(
+      'no fuel left today'
+    );
+    expect(screen.getByTestId('byok-disclosure')).toHaveTextContent(
+      'It is not stored.'
+    );
+    expect(screen.getByLabelText('OpenAI key')).toBeInTheDocument();
   });
 });

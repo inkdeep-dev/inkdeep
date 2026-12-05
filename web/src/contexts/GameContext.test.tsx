@@ -112,7 +112,7 @@ describe("GameContext shop", () => {
     });
 
     expect(bought).toBe(true);
-    expect(api.purchaseItem).toHaveBeenCalledWith(UUID, "silver-lockpick");
+    expect(api.purchaseItem).toHaveBeenCalledWith(UUID, "silver-lockpick", null);
     expect(result.current.gameState?.coins).toBe(5);
     expect(result.current.gameState?.items).toHaveLength(1);
     expect(result.current.gameState?.shop?.[0].owned).toBe(true);
@@ -216,7 +216,7 @@ describe("GameContext rerolls", () => {
     });
 
     expect(succeeded).toBe(true);
-    expect(api.rerollCheck).toHaveBeenCalledWith(UUID);
+    expect(api.rerollCheck).toHaveBeenCalledWith(UUID, null);
     expect(result.current.gameState?.currentRerolls).toBe(1);
     expect(result.current.gameState?.canReroll).toBe(false);
   });
@@ -245,7 +245,7 @@ describe("GameContext choices", () => {
     });
 
     expect(succeeded).toBe(true);
-    expect(api.makeChoice).toHaveBeenCalledWith(UUID, "Cross carefully", true);
+    expect(api.makeChoice).toHaveBeenCalledWith(UUID, "Cross carefully", true, null);
   });
 });
 
@@ -340,5 +340,81 @@ describe("GameContext setup errors", () => {
     // recoverGame reports the missing game once; the reroll adds no second toast.
     expect(lastToast()).toMatchObject({ title: "Saved adventure not found" });
     expect(result.current.currentScreen).toBe("landing");
+  });
+});
+
+describe("GameContext bring-your-own-key", () => {
+  const credential = {
+    provider: "groq" as const,
+    supplied: "synthetic-value",
+    model: "",
+  };
+
+  it("keeps the key in memory unless the player opts into session storage", async () => {
+    const { result } = await renderGame();
+
+    await act(async () => {
+      result.current.setByok(credential);
+    });
+
+    expect(result.current.byok).toEqual(credential);
+    expect(window.sessionStorage.getItem("inkdeep.byok")).toBeNull();
+    expect(window.localStorage.getItem("inkdeep.byok")).toBeNull();
+  });
+
+  it("writes to session storage only after opting in", async () => {
+    const { result } = await renderGame();
+
+    await act(async () => {
+      result.current.setByok(credential);
+      result.current.setByokRemembered(true);
+    });
+
+    expect(JSON.parse(window.sessionStorage.getItem("inkdeep.byok") ?? "")).toEqual(
+      credential
+    );
+    expect(window.localStorage.getItem("inkdeep.byok")).toBeNull();
+
+    await act(async () => {
+      result.current.setByok({ ...credential, model: "gpt-4o" });
+    });
+    expect(
+      JSON.parse(window.sessionStorage.getItem("inkdeep.byok") ?? "").model
+    ).toBe("gpt-4o");
+  });
+
+  it("restores a remembered key on mount", async () => {
+    window.sessionStorage.setItem("inkdeep.byok", JSON.stringify(credential));
+
+    const { result } = await renderGame();
+
+    expect(result.current.byok).toEqual(credential);
+    expect(result.current.byokRemembered).toBe(true);
+  });
+
+  it("forget clears both the in-memory key and session storage", async () => {
+    window.sessionStorage.setItem("inkdeep.byok", JSON.stringify(credential));
+    const { result } = await renderGame();
+
+    await act(async () => {
+      result.current.forgetByok();
+    });
+
+    expect(result.current.byok).toBeNull();
+    expect(result.current.byokRemembered).toBe(false);
+    expect(window.sessionStorage.getItem("inkdeep.byok")).toBeNull();
+  });
+
+  it("forwards the key with game requests", async () => {
+    const { result } = await renderGame();
+    await act(async () => {
+      result.current.setByok(credential);
+    });
+
+    await act(async () => {
+      await result.current.purchaseItem("silver-lockpick");
+    });
+
+    expect(api.purchaseItem).toHaveBeenCalledWith(UUID, "silver-lockpick", credential);
   });
 });
