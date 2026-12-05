@@ -1,24 +1,36 @@
 # Inkdeep
 
-Inkdeep is a zero-prep, AI-run solo text adventure. Descend into a fixed dungeon with a classic hero, resolve encounters with suggested actions or your own words, and finish with a generated epilogue.
+[![CI](https://github.com/inkdeep-dev/inkdeep/actions/workflows/ci.yml/badge.svg)](https://github.com/inkdeep-dev/inkdeep/actions/workflows/ci.yml)
+[![License: AGPL v3](https://img.shields.io/badge/license-AGPL_v3-blue.svg)](LICENSE)
 
-The project has a FastAPI backend in `api/` and a React/Vite frontend in `web/`. The model supplies the narrative; the backend owns the game state and enforces the rules.
+Inkdeep is a solo text adventure with an LLM as the dungeon master. Name a hero, pick a classic
+archetype, and descend a fixed fifteen-floor dungeon. You can take a suggested action or type
+whatever you want to try, and the dungeon writes the encounters, outcomes, and ending around it.
+
+No account, no preparation, and no two runs end the same way.
+
+![Inkdeep adventure screen: the hero offers a sandwich to a pack of rats, and the dungeon master reacts](docs/screenshots/adventure.webp)
 
 ## How a run works
 
-1. Pick Fantasy or Fun mode and enter a hero name.
-2. Choose one of three classic heroes drawn from the archetype pool.
-3. Play through encounters across the configured number of floors (15 by default); deeper floors are harder. Failed checks can be rerolled a limited number of times, and the new result stands.
-5. Read the epilogue after the final floor.
+1. Pick **Fantasy** or **Fun** mode and name your hero.
+2. Choose one of three classic archetypes, each with its own ability scores.
+3. Resolve encounters with a suggested action or your own words. The dice decide the result, and a
+   failed check can be rerolled a limited number of times; the new result stands.
+4. Collect loot, spend coins, build Flair, and read the generated epilogue on the final floor.
 
-## Quick start
+Fantasy plays the dungeon straight. Fun turns the same dungeon into an office.
 
-For the local setup, prerequisites are Python 3.11/3.12 with `uv`, Node.js 24 with `pnpm`, and either an `OPENAI_API_KEY`/`GOOGLE_API_KEY` or `INK_DEEP_MODEL=fake`.
+## Run it locally
+
+You need Python 3.11 or 3.12 with [uv](https://docs.astral.sh/uv/), Node.js 24 with
+[pnpm](https://pnpm.io/), and either an `OPENAI_API_KEY`/`GOOGLE_API_KEY` or the built-in fake
+model.
 
 ```bash
 cd api
 cp .env.example .env
-# Set OPENAI_API_KEY (or GOOGLE_API_KEY) in .env, or set INK_DEEP_MODEL=fake.
+# Set OPENAI_API_KEY (or GOOGLE_API_KEY) in .env. No key? Use INK_DEEP_MODEL=fake.
 uv sync
 uv run uvicorn api.main:app --reload --port 8000
 ```
@@ -30,84 +42,53 @@ pnpm install
 pnpm dev
 ```
 
-Open `http://localhost:8080`. Vite proxies `/api` to `http://127.0.0.1:8000`; interactive API docs are at `http://127.0.0.1:8000/docs`.
+Open <http://localhost:8080>. The web app proxies `/api` to the API, and interactive API docs are at
+<http://127.0.0.1:8000/docs>.
 
-Set `INK_DEEP_MODEL=fake` for a deterministic, credential-free local model. See [Development](docs/development.md#fake-model) for failure-mode controls.
-
-If the uv-managed Python fails with an SSL initialization error, prefix the API command with `OPENSSL_CONF=/dev/null`.
+`INK_DEEP_MODEL=fake` gives a deterministic, credential-free model for local play and tests. See
+[Development](docs/development.md#fake-model) for failure-mode controls. If the uv-managed Python
+fails with an SSL initialization error, prefix the API command with `OPENSSL_CONF=/dev/null`.
 
 ### Run with Docker Compose
 
-Docker Compose runs a static web image and the API without local Python or Node. The stack uses the fake model by default and persists games in a named volume.
+Docker Compose serves the frontend from nginx and runs the API without local Python or Node. The
+stack uses the fake model by default and keeps games in a named volume.
 
 ```bash
 cp compose.env.example .env
 docker compose up --build
 ```
 
-Open `http://localhost:8080`. Nginx serves the frontend and proxies `/api` to the API, so no CORS setup is needed. Use `docker compose down` to stop the stack and `docker compose down -v` to also delete saved games. See [Development](docs/development.md#run-with-docker-compose) for provider and reset details.
+Open <http://localhost:8080>. Stop the stack with `docker compose down`, or delete the saved games
+with `docker compose down -v`.
 
-## Layout
+## Screenshots
 
-| Path | Purpose |
+| Landing | Choose your hero |
 | --- | --- |
-| `api/` | FastAPI app, game service, agent orchestration, memory/SQLite repository, tests |
-| `web/` | React screens, game context, API client, types, UI components |
-| `docs/` | Vision, architecture, and development guides |
-| `.opencode/` | Default agent and project commands |
-| `.github/` | CI and contribution templates |
+| ![Inkdeep landing screen with the gold gate mark](docs/screenshots/landing.webp) | ![Inkdeep hero selection screen with three classic archetypes](docs/screenshots/character.webp) |
 
-## Documentation
+## Working on it
 
-- [Docs index](docs/README.md)
-- [Vision](docs/vision.md)
-- [Architecture](docs/architecture.md)
-- [Development](docs/development.md)
-- [Contributing](CONTRIBUTING.md)
-- [Security](SECURITY.md)
-- [Agent guide](AGENTS.md)
-
-<!-- coderabbit-ai-generated:v1 -->
-
-<!-- coderabbit-ai-generated-section:v1:a381f772fe13277a411b3ad82b51ab80bdcd8e4a191e1b166f8f7b680d7eb15c -->
-
-## Checks
-
-Run from the repository root. The API checks use a subshell so the web checks run from the root too.
+Inkdeep is built in the open with an AI-assisted workflow. Contributions are welcome: start with
+[CONTRIBUTING.md](CONTRIBUTING.md) for branches, commits, and review expectations, and
+[`docs/`](docs/README.md) for the architecture, game flow, and styling rules. Report security issues
+privately as described in [SECURITY.md](SECURITY.md).
 
 ```bash
+# API checks, from the repository root
 (cd api && uv run ruff check tests && uv run pytest -q)
 
+# Web checks
 pnpm --dir web lint
+pnpm --dir web test
 pnpm --dir web build
-
-pnpm --dir web exec playwright install chromium
 pnpm test:e2e
 ```
-<!-- /coderabbit-ai-generated:v1 -->
 
-## Status and limitations
+## Status
 
-- Encounters, actions, and epilogues are generated by the configured model. The dungeon premise and the hero archetypes are static.
-- `INK_DEEP_MODEL` selects `auto`, `openai`, `gemini`, or `fake`. Auto prefers OpenAI when `OPENAI_API_KEY` is set and falls back to Gemini. Fake is deterministic and for local/CI use only.
-- Game state is held in memory and disappears when the API restarts by default. Set `INK_DEEP_STORAGE=sqlite` to persist games locally; the API still has no authentication or multi-user support, and SQLite is single-instance only.
-- Model calls are guarded by per-process per-IP, per-game, and optional daily limits. The limiter resets on restart and does not coordinate across workers. Behind a proxy, trust forwarding headers only from the proxy (`FORWARDED_ALLOW_IPS`); the client-supplied `X-Session-ID` is ignored.
-- `api/pyproject.toml` is the active Python dependency definition.
-- `api/requirements.txt` is preserved from the source snapshot; its `generativeai` entry is legacy.
-- `compose.yaml` builds the API and a static nginx-served frontend. The API image runs as a non-root user; web `/api` requests are proxied to the API. The stack defaults to the fake model and SQLite in a named volume, and is still a single-instance local setup with no authentication.
-- The frontend uses pnpm. Playwright runs the play loop and adventure rerolls, stale-option, generation, missing-model, long-text, and mobile paths in Chromium against the deterministic fake model. Cross-browser and visual regression coverage are not included.
-
-## AI-assisted development
-
-This project is intentionally built with an AI-assisted workflow. The primary harness is `opencode`; work proceeds incrementally, with subagents for exploration or parallel tasks rather than a fixed multi-role pipeline.
-
-Human-authored commits use Tim Adams as author. AI-generated commits are authored by the dedicated `inkdeep-agent` machine account, with Tim Adams as committer and accountability trailers:
-
-```text
-Author: inkdeep-agent <356970495+inkdeep-agent@users.noreply.github.com>
-Committer: Tim Adams <tim-adams@gmx.net>
-Signed-off-by: Tim Adams <tim-adams@gmx.net>
-Assisted-by: opencode
-```
-
-See `AGENTS.md` for the exact commit command. GitHub only credits authors and co-authors whose email is linked to a GitHub account, so unlinked `Co-authored-by` trailers do not appear in the contributors graph.
+Inkdeep is an early, single-player web app, not a production service. The API has no accounts or
+authentication, keeps games in memory or in a local SQLite file, and can run on a shared demo budget
+or a player-supplied key. See [Architecture](docs/architecture.md) for the API contract, state
+rules, and current limits.
