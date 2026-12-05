@@ -64,6 +64,7 @@ Open `http://localhost:8080`. Nginx serves the frontend and proxies `/api` to th
 - [Architecture](docs/architecture.md)
 - [Development](docs/development.md)
 - [Contributing](CONTRIBUTING.md)
+- [Security](SECURITY.md)
 - [Agent guide](AGENTS.md)
 
 <!-- coderabbit-ai-generated:v1 -->

@@ -1,5 +1,6 @@
 # Runtime and local state
 .worktrees/
+.agent/
 .env
 .env.*
 !.env.example
@@ -24,6 +25,8 @@ node_modules/
 dist/
 .vite/
 *.tsbuildinfo
+test-results/
+playwright-report/
 
 # Editor and OS
 .DS_Store

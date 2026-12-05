@@ -1,6 +1,8 @@
 .git
 .github
 .worktrees
+.agent
+.opencode
 branding
 api
 docs
@@ -11,3 +13,7 @@ web/test-results
 web/playwright-report
 .env
 .env.*
+*.db
+*.db-wal
+*.db-shm
+asset_misses.jsonl
