@@ -22,8 +22,15 @@ _image_matcher_lock = Lock()
 def _cached_repository() -> GameRepository:
     settings = get_settings()
     if settings.storage == "sqlite":
-        return SQLiteRepository(settings.sqlite_path)
-    return InMemoryRepository()
+        return SQLiteRepository(
+            settings.sqlite_path,
+            game_ttl_hours=settings.game_ttl_hours,
+            max_games=settings.max_games,
+        )
+    return InMemoryRepository(
+        game_ttl_hours=settings.game_ttl_hours,
+        max_games=settings.max_games,
+    )
 
 
 def get_repository() -> GameRepository:

@@ -264,6 +264,8 @@ The API image installs base dependencies only, so scene images stay off in Docke
 | `CORS_ORIGINS` | `http://localhost:8080,http://127.0.0.1:8080` | Comma-separated browser origins |
 | `INK_DEEP_STORAGE` | `memory` | `memory` or `sqlite` |
 | `INK_DEEP_SQLITE_PATH` | `api/inkdeep.db` | SQLite file used when storage is `sqlite` |
+| `INK_DEEP_GAME_TTL_HOURS` | `0` | Delete games not updated within this many hours; `0` disables |
+| `INK_DEEP_MAX_GAMES` | `0` | Keep at most this many games, evicting the least recently updated; `0` disables |
 | `INK_DEEP_IMAGES_ENABLED` | `false` | Enables encounter scene backgrounds once the library and embedding index validate |
 | `INK_DEEP_IMAGE_LIBRARY` | `api/game/data/image_library.json` | Committed scene manifest |
 | `INK_DEEP_IMAGE_EMBEDDINGS` | `api/game/data/image_embeddings.json` | Committed vector index; must match the manifest checksum |
@@ -278,6 +280,8 @@ The API returns `503` when neither provider key is configured and `INK_DEEP_MODE
 
 Games are held in memory by default. Set `INK_DEEP_STORAGE=sqlite` to persist them in `api/inkdeep.db` (or `INK_DEEP_SQLITE_PATH`) so they survive an API restart. SQLite is intended for local, single-instance use; run one Uvicorn worker.
 
+Retention is optional and disabled by default. Set `INK_DEEP_GAME_TTL_HOURS` to delete games idle longer than the window, and/or `INK_DEEP_MAX_GAMES` to cap the store by evicting the least-recently-updated games. Both work with either backend, prune on startup and lazily on save, and answer `404` for a game they have removed. For a public demo, use memory storage with a max-games cap (for example `INK_DEEP_MAX_GAMES=100`) or SQLite with a TTL (for example `INK_DEEP_GAME_TTL_HOURS=24`), so free-text input and generated stories are bounded. Retention is per process; a multi-worker deployment multiplies the cap and each process prunes its own cache.
+
 The rate limiter is also in-process. It keys calls by the client IP and does not coordinate across workers or instances. `X-Session-ID` is no longer a quota key. Behind a proxy, run Uvicorn with `--proxy-headers` and set `FORWARDED_ALLOW_IPS` to the proxy address or subnet; otherwise every visitor shares the proxy's budget. Set `RATE_LIMIT_DAILY_CALLS` for a process-wide spend backstop and `RATE_LIMIT_DAILY_CALLS_PER_IP` so one caller cannot exhaust the shared budget. `RATE_LIMIT_DAILY_TOKENS` adds a process-wide token backstop counted from the provider's `usage` field; it is checked before the next call, so one call can overshoot it. `DEMO_TOKENS_PER_RUN` only shapes the landing estimate. `RATE_LIMIT_GAMES_PER_HOUR` bounds stored games separately, and `GET /api/budget` reports the shared daily counters. Tests disable the limiter through the `game_service` fixture unless a test installs its own.
 
 A single-instance public demo can start from a configuration like this, then tune it against the provider quota:
@@ -290,8 +294,12 @@ RATE_LIMIT_DAILY_CALLS_PER_IP=30
 RATE_LIMIT_DAILY_TOKENS=200000
 DEMO_TOKENS_PER_RUN=60000
 RATE_LIMIT_GAMES_PER_HOUR=10
+INK_DEEP_STORAGE=memory
+INK_DEEP_MAX_GAMES=100
 FORWARDED_ALLOW_IPS=10.0.0.0/8
 ```
+
+The `INK_DEEP_MAX_GAMES` cap complements the per-IP creation limit: it bounds the store across every visitor, including games that were abandoned after creation. With SQLite, use `INK_DEEP_GAME_TTL_HOURS` instead (or as well) and still run a single worker.
 
 The API image already starts Uvicorn with `--proxy-headers`. Set `FORWARDED_ALLOW_IPS` to the exact proxy address or subnet; a wildcard trusts any client to spoof its address. The limits reset on restart, and a second worker multiplies every one of them.
 
@@ -415,7 +423,7 @@ Run all checks before committing. `build` performs the Vite production build.
 
 <!-- coderabbit-ai-generated-section:v1:cea13c41cd130aa62dea1a4fbec77156f357eca67cf50e04fea1f26ac3e8ab91 -->
 
-- `404 Game ... was not found`: the active store has no game with that ID. With the default `memory` backend, an API restart clears games; start a new game. With `sqlite`, saved games survive restarts when the same database file is used. Check `INK_DEEP_STORAGE` and `INK_DEEP_SQLITE_PATH` and confirm the original database file is still available before starting a new game.
+- `404 Game ... was not found`: the active store has no game with that ID. With the default `memory` backend, an API restart clears games; start a new game. With `sqlite`, saved games survive restarts when the same database file is used. Check `INK_DEEP_STORAGE` and `INK_DEEP_SQLITE_PATH` and confirm the original database file is still available before starting a new game. A previously valid game can also return `404` after it exceeds `INK_DEEP_GAME_TTL_HOURS` or is evicted by `INK_DEEP_MAX_GAMES`; start a new game.
 
 <!-- /coderabbit-ai-generated:v1 -->
 - CORS or network errors: confirm the API is on port 8000, the UI on 8080, and the origin is in `CORS_ORIGINS`. With Compose, use `http://localhost:8080` and the nginx `/api` proxy rather than calling the API from another origin.

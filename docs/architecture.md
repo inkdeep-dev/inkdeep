@@ -78,6 +78,10 @@ The browser owns presentation and screen navigation. The API owns game state and
 
 Storage defaults to `memory`. Set `INK_DEEP_STORAGE=sqlite` to persist games in `INK_DEEP_SQLITE_PATH` (default `api/inkdeep.db`). SQLite is intended for a single API instance.
 
+Both repositories support bounded retention. `INK_DEEP_GAME_TTL_HOURS` deletes a game whose `updated_at` is older than the window, and `INK_DEEP_MAX_GAMES` evicts the least-recently-updated games beyond the cap. Both default to `0`, which disables the limit and preserves unbounded behavior. Pruning runs on startup and lazily on save: the max-games cap is enforced on every save, while the full TTL sweep is throttled to at most once per interval. Looking up an expired game deletes it from the store and answers `404`, matching the frontend's existing "game is gone" handling. A game whose `Game.mutation_lock` is held is never evicted, so cleanup cannot remove a snapshot or lock out from under an in-flight request. The in-memory backend has nothing to prune at startup because it starts empty.
+
+For a public demo, prefer memory storage with an `INK_DEEP_MAX_GAMES` cap, or SQLite with an `INK_DEEP_GAME_TTL_HOURS` window (for example 24 hours). Either bounds how long free-text player input and generated stories persist. Retention is enforced per process: with multiple workers each process prunes its own cache, and SQLite remains single-instance.
+
 ## Game flow
 
 ```text
@@ -227,7 +231,7 @@ Screens whose layout never changes do not go through the matcher. Landing, setup
 - Behind a platform proxy, start Uvicorn with `--proxy-headers` and set `FORWARDED_ALLOW_IPS` to the proxy address or subnet. If the trust list misses the proxy, every visitor appears as the proxy and shares one budget; if it is too broad, a client can spoof its address. The API image enables proxy headers and trusts only `127.0.0.1` by default.
 - Each game has a configurable turn cap and each action has a configurable maximum length. The API rejects oversized actions with `422`; direct service calls raise `GameStateError`.
 - CORS is configured from `CORS_ORIGINS`; defaults allow the local Vite origins only, and `Retry-After` is exposed to the browser.
-- The API is intended for local or single-instance use. Storage defaults to memory, where a restart loses every game. SQLite persistence can be enabled for restarts but does not add multi-instance locking.
+- The API is intended for local or single-instance use. Storage defaults to memory, where a restart loses every game. SQLite persistence can be enabled for restarts but does not add multi-instance locking. Time-to-live and max-games retention are optional and disabled by default; a public demo should enable one of them so player input and generated stories are not kept indefinitely.
 - Model calls can be slow; the frontend waits up to 120 seconds.
 - The project has backend unit/API tests, web lint/build checks, and a Playwright suite that boots the API with the deterministic fake model plus a second credential-free API instance. The suite covers the play loop and the reroll-limit, stale-option, generation-failure, missing-model, long-text, and mobile viewports in Chromium only.
 
