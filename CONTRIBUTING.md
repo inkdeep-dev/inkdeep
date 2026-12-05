@@ -77,6 +77,25 @@ Reviews prioritize:
 
 Style-only preferences should not block a pull request unless they affect readability or consistency.
 
+## Security
+
+Report suspected vulnerabilities privately as described in [SECURITY.md](SECURITY.md); do not open a public issue. Never commit API keys, `.env` contents, session tokens, personal data, or screenshots that contain them.
+
+### Repository visibility
+
+The repository is intended to be public, including `.opencode/`, `AGENTS.md`, and `docs/`. They document the AI-assisted workflow and are part of the project's visible craftsmanship. Keep them free of secrets, personal data, and internal-only details.
+
+The repository currently stays private on a free plan, which does not offer branch protection, secret scanning, push protection, Dependabot alerts, or CodeQL. When it becomes public, a maintainer must:
+
+- Enable secret scanning and push protection.
+- Enable Dependabot alerts and security updates. `.github/dependabot.yml` covers version updates.
+- Enable CodeQL default setup for Python and TypeScript.
+- Protect `main`: require a pull request, require the CI checks (`api`, `web`, `e2e`, `compose`), and reject force pushes.
+- Protect release tags (`v*`) from deletion and force updates.
+- Keep the default GitHub Actions token read-only.
+
+Run a full-history secret scan before changing repository visibility.
+
 ## Labels
 
 Use the issue templates where possible. Maintainers apply the final labels.

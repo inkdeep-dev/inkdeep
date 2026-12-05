@@ -75,7 +75,7 @@ def test_provider_errors_keep_their_message_without_a_hint() -> None:
 
 
 def test_configuration_hint_never_includes_secret_values(monkeypatch: pytest.MonkeyPatch) -> None:
-    secret = "sk-test-should-never-leak"
+    secret = "not-a-real-key"
     monkeypatch.setenv("OPENAI_API_KEY", secret)
 
     message = str(
