@@ -1,3 +1,4 @@
+import math
 import os
 from dataclasses import dataclass
 from functools import lru_cache
@@ -14,6 +15,9 @@ DEFAULT_CORS_ORIGINS = (
     "http://127.0.0.1:8080",
 )
 DEFAULT_STORAGE = "memory"
+# ``0`` disables each retention limit and preserves unbounded behavior.
+DEFAULT_GAME_TTL_HOURS = 0.0
+DEFAULT_MAX_GAMES = 0
 DEFAULT_MAX_FLOORS = 15
 DEFAULT_MAX_REROLLS = 3
 DEFAULT_SQLITE_PATH = str(Path(__file__).resolve().parents[1] / "inkdeep.db")
@@ -76,6 +80,36 @@ def _env(*names: str, default: str | None = None) -> str | None:
     return default
 
 
+def _env_non_negative_int(name: str, default: int) -> int:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        value = int(raw.strip())
+    except ValueError as exc:
+        raise ValueError(
+            f"{name} must be a non-negative integer, got {raw!r}"
+        ) from exc
+    if value < 0:
+        raise ValueError(f"{name} must be a non-negative integer, got {raw!r}")
+    return value
+
+
+def _env_non_negative_float(name: str, default: float) -> float:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        value = float(raw.strip())
+    except ValueError as exc:
+        raise ValueError(
+            f"{name} must be a non-negative number, got {raw!r}"
+        ) from exc
+    if not math.isfinite(value) or value < 0:
+        raise ValueError(f"{name} must be a non-negative number, got {raw!r}")
+    return value
+
+
 def _env_bool(name: str, default: bool) -> bool:
     raw = os.getenv(name)
     if raw is None or not raw.strip():
@@ -114,6 +148,9 @@ class Settings:
     max_rerolls: int
     storage: str = DEFAULT_STORAGE
     sqlite_path: str = DEFAULT_SQLITE_PATH
+    # Bounded retention for stored games. ``0`` disables each limit.
+    game_ttl_hours: float = DEFAULT_GAME_TTL_HOURS
+    max_games: int = DEFAULT_MAX_GAMES
     gemini_model: str = DEFAULT_GEMINI_MODEL
     rate_limit_enabled: bool = DEFAULT_RATE_LIMIT_ENABLED
     rate_limit_calls_per_minute: int = DEFAULT_RATE_LIMIT_CALLS_PER_MINUTE
@@ -240,6 +277,10 @@ def get_settings() -> Settings:
         storage=storage,
         sqlite_path=_env("INK_DEEP_SQLITE_PATH", default=DEFAULT_SQLITE_PATH)
         or DEFAULT_SQLITE_PATH,
+        game_ttl_hours=_env_non_negative_float(
+            "INK_DEEP_GAME_TTL_HOURS", DEFAULT_GAME_TTL_HOURS
+        ),
+        max_games=_env_non_negative_int("INK_DEEP_MAX_GAMES", DEFAULT_MAX_GAMES),
         rate_limit_enabled=_env_bool(
             "RATE_LIMIT_ENABLED", DEFAULT_RATE_LIMIT_ENABLED
         ),

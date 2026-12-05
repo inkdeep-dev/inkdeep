@@ -227,7 +227,7 @@ def test_cold_repository_is_shared(monkeypatch):
 
     start = Barrier(8)
 
-    def slow_repository():
+    def slow_repository(**_kwargs):
         sleep(0.02)
         return InMemoryRepository()
 
