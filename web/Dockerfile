@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM node:24-alpine AS builder
+FROM node:25-alpine AS builder
 
 RUN npm install --global pnpm@11.12.0
 
