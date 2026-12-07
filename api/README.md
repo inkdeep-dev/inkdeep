@@ -85,6 +85,5 @@ Tests use `FakeModel` from `tests/conftest.py` and never call a real provider. T
 
 ## Notes
 
-- `requirements.txt` is preserved from the source snapshot; its `generativeai` entry is legacy.
 - The `Dockerfile` builds the API image used by the repository `compose.yaml`. It installs from `uv.lock`, runs as the non-root `inkdeep` user, exposes port 8000, and persists SQLite under `/data` when storage is enabled.
 - The repository is in-memory by default and single-process; do not use it as a production service.

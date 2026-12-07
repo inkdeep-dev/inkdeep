@@ -12,4 +12,10 @@ describe("production page metadata", () => {
     expect(html).toContain('<meta property="og:image" content="%SITE_URL%/og-image.png" />');
     expect(html).toContain('<meta name="twitter:image" content="%SITE_URL%/og-image.png" />');
   });
+
+  it("publishes structured data with an absolute site URL", () => {
+    expect(html).toContain('"@type": "WebApplication"');
+    expect(html).toContain('"url": "%SITE_URL%/"');
+    expect(html).toContain('"applicationCategory": "GameApplication"');
+  });
 });

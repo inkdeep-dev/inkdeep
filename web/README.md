@@ -53,14 +53,16 @@ The context owns `gameState` and `currentScreen`. A successful API response repl
 
 ```bash
 pnpm --dir web lint
+pnpm --dir web test
 pnpm --dir web build
+pnpm test:e2e
 ```
 
-There is no browser test suite yet. `build` is the TypeScript/Vite verification step.
+`build` is the TypeScript/Vite verification step. The Playwright suite runs the play loop against the deterministic fake model.
 
 ## Social metadata
 
-`index.html` uses `%SITE_URL%` for the canonical URL and the social image. The build replaces it with `VITE_SITE_URL`, falling back to the GitHub Pages project site (`https://inkdeep-dev.github.io/inkdeep`). Set `VITE_SITE_URL` to the deployed origin when hosting elsewhere, then check that `dist/index.html` contains absolute URLs.
+`index.html` uses `%SITE_URL%` for the canonical URL, structured data, and the social image. The build replaces it with `VITE_SITE_URL`, falling back to the GitHub Pages project site (`https://inkdeep-dev.github.io/inkdeep`), and emits `sitemap.xml` plus `robots.txt` from the same origin. Set `VITE_SITE_URL` to the deployed origin when hosting elsewhere, then check that `dist/index.html` contains absolute URLs.
 
 ## API contract
 
@@ -68,4 +70,4 @@ Keep `src/types/game.ts` aligned with `../api/api/schemas.py` and `../docs/archi
 
 ## Notes
 
-The frontend was originally generated from a Lovable/shadcn template. Unused UI primitives may remain; avoid adding a second component system or a new state library.
+The UI primitives under `src/components/ui/` are the only component system; avoid adding a second one or a new state library.

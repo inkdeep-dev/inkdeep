@@ -15,6 +15,30 @@ function siteMetadataPlugin(env: Record<string, string>): Plugin {
       order: "pre",
       handler: html => html.replaceAll("%SITE_URL%", siteUrl),
     },
+    generateBundle() {
+      // The sitemap and robots file share the same resolved origin as the
+      // page metadata, so a custom deployment domain stays consistent.
+      this.emitFile({
+        type: "asset",
+        fileName: "sitemap.xml",
+        source: [
+          '<?xml version="1.0" encoding="UTF-8"?>',
+          '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+          "  <url>",
+          `    <loc>${siteUrl}/</loc>`,
+          "  </url>",
+          "</urlset>",
+          "",
+        ].join("\n"),
+      });
+      this.emitFile({
+        type: "asset",
+        fileName: "robots.txt",
+        source: ["User-agent: *", "Allow: /", "", `Sitemap: ${siteUrl}/sitemap.xml`, ""].join(
+          "\n"
+        ),
+      });
+    },
   };
 }
 
