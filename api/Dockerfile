@@ -2,7 +2,7 @@
 
 FROM ghcr.io/astral-sh/uv:0.13.13 AS uv
 
-FROM python:3.12-slim-bookworm AS builder
+FROM python:3.15-slim-bookworm AS builder
 
 COPY --from=uv /uv /uvx /bin/
 
@@ -22,7 +22,7 @@ COPY game ./game
 
 RUN uv sync --frozen --no-dev
 
-FROM python:3.12-slim-bookworm AS runtime
+FROM python:3.15-slim-bookworm AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
