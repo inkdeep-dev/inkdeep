@@ -15,7 +15,7 @@ COPY web ./web
 
 RUN pnpm --dir web build
 
-FROM nginx:1.27-alpine AS runtime
+FROM nginx:1.31-alpine AS runtime
 
 COPY web/nginx.conf /etc/nginx/conf.d/default.conf
 COPY web/docker-entrypoint.d/40-inkdeep-resolver.sh /docker-entrypoint.d/40-inkdeep-resolver.sh
