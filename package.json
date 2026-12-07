@@ -1,7 +1,7 @@
 {
   "name": "inkdeep",
   "private": true,
-  "packageManager": "pnpm@11.12.0",
+  "packageManager": "pnpm@11.29.0",
   "scripts": {
     "dev": "pnpm --dir web dev",
     "build": "pnpm --dir web build",

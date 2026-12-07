@@ -4,7 +4,7 @@
 
 - Python 3.11 or 3.12.
 - [uv](https://docs.astral.sh/uv/) 0.13.7 or compatible.
-- Node.js 24 and [pnpm](https://pnpm.io/) 11.12.0. The repository pins pnpm in `package.json`.
+- Node.js 24 and [pnpm](https://pnpm.io/) 11.29.0. The repository pins pnpm in `package.json`.
 - A model provider key (`OPENAI_API_KEY` or `GOOGLE_API_KEY`) for real play, or `INK_DEEP_MODEL=fake` for deterministic local development without credentials.
 
 No system-level installs are required. Install tools for your user and avoid `sudo`.
