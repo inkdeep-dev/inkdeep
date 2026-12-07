@@ -2,7 +2,7 @@
 
 FROM node:24-alpine AS builder
 
-RUN npm install --global pnpm@11.12.0
+RUN npm install --global pnpm@11.29.0
 
 WORKDIR /app
 
