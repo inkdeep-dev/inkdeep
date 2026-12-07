@@ -15,6 +15,8 @@ updates:
     groups:
       npm:
         patterns: ["*"]
+        # Keep major bumps out of the group so each can be migrated and verified on its own.
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: uv
     directory: /api
@@ -28,6 +30,11 @@ updates:
     directory: /api
     schedule:
       interval: weekly
+    ignore:
+      # The API supports Python 3.11-3.12 only (see requires-python in api/pyproject.toml);
+      # a newer base image makes uv install a private interpreter the runtime stage lacks.
+      - dependency-name: python
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker
     directory: /web
