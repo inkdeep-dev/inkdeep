@@ -56,6 +56,9 @@ export interface GameTheme {
   /** Fill and track of the slim floor-progress bar. */
   progressFill: string;
   progressTrack: string;
+  /** Landing demo vigil: the wax of a candle and its flame. */
+  vigilWax: string;
+  vigilFlame: string;
   /** Popup surface for autocomplete suggestions. */
   popup: string;
   /** Keyboard-active row inside a popup. */
@@ -138,6 +141,10 @@ const FANTASY_THEME: GameTheme = {
     'focus-visible:text-[#c9a86a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c9a86a] focus-visible:ring-offset-0',
   progressFill: 'bg-[#c9a86a]/70',
   progressTrack: 'bg-white/[0.1]',
+  vigilWax:
+    'bg-[linear-gradient(to_bottom,rgba(238,215,175,0.54),rgba(150,116,64,0.24))]',
+  vigilFlame:
+    'bg-[radial-gradient(ellipse_at_50%_78%,#fff3d6,#e0c48e_38%,#c9a86a_72%,rgba(201,168,106,0)_100%)]',
   popup: 'border-white/10 bg-[#191417] text-[#f1e9dc]',
   popupActive: 'bg-[#c9a86a]/10 text-[#f1e9dc]',
   spinner: 'border border-[#c9a86a]/20 border-t-[#c9a86a]/70',
@@ -212,6 +219,9 @@ const FUN_THEME: GameTheme = {
     'focus-visible:text-[#8a5a12] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8a5a12] focus-visible:ring-offset-0',
   progressFill: 'bg-[#8a5a12]/65',
   progressTrack: 'bg-black/[0.1]',
+  vigilWax: 'bg-[#3b342c]/25',
+  vigilFlame:
+    'bg-[radial-gradient(ellipse_at_50%_75%,#c98b2a,#8a5a12_62%,transparent_100%)]',
   popup: 'border-black/10 bg-[#fffdf8] text-[#3b342c]',
   popupActive: 'bg-[#8a5a12]/10 text-[#3b342c]',
   spinner: 'border-2 border-[#8a5a12]/25 border-t-[#8a5a12]',

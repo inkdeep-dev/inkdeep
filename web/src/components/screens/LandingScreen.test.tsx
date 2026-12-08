@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LandingScreen } from './LandingScreen';
@@ -70,38 +70,107 @@ const renderScreen = (overrides: Partial<GameContextType> = {}) => {
   return render(<LandingScreen />);
 };
 
-describe('LandingScreen budget', () => {
+describe('LandingScreen demo vigil', () => {
   beforeEach(() => {
     context.game = null;
     getBudget.mockReset();
   });
 
-  it('shows the shared calls left today', async () => {
-    getBudget.mockResolvedValue(budget());
+  it('burns a candle per eighth of the token pool and states the share', async () => {
+    getBudget.mockResolvedValue(budget({ tokens: tokenBudget() }));
 
     renderScreen();
 
-    expect(await screen.findByTestId('budget-indicator')).toHaveTextContent(
-      '3 demo calls left today'
+    expect(await screen.findByTestId('vigil-statement')).toHaveTextContent(
+      "Today's shared token pool is 99% full — about 3 more runs."
     );
-    expect(screen.getByTestId('budget-note')).toHaveTextContent(
-      'Shared installation budget; resets at midnight UTC.'
+    expect(screen.getByTestId('vigil-candles')).toHaveAttribute('data-lit', '8');
+    expect(screen.getByTestId('vigil-status')).toHaveTextContent(
+      'Refills at midnight UTC.'
     );
     expect(getBudget).toHaveBeenCalledTimes(1);
   });
 
-  it('shows an empty gauge when no shared budget is configured', async () => {
-    getBudget.mockResolvedValue(budget({ enabled: false, remaining: null }));
+  it('makes the last fifth unmistakable', async () => {
+    getBudget.mockResolvedValue(
+      budget({
+        tokens: tokenBudget({ used: 180_000, remaining: 20_000, estimatedRuns: 1 }),
+      })
+    );
 
     renderScreen();
 
-    expect(await screen.findByTestId('lantern-gauge')).toBeInTheDocument();
-    expect(screen.getByTestId('budget-indicator')).toHaveTextContent(
-      'No shared demo budget is configured on this server.'
+    expect(await screen.findByTestId('vigil-statement')).toHaveTextContent(
+      "Today's shared token pool is 10% full — about 1 more run."
     );
+    expect(screen.getByTestId('vigil-candles')).toHaveAttribute('data-lit', '1');
   });
 
-  it('uses the provider quota when it is lower than the server budget', async () => {
+  it('keeps one candle for a remainder that rounds below one percent', async () => {
+    getBudget.mockResolvedValue(
+      budget({
+        tokens: tokenBudget({ used: 199_999, remaining: 1, estimatedRuns: 0 }),
+      })
+    );
+
+    renderScreen();
+
+    expect(await screen.findByTestId('vigil-statement')).toHaveTextContent(
+      "<1% of today's shared token pool is left — not enough left for a full run."
+    );
+    expect(screen.getByTestId('vigil-candles')).toHaveAttribute('data-lit', '1');
+  });
+
+  it('drops the run clause when the server gives no estimate', async () => {
+    getBudget.mockResolvedValue(
+      budget({
+        tokens: tokenBudget({
+          used: 76_000,
+          remaining: 124_000,
+          estimatedRuns: null,
+        }),
+      })
+    );
+
+    renderScreen();
+
+    expect(await screen.findByTestId('vigil-statement')).toHaveTextContent(
+      "Today's shared token pool is 62% full."
+    );
+    expect(screen.getByTestId('vigil-candles')).toHaveAttribute('data-lit', '5');
+  });
+
+  it('puts every candle out when the pool is spent and opens the key picker', async () => {
+    getBudget.mockResolvedValue(
+      budget({
+        tokens: tokenBudget({ used: 200_000, remaining: 0, estimatedRuns: 0 }),
+      })
+    );
+
+    renderScreen();
+
+    expect(await screen.findByTestId('vigil-statement')).toHaveTextContent(
+      "Today's token pool is spent. The candles relight at midnight."
+    );
+    expect(screen.getByTestId('vigil-candles')).toHaveAttribute('data-lit', '0');
+    expect(await screen.findByTestId('byok-exhausted-note')).toHaveTextContent(
+      'Use your own key to keep playing.'
+    );
+    expect(screen.getByLabelText('OpenAI key')).toBeInTheDocument();
+  });
+
+  it('states the call budget when the server does not meter tokens', async () => {
+    getBudget.mockResolvedValue(budget());
+
+    renderScreen();
+
+    expect(await screen.findByTestId('vigil-statement')).toHaveTextContent(
+      '3 of 5 demo calls are left today.'
+    );
+    expect(screen.getByTestId('vigil-candles')).toHaveAttribute('data-lit', '5');
+  });
+
+  it('describes the lower provider quota and drops the midnight line', async () => {
     getBudget.mockResolvedValue(
       budget({
         source: 'both',
@@ -118,130 +187,75 @@ describe('LandingScreen budget', () => {
 
     renderScreen();
 
-    expect(await screen.findByTestId('budget-indicator')).toHaveTextContent(
-      '2 demo calls left today'
+    const status = await screen.findByTestId('vigil-status');
+    expect(status).toHaveTextContent('2 of 5 demo calls are left today.');
+    expect(status).toHaveTextContent(
+      "The model provider's shared quota is lower right now."
     );
-    expect(screen.getByTestId('budget-note')).toHaveTextContent(
-      "The model provider's shared, org-wide quota is lower right now."
-    );
+    expect(status).not.toHaveTextContent('midnight');
   });
 
-  it('says so when no free calls are left and closes the free gauge', async () => {
-    getBudget.mockResolvedValue(budget({ used: 5, remaining: 0 }));
+  it('names a missing shared budget without inventing a share', async () => {
+    getBudget.mockResolvedValue(budget({ enabled: false, remaining: null }));
 
     renderScreen();
 
-    expect(await screen.findByTestId('free-provider-status')).toHaveTextContent(
-      'No demo calls left today'
+    expect(await screen.findByTestId('vigil-statement')).toHaveTextContent(
+      'No shared demo budget is kept on this server.'
     );
-    expect(await screen.findByLabelText('OpenAI key')).toBeInTheDocument();
-    expect(screen.queryByTestId('lantern-budget')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('vigil-candles')).not.toBeInTheDocument();
+    expect(screen.getByTestId('vigil-status')).toHaveTextContent(
+      'Use your own key below.'
+    );
   });
 
-  it('shows the lantern for the token budget', async () => {
+  it('renders nothing after a failed request and still lets the player enter', async () => {
+    getBudget.mockRejectedValue(new Error('offline'));
+
+    const setCurrentScreen = vi.fn();
+    renderScreen({ setCurrentScreen });
+
+    await screen.findByText('Enter the dungeon');
+    await waitFor(() =>
+      expect(screen.queryByTestId('demo-vigil')).not.toBeInTheDocument()
+    );
+
+    screen.getByRole('button', { name: 'Enter the dungeon' }).click();
+    expect(setCurrentScreen).toHaveBeenCalledWith('setup');
+  });
+
+  it('scopes the demo status to the shared key', async () => {
     getBudget.mockResolvedValue(budget({ tokens: tokenBudget() }));
 
     renderScreen();
+    expect(await screen.findByTestId('vigil-statement')).toBeInTheDocument();
 
-    const lantern = await screen.findByTestId('lantern-budget');
-    expect(lantern).toHaveTextContent(
-      'The lantern has oil for about 3 more runs.'
-    );
-    expect(screen.getByTestId('lantern-note')).toHaveTextContent(
-      'Shared demo fuel; resets at midnight UTC.'
-    );
-    const gauge = screen.getByTestId('lantern-gauge');
-    expect(gauge).toHaveAttribute('aria-valuemin', '0');
-    expect(gauge).toHaveAttribute('aria-valuemax', '200000');
-    expect(gauge).toHaveAttribute('aria-valuenow', '198000');
-    expect(screen.queryByTestId('budget-indicator')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Your own key/ }));
+    expect(screen.queryByTestId('demo-vigil')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Free demo key/ }));
+    expect(screen.getByTestId('demo-vigil')).toBeInTheDocument();
   });
 
-  it('gives the lantern a low-fuel voice', async () => {
-    getBudget.mockResolvedValue(
-      budget({
-        tokens: tokenBudget({ used: 190_000, remaining: 10_000, estimatedRuns: 0 }),
-      })
-    );
-
-    renderScreen();
-
-    expect(await screen.findByTestId('lantern-copy')).toHaveTextContent(
-      'The lantern is guttering — not enough oil for another full run.'
-    );
-  });
-
-  it('says the lantern is out at zero tokens', async () => {
-    getBudget.mockResolvedValue(
-      budget({
-        tokens: tokenBudget({ used: 200_000, remaining: 0, estimatedRuns: 0 }),
-      })
-    );
-
-    renderScreen();
-
-    expect(await screen.findByTestId('free-provider-status')).toHaveTextContent(
-      'No demo fuel left today'
-    );
-    expect(await screen.findByLabelText('OpenAI key')).toBeInTheDocument();
-    expect(screen.queryByTestId('lantern-budget')).not.toBeInTheDocument();
-  });
-
-  it('falls back to the percentage when there is no run estimate', async () => {
-    getBudget.mockResolvedValue(
-      budget({
-        tokens: tokenBudget({
-          used: 76_000,
-          remaining: 124_000,
-          estimatedRuns: null,
-        }),
-      })
-    );
-
-    renderScreen();
-
-    expect(await screen.findByTestId('lantern-copy')).toHaveTextContent(
-      "The lantern is at 62% of today's fuel."
-    );
-  });
-
-  it('hides the indicator when the budget request fails', async () => {
-    getBudget.mockRejectedValue(new Error('offline'));
-
-    renderScreen();
-
-    await screen.findByText('Enter the dungeon');
-    expect(screen.queryByTestId('budget-indicator')).not.toBeInTheDocument();
-  });
-
-  it('refreshes after a rate limit', async () => {
+  it('keeps one polite live region and refreshes it after a rate limit', async () => {
     getBudget.mockResolvedValue(budget());
+
     const { rerender } = renderScreen();
-    await screen.findByTestId('budget-indicator');
+    await screen.findByTestId('vigil-status');
+
+    const status = screen.getByTestId('vigil-status');
+    expect(status).toHaveAttribute('aria-live', 'polite');
+    expect(status).toHaveAttribute('aria-atomic', 'true');
+    expect(screen.getAllByRole('status')).toHaveLength(1);
 
     getBudget.mockResolvedValue(budget({ used: 4, remaining: 1 }));
     context.game = makeContext({ rateLimitedUntil: Date.now() + 1_000 });
     rerender(<LandingScreen />);
 
-    expect(await screen.findByTestId('budget-indicator')).toHaveTextContent(
-      '1 demo call left today'
+    expect(await screen.findByTestId('vigil-statement')).toHaveTextContent(
+      '1 of 5 demo calls are left today.'
     );
+    expect(screen.getByTestId('vigil-status')).toBe(status);
     expect(getBudget).toHaveBeenCalledTimes(2);
-  });
-
-  it('offers a personal key when the shared token budget is spent', async () => {
-    getBudget.mockResolvedValue(
-      budget({ tokens: tokenBudget({ remaining: 0, estimatedRuns: 0 }) })
-    );
-
-    renderScreen();
-
-    expect(await screen.findByTestId('byok-exhausted-note')).toHaveTextContent(
-      'no fuel left today'
-    );
-    expect(screen.getByTestId('byok-disclosure')).toHaveTextContent(
-      'It is not stored.'
-    );
-    expect(screen.getByLabelText('OpenAI key')).toBeInTheDocument();
   });
 });

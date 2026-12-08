@@ -17,7 +17,7 @@ export const SetupScreen: React.FC = () => {
   const { startGame, gameMode, setGameMode, rateLimitedUntil } = useGame();
   const [heroName, setHeroName] = useState(DEFAULT_HERO_NAME);
   const [now, setNow] = useState(() => Date.now());
-  const budget = useSharedBudget(rateLimitedUntil);
+  const { budget } = useSharedBudget(rateLimitedUntil);
 
   const rateLimitSeconds = typeof rateLimitedUntil === 'number'
     ? Math.max(0, Math.ceil((rateLimitedUntil - now) / 1000))

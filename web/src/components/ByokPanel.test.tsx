@@ -75,9 +75,8 @@ describe('ByokPanel', () => {
       'false'
     );
     expect(screen.queryByLabelText('OpenAI key')).not.toBeInTheDocument();
-    expect(screen.getByTestId('byok-disclosure')).toHaveTextContent(
-      'Your key is sent to the Inkdeep API and forwarded to the provider. It is not stored.'
-    );
+    // The disclosure describes a personal key, so the demo tab must not show it.
+    expect(screen.queryByTestId('byok-disclosure')).not.toBeInTheDocument();
   });
 
   it('shows the shared key remaining resources', () => {
@@ -87,10 +86,6 @@ describe('ByokPanel', () => {
 
     expect(screen.getByTestId('free-provider-status')).toHaveTextContent(
       '8 demo calls left'
-    );
-    expect(screen.getByTestId('lantern-gauge')).toHaveAttribute(
-      'aria-valuenow',
-      '8'
     );
   });
 
@@ -113,7 +108,7 @@ describe('ByokPanel', () => {
     );
 
     expect(screen.getByTestId('free-provider-status')).toHaveTextContent(
-      '30000 of 50000 tokens left'
+      '30,000 of 50,000 tokens left'
     );
   });
 
@@ -136,7 +131,7 @@ describe('ByokPanel', () => {
     );
 
     expect(screen.getByTestId('free-provider-status')).toHaveTextContent(
-      'No demo fuel left today'
+      'No demo tokens left today'
     );
   });
 
@@ -149,6 +144,9 @@ describe('ByokPanel', () => {
     expect(screen.getByRole('button', { name: /your own key/i })).toHaveAttribute(
       'aria-pressed',
       'true'
+    );
+    expect(screen.getByTestId('byok-disclosure')).toHaveTextContent(
+      'Your key is sent to the Inkdeep API and forwarded to the provider. It is not stored.'
     );
   });
 
@@ -205,12 +203,13 @@ describe('ByokPanel', () => {
     expect(screen.queryByDisplayValue('synthetic-value')).not.toBeInTheDocument();
   });
 
-  it('hides the free gauge when a personal key is selected', () => {
+  it('leaves the fuel statement to the landing page in personal-key mode', () => {
     const game = makeContext();
     context.game = game;
     render(<ByokPanel theme={theme} budget={budget()} defaultOpen />);
 
-    expect(screen.queryByTestId('lantern-budget')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('demo-vigil')).not.toBeInTheDocument();
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
     expect(screen.getByLabelText('OpenAI key')).toBeInTheDocument();
   });
 

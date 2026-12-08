@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useGame } from '../../contexts/GameContext';
 import { StaticScreenBackground } from '../StaticScreenBackground';
 import { RepoLink } from '../RepoLink';
-import { ByokPanel } from '../ByokPanel';
+import { ByokPanel, type ProviderMode } from '../ByokPanel';
+import { DemoVigil } from '../DemoVigil';
 import { useSharedBudget } from '../../hooks/useSharedBudget';
 import { gameTheme } from '../../theme/gameTheme';
 
@@ -13,14 +14,22 @@ import { gameTheme } from '../../theme/gameTheme';
  * identity in both modes; only the committed art changes behind it.
  */
 export const LandingScreen: React.FC = () => {
-  const { gameMode, rateLimitedUntil, setCurrentScreen } = useGame();
-  const budget = useSharedBudget(rateLimitedUntil);
+  const { gameMode, rateLimitedUntil, byok, setCurrentScreen } = useGame();
+  const budgetRead = useSharedBudget(rateLimitedUntil);
+  const { budget } = budgetRead;
+  const [providerMode, setProviderMode] = useState<ProviderMode>('free');
   const classes = gameTheme('fantasy');
 
   const exhausted = Boolean(
     (budget?.tokens.enabled && budget.tokens.remaining === 0) ||
       (!budget?.tokens.enabled && budget?.enabled && budget.remaining === 0)
   );
+
+  // The shared pool is the demo key's business. A player on their own key does
+  // not draw on it, and a spent pool stays visible because that is why the
+  // personal-key form opened.
+  const showDemoStatus =
+    !byok && (providerMode === 'free' || exhausted);
 
   return (
     <div
@@ -64,12 +73,16 @@ export const LandingScreen: React.FC = () => {
           </Button>
         </div>
 
+        {showDemoStatus && (
+          <DemoVigil read={budgetRead} theme={classes} className="mx-auto max-w-md" />
+        )}
+
         {exhausted && (
           <p
             data-testid="byok-exhausted-note"
             className={`text-[11px] leading-relaxed ${classes.muted}`}
           >
-            The demo has no fuel left today. Use your own key to keep playing.
+            Use your own key to keep playing.
           </p>
         )}
 
@@ -77,6 +90,7 @@ export const LandingScreen: React.FC = () => {
           theme={classes}
           budget={budget}
           defaultOpen={exhausted}
+          onModeChange={setProviderMode}
           className="mx-auto max-w-xl"
         />
 

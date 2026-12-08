@@ -8,7 +8,7 @@ The enforceable companion to the visual language in [Vision](vision.md). It cove
 - When a surface needs a role that has no token, add a named token to `GameTheme` and both mode objects. Do not scatter new hex values through components.
 - Literal colours belong in `gameTheme.ts`, the `tailwind.config.ts` backgrounds, and the screen scrims. Everywhere else uses a token.
 - `LandingScreen` intentionally calls `gameTheme('fantasy')` in both modes, so the landing page stays dark. Do not make it mode-aware.
-- Common roles: `bg`, `sans`/`display`, `text`/`muted`/`modifier`, `accent`/`rule`, `panel`/`card`, `hud`/`hudControl`, `action`, `cta`/`secondary`/`selected`/`reroll`/`field`, `narrative`/`meta`, `link`, `progressFill`/`progressTrack`, and `notice`/`success`/`setback`/`error`/`damage`/`critical`.
+- Common roles: `bg`, `sans`/`display`, `text`/`muted`/`modifier`, `accent`/`rule`, `panel`/`card`, `hud`/`hudControl`, `action`, `cta`/`secondary`/`selected`/`reroll`/`field`, `narrative`/`meta`, `link`, `progressFill`/`progressTrack`, `vigilWax`/`vigilFlame`, and `notice`/`success`/`setback`/`error`/`damage`/`critical`.
 
 ## Palette
 
@@ -38,6 +38,7 @@ The enforceable companion to the visual language in [Vision](vision.md). It cove
 - The HUD row spans all three columns and repeats the same track at `lg`, so the status bar, hero panels, and Flair rail line up. The HUD segments are `flex-1`; Start Over sits at the end of the right track.
 - The hero sidebar is `lg:col-start-1 lg:row-start-2 lg:sticky lg:top-4`; the main column is `lg:col-start-2 lg:row-start-2`; the Flair rail is `lg:col-start-3 lg:row-start-2 lg:sticky lg:top-4`. Below `lg` the reading order is DOM order: hero, encounter, Flair.
 - Panels use `rounded-sm` plus `classes.panel`. Do not introduce new shadow or elevation stacks for a single surface.
+- The landing demo status is a shelf of candles under the primary CTA: one candle burns per eighth of the remaining share, so the count and the stated share always describe the same quantity. The shelf is `aria-hidden`; the italic serif sentence below it is the only thing announced, once, through a single `role="status"` region. It describes the shared key, so it hides while the player is on their own key — but stays visible when the pool is spent, because that is why the personal-key form opened. The provider panel keeps the exact figures in the free option’s subtitle.
 - No horizontal overflow at 390px. Grid children that hold long text need `min-w-0`, and hero text uses `break-words [overflow-wrap:anywhere]`.
 
 ## Accessibility
