@@ -10,9 +10,7 @@
 
 Inkdeep is a solo text adventure with an LLM as the dungeon master. Name a hero, pick a classic
 archetype, and descend a fixed fifteen-floor dungeon. You can take a suggested action or type
-whatever you want to try, and the dungeon writes the encounters, outcomes, and ending around it.
-
-No account, no preparation, and no two runs end the same way.
+whatever you want to try, and the dungeon writes the encounters, evaluates outcomes based on your actions, generates random items and loot, all while keeping your adventure coherent and fun. 
 
 ## How a run works
 
