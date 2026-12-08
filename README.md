@@ -16,17 +16,13 @@ whatever you want to try, and the dungeon writes the encounters, evaluates outco
 
 1. Pick **Fantasy** or **Fun** mode and name your hero.
 2. Choose one of three classic archetypes, each with its own ability scores.
-3. Resolve encounters with a suggested action or your own words. The dice decide the result, and a
-   failed check can be rerolled a limited number of times; the new result stands.
-4. Collect loot, spend coins, build Flair, and read the generated epilogue on the final floor.
-
-Fantasy plays the dungeon straight. Fun turns the same dungeon into an office.
+3. Resolve encounters with a suggested action or your own words. A dice roll in the background combined with the dungeon masters evaluation of your action decides the outcome.
+4. Collect loot, spend coins, build Flair (you earn by creative actions), and reach the stories outcome for an epilogue on the final floor.
 
 ## Run it locally
 
 You need Python 3.11 or 3.12 with [uv](https://docs.astral.sh/uv/), Node.js 24 with
-[pnpm](https://pnpm.io/), and either an `OPENAI_API_KEY`/`GOOGLE_API_KEY` or the built-in fake
-model.
+[pnpm](https://pnpm.io/), and either an `OPENAI_API_KEY`/`GOOGLE_API_KEY` or a local LLM deployment.
 
 ```bash
 cd api
