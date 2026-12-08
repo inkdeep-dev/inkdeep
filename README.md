@@ -1,4 +1,9 @@
-# Inkdeep
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.webp">
+    <img src="docs/assets/banner-light.webp" alt="Inkdeep: a hooded adventurer on a candlelit dungeon stair, with the Inkdeep wordmark in gold lettering" width="880">
+  </picture>
+</p>
 
 [![CI](https://github.com/inkdeep-dev/inkdeep/actions/workflows/ci.yml/badge.svg)](https://github.com/inkdeep-dev/inkdeep/actions/workflows/ci.yml)
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL_v3-blue.svg)](LICENSE)
