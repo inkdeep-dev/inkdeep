@@ -14,8 +14,6 @@ whatever you want to try, and the dungeon writes the encounters, outcomes, and e
 
 No account, no preparation, and no two runs end the same way.
 
-![Inkdeep adventure screen: the hero offers a sandwich to a pack of rats, and the dungeon master reacts](docs/screenshots/adventure.webp)
-
 ## How a run works
 
 1. Pick **Fantasy** or **Fun** mode and name your hero.
@@ -72,6 +70,7 @@ with `docker compose down -v`.
 | Landing | Choose your hero |
 | --- | --- |
 | ![Inkdeep landing screen with the gold gate mark](docs/screenshots/landing.webp) | ![Inkdeep hero selection screen with three classic archetypes](docs/screenshots/character.webp) |
+| ![Inkdeep adventure screen: the hero offers a sandwich to a pack of rats, and the dungeon master reacts](docs/screenshots/adventure.webp) | ![Inkdeep journey's end screen with the generated epilogue and a summary of the run](docs/screenshots/epilogue.webp) |
 
 ## Working on it
 
