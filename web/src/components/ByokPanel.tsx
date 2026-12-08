@@ -3,7 +3,6 @@ import { KeyRound } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { LanternBudget } from './LanternBudget';
 import { useGame } from '../contexts/GameContext';
 import type { GameTheme } from '../theme/gameTheme';
 import type { Budget, ByokSettings, ProviderId } from '../types/game';
@@ -14,7 +13,8 @@ const PROVIDERS: { id: ProviderId; label: string; defaultModel: string }[] = [
   { id: 'gemini', label: 'Google Gemini', defaultModel: 'gemini-2.5-flash-lite' },
 ];
 
-type Mode = 'free' | 'own';
+/** Which provider the player has chosen. */
+export type ProviderMode = 'free' | 'own';
 
 function providerLabel(provider: ProviderId): string {
   return PROVIDERS.find((entry) => entry.id === provider)?.label ?? provider;
@@ -24,7 +24,7 @@ function providerDefaults(provider: ProviderId) {
   return PROVIDERS.find((entry) => entry.id === provider) ?? PROVIDERS[0];
 }
 
-/** The shared demo key's remaining fuel, in the same units as the lantern. */
+/** The shared demo key's remaining resources, as exact figures for the tab. */
 function freeBudgetStatus(budget?: Budget | null): {
   text: string;
   exhausted: boolean;
@@ -32,10 +32,10 @@ function freeBudgetStatus(budget?: Budget | null): {
   const tokens = budget?.tokens;
   if (tokens?.enabled && tokens.limit > 0 && tokens.remaining !== null) {
     if (tokens.remaining <= 0) {
-      return { text: 'No demo fuel left today', exhausted: true };
+      return { text: 'No demo tokens left today', exhausted: true };
     }
     return {
-      text: `${tokens.remaining} of ${tokens.limit} tokens left`,
+      text: `${tokens.remaining.toLocaleString('en-US')} of ${tokens.limit.toLocaleString('en-US')} tokens left`,
       exhausted: false,
     };
   }
@@ -54,68 +54,14 @@ function freeBudgetStatus(budget?: Budget | null): {
   return { text: 'Shared, limited daily budget', exhausted: false };
 }
 
-/**
- * The free provider's remaining resources, rendered with the shared lantern.
- *
- * Token budgets use the lantern's fuel copy. Call budgets use the same gauge
- * in call units. When the server has no shared budget, the lantern stays empty
- * and names that state instead of hiding the resource line.
- */
-function demoBudgetGauge(
-  budget: Budget | null,
-  theme: GameTheme
-): React.ReactNode {
-  if (!budget) return null;
-
-  const tokens = budget.tokens;
-  if (tokens.enabled && tokens.limit > 0 && tokens.remaining !== null) {
-    return <LanternBudget tokens={tokens} theme={theme} className="mt-3" />;
-  }
-
-  const showCalls = budget.enabled && budget.remaining !== null;
-  if (!showCalls) {
-    return (
-      <LanternBudget
-        calls={{ limit: 1, remaining: 0, unavailable: true }}
-        theme={theme}
-        className="mt-3"
-      />
-    );
-  }
-
-  const remaining = budget.remaining ?? 0;
-  const limit =
-    budget.limit > 0
-      ? budget.limit
-      : budget.provider?.limitRequests ?? Math.max(remaining, 1);
-  const serverRemaining =
-    budget.limit > 0 ? Math.max(0, budget.limit - budget.used) : null;
-  const providerRemaining = budget.provider?.remainingRequests ?? null;
-  const providerBinding =
-    providerRemaining !== null &&
-    (serverRemaining === null || providerRemaining < serverRemaining);
-  const note =
-    providerBinding && serverRemaining === null
-      ? "The model provider's shared, org-wide quota."
-      : providerBinding
-        ? "The model provider's shared, org-wide quota is lower right now."
-        : undefined;
-
-  return (
-    <LanternBudget
-      calls={{ limit, remaining, note }}
-      theme={theme}
-      className="mt-3"
-    />
-  );
-}
-
 interface ByokPanelProps {
   theme: GameTheme;
   /** Shared demo budget, shown as the free provider's remaining resources. */
   budget?: Budget | null;
   /** Start on the personal-key form, for example when the demo is spent. */
   defaultOpen?: boolean;
+  /** Reports the chosen provider so the landing page can scope the demo status. */
+  onModeChange?: (mode: ProviderMode) => void;
   className?: string;
 }
 
@@ -130,10 +76,11 @@ export const ByokPanel: React.FC<ByokPanelProps> = ({
   theme,
   budget = null,
   defaultOpen = false,
+  onModeChange,
   className = '',
 }) => {
   const { byok, byokRemembered, setByok, setByokRemembered, forgetByok } = useGame();
-  const [mode, setMode] = useState<Mode>(() =>
+  const [mode, setMode] = useState<ProviderMode>(() =>
     defaultOpen || byok ? 'own' : 'free'
   );
   const [userSelected, setUserSelected] = useState(false);
@@ -150,6 +97,12 @@ export const ByokPanel: React.FC<ByokPanelProps> = ({
     // personal-key form then, unless the player already chose a mode.
     if (defaultOpen && !userSelected) setMode('own');
   }, [defaultOpen, userSelected]);
+
+  useEffect(() => {
+    // The demo budget only applies to the shared key, so the landing page
+    // needs to know which provider is chosen.
+    onModeChange?.(mode);
+  }, [mode, onModeChange]);
 
   useEffect(() => {
     if (!byok) return;
@@ -236,119 +189,119 @@ export const ByokPanel: React.FC<ByokPanelProps> = ({
         </button>
       </div>
 
-      {mode === 'free' && demoBudgetGauge(budget, theme)}
-
       {mode === 'free' ? (
         <p className={`mt-3 text-[11px] leading-relaxed ${theme.muted}`}>
           The shared demo key is used for this adventure. It has a limited daily
           budget, and the server stops new calls when it runs out.
         </p>
       ) : (
-        <form id="byok-form" onSubmit={handleSubmit} className="mt-3 space-y-3">
-          <div className="space-y-1.5">
-            <label
-              htmlFor="byok-provider"
-              className={`text-[10px] font-medium uppercase tracking-[0.2em] ${theme.muted}`}
-            >
-              Provider
-            </label>
-            <select
-              id="byok-provider"
-              value={provider}
-              onChange={(event) => setProvider(event.target.value as ProviderId)}
-              className={`h-10 w-full rounded-sm border-2 px-3 text-sm focus:outline-none focus:ring-2 ${theme.field}`}
-            >
-              {PROVIDERS.map((entry) => (
-                <option key={entry.id} value={entry.id}>
-                  {entry.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="space-y-1.5">
-            <label
-              htmlFor="byok-key"
-              className={`text-[10px] font-medium uppercase tracking-[0.2em] ${theme.muted}`}
-            >
-              {defaults.label} key
-            </label>
-            <Input
-              id="byok-key"
-              type="password"
-              autoComplete="off"
-              spellCheck={false}
-              value={supplied}
-              onChange={(event) => setSupplied(event.target.value)}
-              placeholder={`Paste your ${defaults.label} key`}
-              className={`h-10 rounded-sm border-2 focus:ring-2 ${theme.field}`}
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label
-              htmlFor="byok-model"
-              className={`text-[10px] font-medium uppercase tracking-[0.2em] ${theme.muted}`}
-            >
-              Model (optional)
-            </label>
-            <Input
-              id="byok-model"
-              type="text"
-              autoComplete="off"
-              spellCheck={false}
-              value={model}
-              onChange={(event) => setModel(event.target.value)}
-              placeholder={`Default: ${defaults.defaultModel}`}
-              className={`h-10 rounded-sm border-2 focus:ring-2 ${theme.field}`}
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label className={`flex items-start gap-2 text-[11px] leading-relaxed ${theme.muted}`}>
-              <input
-                type="checkbox"
-                checked={byokRemembered}
-                onChange={(event) => setByokRemembered(event.target.checked)}
-                className="mt-0.5 h-3.5 w-3.5 accent-current"
-              />
-              <span>
-                Remember in this tab
-                {byokRemembered
-                  ? ' — saved in this tab\'s session storage until you close it.'
-                  : ''}
-              </span>
-            </label>
-          </div>
-
-          <div className="flex gap-2">
-            <Button
-              type="submit"
-              disabled={!canSubmit}
-              className={`h-9 rounded-sm border bg-transparent px-4 text-[10px] font-medium uppercase tracking-[0.16em] ${theme.cta}`}
-            >
-              {byok ? 'Update key' : 'Use key'}
-            </Button>
-            {byok && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={selectFree}
-                className={`h-9 rounded-sm border bg-transparent px-4 text-[10px] font-medium uppercase tracking-[0.16em] ${theme.secondary}`}
+        <>
+          <form id="byok-form" onSubmit={handleSubmit} className="mt-3 space-y-3">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="byok-provider"
+                className={`text-[10px] font-medium uppercase tracking-[0.2em] ${theme.muted}`}
               >
-                Forget key
-              </Button>
-            )}
-          </div>
-        </form>
-      )}
+                Provider
+              </label>
+              <select
+                id="byok-provider"
+                value={provider}
+                onChange={(event) => setProvider(event.target.value as ProviderId)}
+                className={`h-10 w-full rounded-sm border-2 px-3 text-sm focus:outline-none focus:ring-2 ${theme.field}`}
+              >
+                {PROVIDERS.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {entry.label}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-      <p
-        data-testid="byok-disclosure"
-        className={`mt-3 text-[11px] leading-relaxed ${theme.muted}`}
-      >
-        Your key is sent to the Inkdeep API and forwarded to the provider. It is not stored.
-      </p>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="byok-key"
+                className={`text-[10px] font-medium uppercase tracking-[0.2em] ${theme.muted}`}
+              >
+                {defaults.label} key
+              </label>
+              <Input
+                id="byok-key"
+                type="password"
+                autoComplete="off"
+                spellCheck={false}
+                value={supplied}
+                onChange={(event) => setSupplied(event.target.value)}
+                placeholder={`Paste your ${defaults.label} key`}
+                className={`h-10 rounded-sm border-2 focus:ring-2 ${theme.field}`}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="byok-model"
+                className={`text-[10px] font-medium uppercase tracking-[0.2em] ${theme.muted}`}
+              >
+                Model (optional)
+              </label>
+              <Input
+                id="byok-model"
+                type="text"
+                autoComplete="off"
+                spellCheck={false}
+                value={model}
+                onChange={(event) => setModel(event.target.value)}
+                placeholder={`Default: ${defaults.defaultModel}`}
+                className={`h-10 rounded-sm border-2 focus:ring-2 ${theme.field}`}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className={`flex items-start gap-2 text-[11px] leading-relaxed ${theme.muted}`}>
+                <input
+                  type="checkbox"
+                  checked={byokRemembered}
+                  onChange={(event) => setByokRemembered(event.target.checked)}
+                  className="mt-0.5 h-3.5 w-3.5 accent-current"
+                />
+                <span>
+                  Remember in this tab
+                  {byokRemembered
+                    ? ' — saved in this tab\'s session storage until you close it.'
+                    : ''}
+                </span>
+              </label>
+            </div>
+
+            <div className="flex gap-2">
+              <Button
+                type="submit"
+                disabled={!canSubmit}
+                className={`h-9 rounded-sm border bg-transparent px-4 text-[10px] font-medium uppercase tracking-[0.16em] ${theme.cta}`}
+              >
+                {byok ? 'Update key' : 'Use key'}
+              </Button>
+              {byok && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={selectFree}
+                  className={`h-9 rounded-sm border bg-transparent px-4 text-[10px] font-medium uppercase tracking-[0.16em] ${theme.secondary}`}
+                >
+                  Forget key
+                </Button>
+              )}
+            </div>
+          </form>
+
+          <p
+            data-testid="byok-disclosure"
+            className={`mt-3 text-[11px] leading-relaxed ${theme.muted}`}
+          >
+            Your key is sent to the Inkdeep API and forwarded to the provider. It is not stored.
+          </p>
+        </>
+      )}
     </section>
   );
 };

@@ -258,7 +258,7 @@ The API image installs base dependencies only, so scene images stay off in Docke
 | `RATE_LIMIT_DAILY_CALLS` | `0` | Process-wide UTC-day model-call budget; `0` disables |
 | `RATE_LIMIT_DAILY_CALLS_PER_IP` | `0` | Per-IP UTC-day model-call budget; `0` disables |
 | `RATE_LIMIT_DAILY_TOKENS` | `0` | Process-wide UTC-day model-token budget counted from provider `usage`; `0` disables |
-| `DEMO_TOKENS_PER_RUN` | `60000` | Rough run-size estimate for the landing lantern; not a quota |
+| `DEMO_TOKENS_PER_RUN` | `60000` | Rough run-size estimate for the landing demo status; not a quota |
 | `RATE_LIMIT_GAMES_PER_HOUR` | `20` | Per-IP game creations per hour; `0` disables |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Proxy addresses trusted for forwarding headers when Uvicorn runs with `--proxy-headers` |
 | `CORS_ORIGINS` | `http://localhost:8080,http://127.0.0.1:8080` | Comma-separated browser origins |

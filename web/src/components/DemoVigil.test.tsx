@@ -1,0 +1,163 @@
+import { render, screen, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+
+import { DemoVigil } from './DemoVigil';
+import { gameTheme } from '../theme/gameTheme';
+import type { SharedBudgetRead } from '../hooks/useSharedBudget';
+import type { Budget, TokenBudget } from '../types/game';
+
+const theme = gameTheme('fantasy');
+
+const tokens = (overrides: Partial<TokenBudget> = {}): TokenBudget => ({
+  enabled: true,
+  limit: 200_000,
+  used: 0,
+  remaining: 200_000,
+  estimatedRuns: 3,
+  ...overrides,
+});
+
+const budget = (overrides: Partial<Budget> = {}): Budget => ({
+  enabled: true,
+  source: 'server',
+  limit: 20,
+  used: 0,
+  remaining: 20,
+  resetsAt: 1_700_000_000,
+  provider: null,
+  tokens: {
+    enabled: false,
+    limit: 0,
+    used: 0,
+    remaining: null,
+    estimatedRuns: null,
+  },
+  ...overrides,
+});
+
+const ready = (value: Budget): SharedBudgetRead => ({
+  status: 'ready',
+  budget: value,
+});
+
+const renderVigil = (read: SharedBudgetRead) =>
+  render(<DemoVigil read={read} theme={theme} />);
+
+/** The wax heights of the rendered shelf, in px. */
+const waxHeights = (root: HTMLElement) =>
+  [
+    ...root.querySelectorAll(
+      '[data-testid="vigil-candles"] > span > span:last-child'
+    ),
+  ].map((element) => parseFloat((element as HTMLElement).style.height));
+
+describe('DemoVigil', () => {
+  it('holds its space while the budget is in flight', () => {
+    renderVigil({ status: 'loading', budget: null });
+
+    const wrapper = screen.getByTestId('demo-vigil');
+    expect(wrapper.className).toContain('min-h-[4.5rem]');
+    expect(screen.getByTestId('vigil-status')).toBeEmptyDOMElement();
+    expect(screen.queryByTestId('vigil-candles')).not.toBeInTheDocument();
+  });
+
+  it('renders nothing when the request failed', () => {
+    const { container } = renderVigil({ status: 'failed', budget: null });
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('keeps a live region in place before the budget arrives', () => {
+    const { rerender } = renderVigil({ status: 'loading', budget: null });
+    const status = screen.getByTestId('vigil-status');
+    expect(status).toHaveAttribute('aria-live', 'polite');
+    expect(status).toHaveAttribute('aria-atomic', 'true');
+
+    rerender(<DemoVigil read={ready(budget({ tokens: tokens() }))} theme={theme} />);
+
+    expect(screen.getByTestId('vigil-status')).toBe(status);
+    expect(status).toHaveTextContent(
+      "Today's shared token pool is full — about 3 more runs."
+    );
+  });
+
+  it('falls back to calls when the token cap is not configured', () => {
+    renderVigil(
+      ready(
+        budget({
+          tokens: tokens({
+            enabled: true,
+            limit: 0,
+            remaining: null,
+            estimatedRuns: null,
+          }),
+        })
+      )
+    );
+
+    expect(screen.getByTestId('vigil-statement')).toHaveTextContent(
+      '20 of 20 demo calls are left today.'
+    );
+    expect(screen.getByTestId('vigil-candles')).toHaveAttribute('data-lit', '8');
+  });
+
+  it('divides a provider-only quota by the provider limit', () => {
+    renderVigil(
+      ready(
+        budget({
+          source: 'provider',
+          limit: 0,
+          used: 0,
+          remaining: 10,
+          provider: {
+            remainingRequests: 10,
+            limitRequests: 50,
+            resetRequests: '2m',
+            remainingTokens: null,
+          },
+        })
+      )
+    );
+
+    expect(screen.getByTestId('vigil-statement')).toHaveTextContent(
+      '10 of 50 demo calls are left today.'
+    );
+    expect(screen.getByTestId('vigil-candles')).toHaveAttribute('data-lit', '2');
+    expect(screen.getByTestId('vigil-status')).toHaveTextContent(
+      "The model provider's shared quota."
+    );
+    expect(screen.getByTestId('vigil-status')).not.toHaveTextContent('midnight');
+  });
+
+  it('says nothing when the server reports no remaining share', () => {
+    const { container } = renderVigil(ready(budget({ remaining: null })));
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('names a missing shared budget without inventing a share', () => {
+    renderVigil(ready(budget({ enabled: false, remaining: null })));
+
+    expect(screen.getByTestId('vigil-statement')).toHaveTextContent(
+      'No shared demo budget is kept on this server.'
+    );
+    expect(screen.queryByTestId('vigil-candles')).not.toBeInTheDocument();
+  });
+
+  it('burns spent candles down to stubs instead of dimming them', () => {
+    const { container: full } = renderVigil(ready(budget({ tokens: tokens() })));
+    expect(Math.max(...waxHeights(full))).toBe(18);
+
+    const { container: spent } = renderVigil(
+      ready(
+        budget({
+          tokens: tokens({ used: 200_000, remaining: 0, estimatedRuns: 0 }),
+        })
+      )
+    );
+
+    expect(Math.max(...waxHeights(spent))).toBe(9);
+    expect(within(spent).getByTestId('vigil-candles')).toHaveAttribute(
+      'data-lit',
+      '0'
+    );
+  });
+});
