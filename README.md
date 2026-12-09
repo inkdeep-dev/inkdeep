@@ -21,6 +21,14 @@ whatever you want to try, and the dungeon writes the encounters, evaluates outco
 3. Resolve encounters with a suggested action or your own words. A dice roll in the background combined with the dungeon masters evaluation of your action decides the outcome.
 4. Collect loot, spend coins, build Flair (earned by creative actions), and reach the stories outcome for an epilogue on the final floor.
 
+## Screenshots
+
+| Landing | Choose your hero |
+| --- | --- |
+| ![Inkdeep landing screen with the gold gate mark](docs/screenshots/landing.webp) | ![Inkdeep hero selection screen with three classic archetypes](docs/screenshots/character.webp) |
+| ![Inkdeep adventure screen: the hero offers a sandwich to a pack of rats, and the dungeon master reacts](docs/screenshots/adventure.webp) | ![Inkdeep journey's end screen with the generated epilogue and a summary of the run](docs/screenshots/epilogue.webp) |
+
+
 # Run it locally
 
 You need Python 3.11 or 3.12 with [uv](https://docs.astral.sh/uv/), Node.js 24 with
@@ -60,13 +68,6 @@ docker compose up --build
 
 Open <http://localhost:8080>. Stop the stack with `docker compose down`, or delete the saved games
 with `docker compose down -v`.
-
-## Screenshots
-
-| Landing | Choose your hero |
-| --- | --- |
-| ![Inkdeep landing screen with the gold gate mark](docs/screenshots/landing.webp) | ![Inkdeep hero selection screen with three classic archetypes](docs/screenshots/character.webp) |
-| ![Inkdeep adventure screen: the hero offers a sandwich to a pack of rats, and the dungeon master reacts](docs/screenshots/adventure.webp) | ![Inkdeep journey's end screen with the generated epilogue and a summary of the run](docs/screenshots/epilogue.webp) |
 
 ## Working on it
 
