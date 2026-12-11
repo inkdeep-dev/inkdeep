@@ -25,7 +25,9 @@ GROQ_PROVIDER = "groq"
 GEMINI_PROVIDER = "gemini"
 
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
-DEFAULT_GROQ_MODEL = "llama-3.3-70b-versatile"
+# Groq retires models on a rolling basis; check GET /openai/v1/models before
+# changing this list. The llama-3.3 and llama-3.1 chat models were retired.
+DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b"
 
 # Presence and length only. Secret formats differ by provider and change over
 # time; rejecting on shape would break valid values without improving safety.
@@ -50,7 +52,7 @@ PROVIDERS: dict[str, ProviderSpec] = {
     GROQ_PROVIDER: ProviderSpec(
         base_url=GROQ_BASE_URL,
         default_model=DEFAULT_GROQ_MODEL,
-        models=(DEFAULT_GROQ_MODEL, "llama-3.1-8b-instant"),
+        models=(DEFAULT_GROQ_MODEL, "openai/gpt-oss-120b"),
     ),
     GEMINI_PROVIDER: ProviderSpec(
         base_url=None,

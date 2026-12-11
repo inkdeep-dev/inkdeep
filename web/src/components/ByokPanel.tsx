@@ -9,7 +9,7 @@ import type { Budget, ByokSettings, ProviderId } from '../types/game';
 
 const PROVIDERS: { id: ProviderId; label: string; defaultModel: string }[] = [
   { id: 'openai', label: 'OpenAI', defaultModel: 'gpt-4o-mini' },
-  { id: 'groq', label: 'Groq', defaultModel: 'llama-3.3-70b-versatile' },
+  { id: 'groq', label: 'Groq', defaultModel: 'openai/gpt-oss-20b' },
   { id: 'gemini', label: 'Google Gemini', defaultModel: 'gemini-2.5-flash-lite' },
 ];
 
