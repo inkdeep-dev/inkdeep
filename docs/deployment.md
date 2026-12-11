@@ -72,7 +72,7 @@ Pages is unavailable.
 | Repository variable | Demo value | Used for |
 | --- | --- | --- |
 | `PAGES_ENABLED` | `true` | Gate for the build and deploy jobs |
-| `VITE_API_URL` | `https://inkdeep-demo.onrender.com` | Absolute API origin; no trailing slash |
+| `VITE_API_URL` | `https://inkdeep.onrender.com` | Absolute API origin; no trailing slash |
 | `VITE_SITE_URL` | `https://inkdeep-dev.github.io/inkdeep` | Canonical URL, `og:url`, social image, sitemap |
 | `VITE_BASE_PATH` | `/inkdeep/` | Vite `base` for a project site |
 | `VITE_REPO_URL` | optional | Backlink override; unset uses the canonical repository |
@@ -88,7 +88,7 @@ memory and has no URLs for runs, so there are no deep links to preserve.
 Build locally with the same shape before changing this:
 
 ```bash
-VITE_BASE_PATH=/inkdeep/ VITE_API_URL=https://inkdeep-demo.onrender.com \
+VITE_BASE_PATH=/inkdeep/ VITE_API_URL=https://inkdeep.onrender.com \
 VITE_SITE_URL=https://inkdeep-dev.github.io/inkdeep pnpm --dir web build
 ```
 
@@ -107,7 +107,7 @@ Create a **Web Service** from the repository, runtime **Docker**, root directory
 | `OPENAI_API_KEY` | the Groq key | Secret. Only in Render, never in the repo or the workflow. |
 | `INK_DEEP_MODEL` | `openai` | Uses the OpenAI-compatible client against Groq's endpoint. |
 | `OPENAI_BASE_URL` | `https://api.groq.com/openai/v1` | Groq's OpenAI-compatible API. |
-| `OPENAI_MODEL` | `llama-3.3-70b-versatile` | Free-tier Groq model also offered to BYOK. |
+| `OPENAI_MODEL` | `openai/gpt-oss-20b` | Free-tier Groq model also offered to BYOK. Groq retires models; check `GET /openai/v1/models` before changing it. |
 | `OPENAI_TIMEOUT` | `120` | Matches the frontend's 120-second request budget. |
 | `CORS_ORIGINS` | `https://inkdeep-dev.github.io` | Exact Pages origin: no path, no trailing slash. |
 | `INK_DEEP_STORAGE` | `memory` | The filesystem is ephemeral; SQLite would be lost anyway. |
@@ -134,7 +134,7 @@ The deployed frontend is a different origin, so the API must allow exactly the P
 wrong value fails as an opaque browser error, not a server error.
 
 ```bash
-curl -i -X OPTIONS https://inkdeep-demo.onrender.com/api/games \
+curl -i -X OPTIONS https://inkdeep.onrender.com/api/games \
   -H 'Origin: https://inkdeep-dev.github.io' \
   -H 'Access-Control-Request-Method: POST' \
   -H 'Access-Control-Request-Headers: content-type,x-provider,x-provider-key'
@@ -169,7 +169,7 @@ Measure the wake time once and record it here before launch:
 
 ```bash
 # After the service has been idle for more than 15 minutes:
-time curl -fsS https://inkdeep-demo.onrender.com/health
+time curl -fsS https://inkdeep.onrender.com/health
 ```
 
 ### Model and budget behavior to verify live
@@ -202,8 +202,8 @@ time curl -fsS https://inkdeep-demo.onrender.com/health
 4. Confirm the deploy is live:
 
    ```bash
-   curl -fsS https://inkdeep-demo.onrender.com/health
-   curl -fsS https://inkdeep-demo.onrender.com/api/budget
+   curl -fsS https://inkdeep.onrender.com/health
+   curl -fsS https://inkdeep.onrender.com/api/budget
    ```
 
 ### Deploy the frontend

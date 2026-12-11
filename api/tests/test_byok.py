@@ -24,7 +24,7 @@ HEADERS = {
     "X-Provider-Key": SUPPLIED,
 }
 GROQ_URL = "https://api.groq.com/openai/v1"
-GROQ_MODEL = "llama-3.3-70b-versatile"
+GROQ_MODEL = "openai/gpt-oss-20b"
 
 
 def _install_model(monkeypatch, model):
