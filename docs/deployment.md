@@ -213,10 +213,13 @@ Restore the path afterwards so the demo stays warm.
 2. In Render: **New → Web Service**, connect the repository, branch `main`, runtime Docker, root
    `api/`, plan Free.
 3. Add the environment from the table above, then deploy.
-4. Create a deploy hook: Render → the service → **Settings → Deploy Hook**, copy the URL.
-5. Store it as the `RENDER_DEPLOY_HOOK` secret in **Settings → Secrets and variables → Actions →
+4. Set **Auto-Deploy** to `Off`. Deploys must come from the release workflow, not from every merge:
+   an auto-deploy restarts the instance and wipes every in-memory game and the daily budget. A
+   deploy hook still works with Auto-Deploy off.
+5. Create a deploy hook: Render → the service → **Settings → Deploy Hook**, copy the URL.
+6. Store it as the `RENDER_DEPLOY_HOOK` secret in **Settings → Secrets and variables → Actions →
    Secrets**. The URL can deploy the service, so it is a secret; nothing else reads it.
-6. Set `PAGES_ENABLED=true` and the `VITE_*` variables, then run the `Pages` workflow by hand for
+7. Set `PAGES_ENABLED=true` and the `VITE_*` variables, then run the `Pages` workflow by hand for
    the first build.
 
 ### Deploy a release
