@@ -258,14 +258,19 @@ Done in the repository:
       (#108).
 - [x] Launch model paths and the exhausted-budget behavior stated above.
 - [x] BYOK constraints recorded in `docs/architecture.md` and `SECURITY.md` (#107).
+- [x] API deployed at `https://inkdeep.onrender.com` with the environment above.
+- [x] `VITE_API_URL` and `PAGES_ENABLED` set; the Pages workflow deployed the site.
+- [x] README demo link confirmed reachable.
 
-Pending, and only doable with the deploy accounts:
+Pending:
 
-- [ ] Render service deployed with the environment above.
-- [ ] `VITE_API_URL` set, `PAGES_ENABLED` set to `true`, and the workflow run.
 - [ ] Measured cold start recorded here.
-- [ ] CORS preflight and provider `429`/`401` checks verified live.
-- [ ] README demo link confirmed reachable.
+
+Live checks on 2026-12-11: `/health` answered `200`; the Pages origin passed the CORS
+preflight; the first encounter generated in 2.1 s; the shared token meter moved from 0 to 1,823
+tokens for one encounter, and a short run used 5,568; Groq's quota headers appeared in
+`/api/budget`. The provider `429` mapping was confirmed against Groq directly, not yet under the
+demo's own caps.
 
 ## Out of scope
 
