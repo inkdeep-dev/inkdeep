@@ -1,7 +1,7 @@
 import React from 'react';
 
 import type { SharedBudgetRead } from '../hooks/useSharedBudget';
-import type { Budget, TokenBudget } from '../types/game';
+import type { Budget, ProviderBudget, TokenBudget } from '../types/game';
 import type { GameTheme } from '../theme/gameTheme';
 
 /** Deliberately uneven, so the shelf reads as objects rather than a meter. */
@@ -52,12 +52,15 @@ function tokenVigil(tokens: TokenBudget): Vigil {
   const percent = toPercent(share);
   const tone = toneFor(share);
   const runs = tokens.estimatedRuns;
+  const used = `${tokens.used.toLocaleString('en-US')} of ${tokens.limit.toLocaleString('en-US')}`;
 
   if (tone === 'spent') {
     return {
       lit: 0,
       tone,
-      statement: "Today's token pool is spent. The candles relight at midnight.",
+      statement:
+        "This instance's token pool is spent. The provider's own quota still applies.",
+      note: `Refills at midnight UTC, and on restart. ${used} used.`,
     };
   }
 
@@ -72,14 +75,68 @@ function tokenVigil(tokens: TokenBudget): Vigil {
   const fill = share >= 0.995 ? 'full' : `${percent} full`;
   const opening =
     tone === 'low' && runs === 0
-      ? `${percent} of today's shared token pool is left`
-      : `Today's shared token pool is ${fill}`;
+      ? `${percent} of this instance's token pool is left`
+      : `This instance's token pool is ${fill}`;
 
   return {
     lit: toCandles(share),
     tone,
     statement: `${opening}${runClause}`,
-    note: MIDNIGHT,
+    note: `Refills at midnight UTC, and on restart. ${used} used.`,
+  };
+}
+
+/** Render a provider reset window such as "12m57.599s" as readable text. */
+function resetClause(value: string | null): string | null {
+  if (!value) return null;
+  if (/ms\s*$/.test(value)) return 'in under a second';
+
+  const hours = /(\d+)h/.exec(value);
+  const minutes = /(\d+)m/.exec(value);
+  const seconds = /(\d+(?:\.\d+)?)s/.exec(value);
+  const carried = seconds !== null && Number(seconds[1]) >= 30 ? 1 : 0;
+  const totalMinutes =
+    (hours ? Number(hours[1]) * 60 : 0) + (minutes ? Number(minutes[1]) : 0) + carried;
+
+  if (totalMinutes > 0) return `in about ${totalMinutes} min`;
+  if (seconds) return `in under ${Math.max(1, Math.ceil(Number(seconds[1])))} s`;
+  return null;
+}
+
+/**
+ * The provider's own quota, which is the only figure that reflects the real
+ * account. The server's token counter starts again in every process, so it is
+ * described as a per-instance budget rather than as the day's allowance.
+ */
+function providerVigil(provider: ProviderBudget, tokens: TokenBudget): Vigil | null {
+  const limit = provider.limitRequests;
+  const remaining = provider.remainingRequests;
+  if (remaining === null || limit === null || limit <= 0) return null;
+
+  const share = clampShare(remaining / limit);
+  const reset = resetClause(provider.resetRequests);
+  const instance =
+    tokens.enabled && tokens.limit > 0
+      ? ` This instance has spent ${tokens.used.toLocaleString('en-US')} of ${tokens.limit.toLocaleString('en-US')} tokens.`
+      : '';
+  const note = `${
+    reset ? `Reported by the model provider; refills ${reset}.` : 'Reported by the model provider.'
+  }${instance}`;
+
+  if (remaining <= 0) {
+    return {
+      lit: 0,
+      tone: 'spent',
+      statement: 'The shared key has no requests left right now.',
+      note,
+    };
+  }
+
+  return {
+    lit: toCandles(share),
+    tone: toneFor(share),
+    statement: `The shared key has ${remaining.toLocaleString('en-US')} of ${limit.toLocaleString('en-US')} requests left.`,
+    note,
   };
 }
 
@@ -139,6 +196,10 @@ function callVigil(budget: Budget): Vigil | null {
 
 function readVigil(budget: Budget): Vigil | null {
   const { tokens } = budget;
+
+  // The provider's quota is the real account; show it whenever it is known.
+  const provider = budget.provider ? providerVigil(budget.provider, tokens) : null;
+  if (provider) return provider;
 
   if (tokens.enabled && tokens.limit > 0 && tokens.remaining !== null) {
     return tokenVigil(tokens);

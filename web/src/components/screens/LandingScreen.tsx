@@ -20,8 +20,12 @@ export const LandingScreen: React.FC = () => {
   const [providerMode, setProviderMode] = useState<ProviderMode>('free');
   const classes = gameTheme('fantasy');
 
+  // The provider's quota is the real ceiling, so an exhausted provider counts
+  // even while this instance's own token counter still has room.
+  const providerRemaining = budget?.provider?.remainingRequests ?? null;
   const exhausted = Boolean(
-    (budget?.tokens.enabled && budget.tokens.remaining === 0) ||
+    (providerRemaining !== null && providerRemaining <= 0) ||
+      (budget?.tokens.enabled && budget.tokens.remaining === 0) ||
       (!budget?.tokens.enabled && budget?.enabled && budget.remaining === 0)
   );
 

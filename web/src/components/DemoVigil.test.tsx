@@ -76,7 +76,7 @@ describe('DemoVigil', () => {
 
     expect(screen.getByTestId('vigil-status')).toBe(status);
     expect(status).toHaveTextContent(
-      "Today's shared token pool is full — about 3 more runs."
+      "This instance's token pool is full — about 3 more runs."
     );
   });
 
@@ -119,11 +119,11 @@ describe('DemoVigil', () => {
     );
 
     expect(screen.getByTestId('vigil-statement')).toHaveTextContent(
-      '10 of 50 demo calls are left today.'
+      'The shared key has 10 of 50 requests left.'
     );
     expect(screen.getByTestId('vigil-candles')).toHaveAttribute('data-lit', '2');
     expect(screen.getByTestId('vigil-status')).toHaveTextContent(
-      "The model provider's shared quota."
+      'Reported by the model provider; refills in about 2 min.'
     );
     expect(screen.getByTestId('vigil-status')).not.toHaveTextContent('midnight');
   });

@@ -82,11 +82,11 @@ describe('LandingScreen demo vigil', () => {
     renderScreen();
 
     expect(await screen.findByTestId('vigil-statement')).toHaveTextContent(
-      "Today's shared token pool is 99% full — about 3 more runs."
+      "This instance's token pool is 99% full — about 3 more runs."
     );
     expect(screen.getByTestId('vigil-candles')).toHaveAttribute('data-lit', '8');
     expect(screen.getByTestId('vigil-status')).toHaveTextContent(
-      'Refills at midnight UTC.'
+      'Refills at midnight UTC, and on restart.'
     );
     expect(getBudget).toHaveBeenCalledTimes(1);
   });
@@ -101,7 +101,7 @@ describe('LandingScreen demo vigil', () => {
     renderScreen();
 
     expect(await screen.findByTestId('vigil-statement')).toHaveTextContent(
-      "Today's shared token pool is 10% full — about 1 more run."
+      "This instance's token pool is 10% full — about 1 more run."
     );
     expect(screen.getByTestId('vigil-candles')).toHaveAttribute('data-lit', '1');
   });
@@ -116,7 +116,7 @@ describe('LandingScreen demo vigil', () => {
     renderScreen();
 
     expect(await screen.findByTestId('vigil-statement')).toHaveTextContent(
-      "<1% of today's shared token pool is left — not enough left for a full run."
+      "<1% of this instance's token pool is left — not enough left for a full run."
     );
     expect(screen.getByTestId('vigil-candles')).toHaveAttribute('data-lit', '1');
   });
@@ -135,7 +135,7 @@ describe('LandingScreen demo vigil', () => {
     renderScreen();
 
     expect(await screen.findByTestId('vigil-statement')).toHaveTextContent(
-      "Today's shared token pool is 62% full."
+      "This instance's token pool is 62% full."
     );
     expect(screen.getByTestId('vigil-candles')).toHaveAttribute('data-lit', '5');
   });
@@ -150,7 +150,7 @@ describe('LandingScreen demo vigil', () => {
     renderScreen();
 
     expect(await screen.findByTestId('vigil-statement')).toHaveTextContent(
-      "Today's token pool is spent. The candles relight at midnight."
+      "This instance's token pool is spent. The provider's own quota still applies."
     );
     expect(screen.getByTestId('vigil-candles')).toHaveAttribute('data-lit', '0');
     expect(await screen.findByTestId('byok-exhausted-note')).toHaveTextContent(
@@ -188,9 +188,9 @@ describe('LandingScreen demo vigil', () => {
     renderScreen();
 
     const status = await screen.findByTestId('vigil-status');
-    expect(status).toHaveTextContent('2 of 5 demo calls are left today.');
+    expect(status).toHaveTextContent('The shared key has 2 of 30 requests left.');
     expect(status).toHaveTextContent(
-      "The model provider's shared quota is lower right now."
+      'Reported by the model provider; refills in about 3 min.'
     );
     expect(status).not.toHaveTextContent('midnight');
   });
