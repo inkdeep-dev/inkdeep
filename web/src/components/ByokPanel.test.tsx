@@ -108,7 +108,7 @@ describe('ByokPanel', () => {
     );
 
     expect(screen.getByTestId('free-provider-status')).toHaveTextContent(
-      '30,000 of 50,000 tokens left'
+      '30,000 of 50,000 tokens left this session'
     );
   });
 
@@ -131,7 +131,7 @@ describe('ByokPanel', () => {
     );
 
     expect(screen.getByTestId('free-provider-status')).toHaveTextContent(
-      'No demo tokens left today'
+      'No demo tokens left this session'
     );
   });
 

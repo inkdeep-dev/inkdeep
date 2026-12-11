@@ -29,13 +29,29 @@ function freeBudgetStatus(budget?: Budget | null): {
   text: string;
   exhausted: boolean;
 } {
+  const provider = budget?.provider;
+  // The provider's own quota is the honest number: it survives restarts.
+  if (
+    provider &&
+    provider.remainingRequests !== null &&
+    provider.limitRequests !== null &&
+    provider.limitRequests > 0
+  ) {
+    if (provider.remainingRequests <= 0) {
+      return { text: 'No demo requests left right now', exhausted: true };
+    }
+    return {
+      text: `${provider.remainingRequests.toLocaleString('en-US')} of ${provider.limitRequests.toLocaleString('en-US')} requests left`,
+      exhausted: false,
+    };
+  }
   const tokens = budget?.tokens;
   if (tokens?.enabled && tokens.limit > 0 && tokens.remaining !== null) {
     if (tokens.remaining <= 0) {
-      return { text: 'No demo tokens left today', exhausted: true };
+      return { text: 'No demo tokens left this session', exhausted: true };
     }
     return {
-      text: `${tokens.remaining.toLocaleString('en-US')} of ${tokens.limit.toLocaleString('en-US')} tokens left`,
+      text: `${tokens.remaining.toLocaleString('en-US')} of ${tokens.limit.toLocaleString('en-US')} tokens left this session`,
       exhausted: false,
     };
   }

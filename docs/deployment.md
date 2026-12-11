@@ -117,7 +117,7 @@ Create a **Web Service** from the repository, runtime **Docker**, root directory
 | `RATE_LIMIT_CALLS_PER_MINUTE` | `30` | Per-IP burst guard. |
 | `RATE_LIMIT_CALLS_PER_GAME` | `60` | One run cannot run away with the budget. |
 | `RATE_LIMIT_GAMES_PER_HOUR` | `20` | Bounds game creation, which skips model calls. |
-| `RATE_LIMIT_DAILY_TOKENS` | `200000` | Matches the Groq free daily token allowance. |
+| `RATE_LIMIT_DAILY_TOKENS` | `200000` | Matches the Groq free daily token allowance. Counted in-process, so a deploy or restart starts it over; the landing page calls it this instance's budget and shows Groq's own request quota when it has one. |
 | `DEMO_TOKENS_PER_RUN` | `60000` | Landing-page run estimate; tune after measuring a run. |
 | `RATE_LIMIT_DAILY_CALLS_PER_IP` | `40` | One or two runs per visitor per day. |
 | `FORWARDED_ALLOW_IPS` | `*` | Render's proxy terminates TLS and sets the visitor IP. The instance is not directly reachable, so trusting the platform proxy is safe here. |
