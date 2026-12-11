@@ -1,3 +1,4 @@
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from uuid import uuid4
@@ -117,4 +118,10 @@ def read_root():
 
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    """Liveness probe. Render sets RENDER_GIT_COMMIT, which lets the release
+    workflow confirm that the new commit is the one serving traffic."""
+    commit = os.environ.get("RENDER_GIT_COMMIT", "").strip()
+    payload = {"status": "ok"}
+    if commit:
+        payload["commit"] = commit
+    return payload

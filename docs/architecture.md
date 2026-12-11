@@ -130,7 +130,7 @@ All game endpoints return the same `GameStateResponse` shape.
 | `POST` | `/api/games/{uuid}/shop/purchase` | `{ "itemId": "silver-lockpick" }` | Buy one catalog item; returns `404` for an unknown id and `409` for insufficient coins or a duplicate unique item |
 | `GET` | `/api/budget` | — | Read-only daily model budget: `enabled`, `source`, call counters, advisory `provider` quota, and the daily `tokens` budget |
 | `GET` | `/` | — | Welcome message |
-| `GET` | `/health` | — | `{"status": "ok"}` |
+| `GET` | `/health` | — | `{"status": "ok"}`; on Render it adds `commit`, the deployed SHA, which the release workflow waits for |
 
 Model-call guardrails key on the trusted client address, never on a client-supplied header. Uvicorn rewrites the peer address from the forwarding headers only when `--proxy-headers` is enabled and the immediate peer is in `FORWARDED_ALLOW_IPS`; otherwise the proxy address is the identity and every visitor shares one budget. Limits are per process: a sliding one-minute window per IP, a per-game counter, an optional per-IP UTC-day budget, and an optional process-wide UTC-day budget. `POST /api/games` has its own per-IP hourly limit so storage cannot be filled by requests that never call the model. A denied call returns `429` with a `Retry-After` header. Requests resolved as bring-your-own-key skip the daily budgets but still count against the minute and per-game limits.
 

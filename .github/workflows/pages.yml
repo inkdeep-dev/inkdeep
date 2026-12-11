@@ -1,11 +1,16 @@
 name: Pages
 
-# Deploys the web build to GitHub Pages. The repository must be public and Pages
-# must be enabled (Settings -> Pages -> Source: GitHub Actions) before the first
-# run; until then PAGES_ENABLED stays unset and the jobs skip.
+# Builds the web app and deploys it to GitHub Pages. Runs from the Release
+# workflow (with the release tag), or by hand. The repository must be public and
+# Pages must be enabled (Settings -> Pages -> Source: GitHub Actions) before the
+# first run; until then PAGES_ENABLED stays unset and the jobs skip.
 on:
-  push:
-    branches: [main]
+  workflow_call:
+    inputs:
+      ref:
+        description: Git ref to build and deploy; defaults to the caller's ref.
+        required: false
+        type: string
   workflow_dispatch:
 
 permissions:
@@ -24,6 +29,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.ref }}
 
       - name: Configure Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
