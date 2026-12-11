@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { GameMode } from '../types/game';
+import { assetUrl } from '../utils/assetUrl';
 
 interface SceneBackgroundProps {
   /** Matched scene image URL; absent means the page gradient shows through. */
@@ -36,18 +37,21 @@ export const SceneBackground: React.FC<SceneBackgroundProps> = ({
   const [previous, setPrevious] = useState<string | null>(null);
   const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
   const currentRef = useRef<string | null>(null);
+  // Static art and API payloads both carry root-relative paths; the base path
+  // is only known at build time, so resolve here rather than in the data.
+  const src = assetUrl(imageUrl);
 
   useEffect(() => {
     currentRef.current = current;
   }, [current]);
 
   useEffect(() => {
-    if (!imageUrl) {
+    if (!src) {
       setPrevious(currentRef.current);
       setCurrent(null);
       return;
     }
-    if (imageUrl === currentRef.current || failed.has(imageUrl)) {
+    if (src === currentRef.current || failed.has(src)) {
       return;
     }
 
@@ -57,22 +61,22 @@ export const SceneBackground: React.FC<SceneBackgroundProps> = ({
     image.onload = () => {
       if (cancelled) return;
       setPrevious(currentRef.current);
-      setCurrent(imageUrl);
+      setCurrent(src);
     };
     image.onerror = () => {
       if (cancelled) return;
-      setFailed((known) => new Set(known).add(imageUrl));
+      setFailed((known) => new Set(known).add(src));
       setPrevious(currentRef.current);
       setCurrent(null);
     };
-    image.src = imageUrl;
+    image.src = src;
 
     return () => {
       cancelled = true;
       image.onload = null;
       image.onerror = null;
     };
-  }, [imageUrl, failed]);
+  }, [src, failed]);
 
   useEffect(() => {
     if (!previous) return;

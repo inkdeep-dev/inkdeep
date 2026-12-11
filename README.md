@@ -14,6 +14,10 @@ Inkdeep is a solo text adventure with an LLM as the dungeon master. Name a hero,
 archetype, and descend a fixed fifteen-floor dungeon. You can take a suggested action or type
 whatever you want to try, and the dungeon writes the encounters, evaluates outcomes based on your actions, generates random items and loot, all while keeping your adventure coherent and fun. 
 
+## Public demo
+
+The free demo deploys the frontend to GitHub Pages at <https://inkdeep-dev.github.io/inkdeep/> and the API to Render's free tier, with a shared free model key plus an optional bring-your-own-key. Hosting decisions, configuration, limits, cold-start behavior, and the runbook are in [Deployment](docs/deployment.md); Pages stays disabled until the repository is public.
+
 ## How a run works
 
 1. Pick **Fantasy** or **Fun** mode and name your hero.

@@ -1,0 +1,273 @@
+# Deployment
+
+The public demo is the project's front door: a static frontend on GitHub Pages calling a
+single-instance API on Render's free tier, with a shared free provider key and optional
+bring-your-own-key. It is meant to cost $0 and to be unable to generate a bill. The trade-off is
+cold starts, lost games, and a hard daily token ceiling.
+
+> Free tiers change. The terms below were verified on 2026-12-09 against the linked provider pages;
+> re-check them before launch and update this file with the new date.
+
+## Decision
+
+| Piece | Choice | Cost | Card |
+| --- | --- | --- | --- |
+| Frontend | GitHub Pages project site, `https://inkdeep-dev.github.io/inkdeep/` | $0 for public repos | No |
+| API | Render Free web service from `api/Dockerfile` | $0 (750 instance-hours/month) | No |
+| Model | Groq free tier for the shared key, plus BYOK for visitors | $0 | No |
+| Build/deploy | GitHub Actions for the frontend, Render for the API | $0 | No |
+
+**The repository must be public before Pages can be enabled.** A private repository on the free
+plan has no Pages site, so the Pages workflow stays gated on a repository variable until the
+visibility change and the hardening in `CONTRIBUTING.md` (repository visibility) and #104 are done.
+The API can be deployed while the repository is still private.
+
+Both model paths ship at launch:
+
+- **Shared key (default).** The visitor plays with no setup, limited by the daily token and per-IP
+  budgets. This is the path that needs the Groq key in the Render environment.
+- **Bring your own key (BYOK).** The visitor pastes a provider key in the landing panel. The API
+  forwards it per request and never stores it. BYOK skips the shared budget but keeps the per-IP
+  and per-game limits (`docs/architecture.md`, "Bring-your-own-key").
+
+When the shared budget is exhausted, `GET /api/budget` reports it, the landing page opens the
+personal-key form automatically, and model calls return `429` with `Retry-After` until midnight
+UTC. The copy already exists in `DemoVigil` and `ByokPanel`; no deploy-time switch is needed.
+
+## Why this stack
+
+GitHub hosts the source, CI, and the static frontend. It cannot run the API: Pages is static and
+cannot proxy `/api`, and the model call can take up to 120 seconds.
+
+| Option | Free allowance | Card | Notes |
+| --- | --- | --- | --- |
+| **Render Free** | 0.1 CPU / 512 MB, 750 instance-hours per workspace per month, one instance | No | Spins down after 15 minutes idle; filesystem is ephemeral. Best no-card option. |
+| Northflank Sandbox | 2 services always on, up to $20/month of resources | Yes | Best cold-start behavior if a card is acceptable. |
+| Google Cloud Run | 180k vCPU-seconds, 360k GiB-seconds, 2M requests per month | Yes | Most headroom; cap instances at 1. |
+| Fly.io | $1 credit without a card | Yes for the monthly credit | Smallest always-on machine costs more than the credit. |
+| Oracle Always Free / e2-micro VM | Always-free VM | Yes | Manual TLS and patching; not risk-free. |
+| Vercel/Netlify functions, PythonAnywhere | — | — | Request timeouts or no arbitrary ASGI; not viable. |
+
+Render's outbound-call guard is the known risk: it may suspend a free service that makes an
+unusually high volume of provider calls. The daily caps below keep normal traffic far from that
+line.
+
+## Prerequisites and order
+
+Set the API up first: the frontend build needs its URL.
+
+1. Repository is public; #104 secret scan and the visibility checklist are complete.
+2. Render service deployed and healthy, with the environment below.
+3. Pages enabled: **Settings → Pages → Source: GitHub Actions**.
+4. Repository variables set: **Settings → Secrets and variables → Actions → Variables**.
+5. `PAGES_ENABLED` set to `true`, then run the `Pages` workflow (it also runs on `main`).
+6. CORS on the API set to the Pages origin, and the landing page exercised end-to-end.
+
+## Frontend: GitHub Pages
+
+`.github/workflows/pages.yml` builds `web/` and deploys `web/dist`. Both jobs skip unless
+`vars.PAGES_ENABLED == 'true'`, so the workflow does not fail while the repository is private and
+Pages is unavailable.
+
+| Repository variable | Demo value | Used for |
+| --- | --- | --- |
+| `PAGES_ENABLED` | `true` | Gate for the build and deploy jobs |
+| `VITE_API_URL` | `https://inkdeep-demo.onrender.com` | Absolute API origin; no trailing slash |
+| `VITE_SITE_URL` | `https://inkdeep-dev.github.io/inkdeep` | Canonical URL, `og:url`, social image, sitemap |
+| `VITE_BASE_PATH` | `/inkdeep/` | Vite `base` for a project site |
+| `VITE_REPO_URL` | optional | Backlink override; unset uses the canonical repository |
+
+The project site lives under `/inkdeep/`, so the build sets a non-root `base`. `BrowserRouter`
+uses `import.meta.env.BASE_URL` as its `basename`; without it, `/inkdeep/` falls through to the
+catch-all and renders NotFound. Root-relative art paths (`/images/...`) from the static screen art
+and from the API's encounter payloads are prefixed with the same base by
+`web/src/utils/assetUrl.ts`. The workflow copies `dist/index.html` to `dist/404.html` so an
+unknown path gets the app's NotFound screen instead of GitHub's plain 404. The app stores state in
+memory and has no URLs for runs, so there are no deep links to preserve.
+
+Build locally with the same shape before changing this:
+
+```bash
+VITE_BASE_PATH=/inkdeep/ VITE_API_URL=https://inkdeep-demo.onrender.com \
+VITE_SITE_URL=https://inkdeep-dev.github.io/inkdeep pnpm --dir web build
+```
+
+Check that `web/dist/index.html` references `/inkdeep/assets/...`, `/inkdeep/favicon.svg`, and the
+absolute `og:url`. The UI does not bundle any API key: `VITE_*` values are public build inputs, and
+the provider key is only ever in the Render environment.
+
+## API: Render Free
+
+Create a **Web Service** from the repository, runtime **Docker**, root directory `api/`, branch
+`main`, plan **Free**, health check path `/health`. The image runs as a non-root user, binds to
+`$PORT` (Render's default is `10000`), and enables Uvicorn proxy headers.
+
+| Variable | Demo value | Why |
+| --- | --- | --- |
+| `OPENAI_API_KEY` | the Groq key | Secret. Only in Render, never in the repo or the workflow. |
+| `INK_DEEP_MODEL` | `openai` | Uses the OpenAI-compatible client against Groq's endpoint. |
+| `OPENAI_BASE_URL` | `https://api.groq.com/openai/v1` | Groq's OpenAI-compatible API. |
+| `OPENAI_MODEL` | `llama-3.3-70b-versatile` | Free-tier Groq model also offered to BYOK. |
+| `OPENAI_TIMEOUT` | `120` | Matches the frontend's 120-second request budget. |
+| `CORS_ORIGINS` | `https://inkdeep-dev.github.io` | Exact Pages origin: no path, no trailing slash. |
+| `INK_DEEP_STORAGE` | `memory` | The filesystem is ephemeral; SQLite would be lost anyway. |
+| `INK_DEEP_MAX_GAMES` | `100` | Bounds stored games and generated stories. |
+| `INK_DEEP_GAME_TTL_HOURS` | `24` | Drops idle games even if the cap is not reached. |
+| `RATE_LIMIT_CALLS_PER_MINUTE` | `30` | Per-IP burst guard. |
+| `RATE_LIMIT_CALLS_PER_GAME` | `60` | One run cannot run away with the budget. |
+| `RATE_LIMIT_GAMES_PER_HOUR` | `20` | Bounds game creation, which skips model calls. |
+| `RATE_LIMIT_DAILY_TOKENS` | `200000` | Matches the Groq free daily token allowance. |
+| `DEMO_TOKENS_PER_RUN` | `60000` | Landing-page run estimate; tune after measuring a run. |
+| `RATE_LIMIT_DAILY_CALLS_PER_IP` | `40` | One or two runs per visitor per day. |
+| `FORWARDED_ALLOW_IPS` | `*` | Render's proxy terminates TLS and sets the visitor IP. The instance is not directly reachable, so trusting the platform proxy is safe here. |
+
+Leave `RATE_LIMIT_DAILY_CALLS` at `0`: Groq's own request cap is the backstop, and the token budget
+is the number the UI shows. Keep one instance — every limiter is per process, and Render Free does
+not scale anyway.
+
+`GET /health` is the health check. `GET /api/budget` never spends a model call and is the quickest
+way to confirm the caps are live.
+
+### CORS
+
+The deployed frontend is a different origin, so the API must allow exactly the Pages origin. A
+wrong value fails as an opaque browser error, not a server error.
+
+```bash
+curl -i -X OPTIONS https://inkdeep-demo.onrender.com/api/games \
+  -H 'Origin: https://inkdeep-dev.github.io' \
+  -H 'Access-Control-Request-Method: POST' \
+  -H 'Access-Control-Request-Headers: content-type,x-provider,x-provider-key'
+```
+
+Expect `access-control-allow-origin: https://inkdeep-dev.github.io`. If the header is `*` or a
+different origin, `CORS_ORIGINS` is wrong. Do not add the site path; origins have no trailing slash.
+
+## Cold start and state
+
+Render spins a free service down after 15 minutes without inbound traffic and wakes it on the next
+request in about a minute, showing a Render loading page only to direct navigations. Our frontend
+is cross-origin, so the first `/api/budget` or `POST /api/games` simply waits; the loading screen
+covers it with "Waking the dungeon — the free demo sleeps between visitors." after a few seconds.
+
+The first request after a spin-down also pays the wake time on top of the model call, and the
+frontend abandons a request after 120 seconds. A cold start plus a call that reaches
+`OPENAI_TIMEOUT` therefore fails in the browser even though the server finishes it. Warm the demo
+(open the site and wait for the landing budget line) before showing it to anyone, or lower
+`OPENAI_TIMEOUT` below the remaining budget.
+
+Because the filesystem is ephemeral and storage is `memory`, every spin-down, restart, or redeploy
+discards all games. A player who pauses mid-run for more than 15 minutes gets a `404` on the next
+action and must start over; the client already maps a missing game to "Saved adventure not found".
+This is accepted for the demo (see #76 for resume across restarts).
+
+A keep-alive ping is deliberately not used. Keeping one service awake for a full month costs about
+730 instance-hours of the 750 allowance, leaving no headroom for restarts and no room for any other
+free service in the workspace, and a synthetic ping does not respect the provider's no-cost intent.
+
+Measure the wake time once and record it here before launch:
+
+```bash
+# After the service has been idle for more than 15 minutes:
+time curl -fsS https://inkdeep-demo.onrender.com/health
+```
+
+### Model and budget behavior to verify live
+
+- A provider rate limit reaches the browser as `429` with `Retry-After`, never as `502`.
+- A bad provider key returns `401` "The provider rejected this key." for BYOK, without echoing the
+  key; a broken shared key is a deploy error, not a visitor error.
+- `GET /api/budget` reports token `remaining`, `estimatedRuns`, and `source`.
+- BYOK traffic leaves the shared counters unchanged.
+
+## Security
+
+- The provider key exists only in the Render environment. No workflow, repository variable, or
+  `VITE_*` input carries it; repository variables are public build inputs.
+- `CORS_ORIGINS` is an allowlist, not `*`, so a third-party page cannot call the API with a
+  visitor's browser context. The API has no auth: anyone can call it directly, and only the rate
+  limits apply.
+- BYOK keys are held in request scope, never logged or persisted; see `docs/architecture.md` and
+  `SECURITY.md`. Visitors should use a scoped or spend-limited key.
+- Rotate the shared key on any suspicion; logs are visible to anyone with dashboard access.
+
+## Runbook
+
+### Deploy the API
+
+1. Merge to `main` only with green CI.
+2. In Render: **New → Web Service**, connect the repository, branch `main`, runtime Docker, root
+   `api/`, plan Free.
+3. Add the environment from the table above, then deploy.
+4. Confirm the deploy is live:
+
+   ```bash
+   curl -fsS https://inkdeep-demo.onrender.com/health
+   curl -fsS https://inkdeep-demo.onrender.com/api/budget
+   ```
+
+### Deploy the frontend
+
+1. Confirm `VITE_API_URL` and `VITE_SITE_URL` match the live API and Pages URLs.
+2. Set `PAGES_ENABLED=true`.
+3. Run the `Pages` workflow, or push to `main`.
+4. Open `https://inkdeep-dev.github.io/inkdeep/`, start a run, and confirm the API calls succeed
+   with no CORS error in the console.
+
+### Roll back
+
+- **API:** Render keeps the two most recent deploys. **Deploys → Rollback** on the previous
+  successful deploy, or revert the offending commit on `main` and redeploy.
+- **Frontend:** re-run the last good `Pages` workflow run, or revert the commit on `main` and let
+  the workflow rebuild. Pages keeps the deployed artifact, not a history of sites.
+- After a rollback, re-check `/health`, `/api/budget`, and one full run.
+
+### Rotate the provider key
+
+1. Create a new key in the provider console.
+2. Replace `OPENAI_API_KEY` in Render and save; Render redeploys.
+3. Confirm `/health` and one full run.
+4. Revoke the old key.
+5. Confirm no key text appears in Render logs or in an error response.
+
+### Logs and metrics
+
+Use Render's log stream. Watch for provider errors, `429` volume, and spin-down/restart lines. Logs
+never contain keys or provider bodies; if one does, treat it as a security incident and rotate.
+
+### Take the demo down
+
+1. Render: **Suspend** the service (or delete it to free the workspace slot). Waking the URL is no
+   longer possible.
+2. GitHub: **Settings → Pages → Unpublish**, then clear `PAGES_ENABLED` (or delete the variables).
+3. Revoke the provider key.
+4. Update the README so it no longer presents a live demo.
+
+## Status against #105
+
+Done in the repository:
+
+- [x] Written decision with frontend host, API host, model provider, cost, and risk.
+- [x] Pages workflow gated on `PAGES_ENABLED`, behind the visibility prerequisite.
+- [x] Vite `base`, router `basename`, and `404.html` fallback for the project site.
+- [x] `api/Dockerfile` binds to `$PORT` for Render and keeps the `/health` check.
+- [x] Cold-start copy on the loading screen.
+- [x] Runbook for deploy, rollback, rotation, logs, and shutdown.
+- [x] README links to the deployment doc and the demo URL; the UI links back to the repository
+      (#108).
+- [x] Launch model paths and the exhausted-budget behavior stated above.
+- [x] BYOK constraints recorded in `docs/architecture.md` and `SECURITY.md` (#107).
+
+Pending, and only doable with the deploy accounts:
+
+- [ ] Repository public, Pages enabled, workflow run.
+- [ ] Render service deployed with the environment above.
+- [ ] Measured cold start recorded here.
+- [ ] CORS preflight and provider `429`/`401` checks verified live.
+- [ ] README demo link confirmed reachable.
+
+## Out of scope
+
+- Custom domain, multi-region, uptime SLA, accounts or auth.
+- Persistent cross-restart storage; that needs an external database.
+- Moving off the single-process rate limiter, or scaling past one instance.
