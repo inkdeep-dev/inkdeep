@@ -146,31 +146,41 @@ different origin, `CORS_ORIGINS` is wrong. Do not add the site path; origins hav
 ## Cold start and state
 
 Render spins a free service down after 15 minutes without inbound traffic and wakes it on the next
-request in about a minute, showing a Render loading page only to direct navigations. Our frontend
-is cross-origin, so the first `/api/budget` or `POST /api/games` simply waits; the loading screen
-covers it with "Waking the dungeon — the free demo sleeps between visitors." after a few seconds.
+request, showing a Render loading page only to direct navigations. Our frontend is cross-origin, so
+the first `/api/budget` or `POST /api/games` simply waits; the loading screen covers it with
+"Waking the dungeon — the free demo sleeps between visitors." after a few seconds.
+
+Measured on 2026-12-11 with the health-check path cleared: the first request after more than 15
+minutes idle took **17.9 s**, and `/api/budget` reported `used: 0`, confirming a new process. Render
+documents about one minute as the upper bound.
+
+The deployed service keeps the HTTP health check on `/health`, which changes the picture. Render
+probes it every ~5 s, those probes are ordinary inbound HTTP, and they reset the idle timer: as
+observed, the instance stays up around the clock and visitors normally skip the wake time entirely.
+That is a side effect of the readiness check, not an external keep-alive ping, and no external ping
+is used. It does spend instance-hours: an always-on service uses about 720 of the workspace's 750
+free hours per month, leaving roughly 30 for deploy overlaps. If the allowance gets tight or a
+second free service is added, clear the health-check path in the service settings; the demo then
+sleeps between visitors and the cold-start behavior below applies again.
 
 The first request after a spin-down also pays the wake time on top of the model call, and the
 frontend abandons a request after 120 seconds. A cold start plus a call that reaches
-`OPENAI_TIMEOUT` therefore fails in the browser even though the server finishes it. Warm the demo
-(open the site and wait for the landing budget line) before showing it to anyone, or lower
-`OPENAI_TIMEOUT` below the remaining budget.
+`OPENAI_TIMEOUT` therefore fails in the browser even though the server finishes it. With the health
+check in place this only happens after a restart; without it, warm the demo (open the site and wait
+for the landing budget line) before showing it to anyone.
 
 Because the filesystem is ephemeral and storage is `memory`, every spin-down, restart, or redeploy
 discards all games. A player who pauses mid-run for more than 15 minutes gets a `404` on the next
 action and must start over; the client already maps a missing game to "Saved adventure not found".
 This is accepted for the demo (see #76 for resume across restarts).
 
-A keep-alive ping is deliberately not used. Keeping one service awake for a full month costs about
-730 instance-hours of the 750 allowance, leaving no headroom for restarts and no room for any other
-free service in the workspace, and a synthetic ping does not respect the provider's no-cost intent.
-
-Measure the wake time once and record it here before launch:
+To measure the wake time again, clear the health-check path, wait more than 15 minutes, then run:
 
 ```bash
-# After the service has been idle for more than 15 minutes:
 time curl -fsS https://inkdeep.onrender.com/health
 ```
+
+Restore the path afterwards so the demo stays warm.
 
 ### Model and budget behavior to verify live
 
@@ -261,16 +271,16 @@ Done in the repository:
 - [x] API deployed at `https://inkdeep.onrender.com` with the environment above.
 - [x] `VITE_API_URL` and `PAGES_ENABLED` set; the Pages workflow deployed the site.
 - [x] README demo link confirmed reachable.
+- [x] Cold start measured: 17.9 s, with the health-check path cleared so the instance could sleep.
 
-Pending:
-
-- [ ] Measured cold start recorded here.
+Nothing on the list is open.
 
 Live checks on 2026-12-11: `/health` answered `200`; the Pages origin passed the CORS
 preflight; the first encounter generated in 2.1 s; the shared token meter moved from 0 to 1,823
 tokens for one encounter, and a short run used 5,568; Groq's quota headers appeared in
-`/api/budget`. The provider `429` mapping was confirmed against Groq directly, not yet under the
-demo's own caps.
+`/api/budget`; a cold start after 15 idle minutes took 17.9 s and reset the in-memory budget to
+`used: 0`. The provider `429` mapping was confirmed against Groq directly, not yet under the demo's
+own caps.
 
 ## Out of scope
 
