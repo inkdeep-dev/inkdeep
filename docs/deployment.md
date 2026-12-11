@@ -60,14 +60,15 @@ Set the API up first: the frontend build needs its URL.
 2. Render service deployed and healthy, with the environment below.
 3. Pages enabled: **Settings → Pages → Source: GitHub Actions**.
 4. Repository variables set: **Settings → Secrets and variables → Actions → Variables**.
-5. `PAGES_ENABLED` set to `true`, then run the `Pages` workflow (it also runs on `main`).
+5. `PAGES_ENABLED` set to `true`, then run the `Pages` workflow by hand for the first build.
 6. CORS on the API set to the Pages origin, and the landing page exercised end-to-end.
 
 ## Frontend: GitHub Pages
 
-`.github/workflows/pages.yml` builds `web/` and deploys `web/dist`. Both jobs skip unless
-`vars.PAGES_ENABLED == 'true'`, so the workflow does not fail while the repository is private and
-Pages is unavailable.
+`.github/workflows/pages.yml` builds `web/` and deploys `web/dist`. It runs as a reusable workflow
+from `release.yml`, which passes the release tag, and by manual dispatch; it does not run on every
+push to `main`. Both jobs skip unless `vars.PAGES_ENABLED == 'true'`, so the workflow does not fail
+while the repository is private and Pages is unavailable.
 
 | Repository variable | Demo value | Used for |
 | --- | --- | --- |
@@ -200,36 +201,58 @@ Restore the path afterwards so the demo stays warm.
 - BYOK keys are held in request scope, never logged or persisted; see `docs/architecture.md` and
   `SECURITY.md`. Visitors should use a scoped or spend-limited key.
 - Rotate the shared key on any suspicion; logs are visible to anyone with dashboard access.
+- The Render deploy hook is a secret too: it can start a build, but it cannot read the service
+  environment or change settings. Keep it in the `RENDER_DEPLOY_HOOK` Actions secret, never in a
+  workflow file or a variable.
 
 ## Runbook
 
-### Deploy the API
+### One-time setup
 
 1. Merge to `main` only with green CI.
 2. In Render: **New → Web Service**, connect the repository, branch `main`, runtime Docker, root
    `api/`, plan Free.
 3. Add the environment from the table above, then deploy.
-4. Confirm the deploy is live:
+4. Create a deploy hook: Render → the service → **Settings → Deploy Hook**, copy the URL.
+5. Store it as the `RENDER_DEPLOY_HOOK` secret in **Settings → Secrets and variables → Actions →
+   Secrets**. The URL can deploy the service, so it is a secret; nothing else reads it.
+6. Set `PAGES_ENABLED=true` and the `VITE_*` variables, then run the `Pages` workflow by hand for
+   the first build.
+
+### Deploy a release
+
+Merging to `main` deploys nothing. The demo moves only when a release is published, so the API and
+the site always run the same commit.
+
+1. Merge to `main` with green CI.
+2. Publish a release from the tip of `main`:
 
    ```bash
-   curl -fsS https://inkdeep.onrender.com/health
+   gh-inkdeep release create v0.4.0 --generate-notes --target main
+   ```
+
+   Or run the `Release` workflow by hand and pass an existing tag.
+3. The workflow POSTs the Render deploy hook, waits until `/health` reports the release commit,
+   checks `/api/budget`, then rebuilds Pages from the same tag.
+4. Confirm the release:
+
+   ```bash
+   curl -fsS https://inkdeep.onrender.com/health   # "commit" must be the release SHA
    curl -fsS https://inkdeep.onrender.com/api/budget
    ```
 
-### Deploy the frontend
+   Then open the site, start a run, and confirm the API calls succeed with no CORS error.
 
-1. Confirm `VITE_API_URL` and `VITE_SITE_URL` match the live API and Pages URLs.
-2. Set `PAGES_ENABLED=true`.
-3. Run the `Pages` workflow, or push to `main`.
-4. Open `https://inkdeep-dev.github.io/inkdeep/`, start a run, and confirm the API calls succeed
-   with no CORS error in the console.
+Render deploys the tip of its configured branch, not an arbitrary tag. If `main` moved past the
+release commit, the workflow fails and prints both SHAs; re-cut the release from the new tip.
 
 ### Roll back
 
 - **API:** Render keeps the two most recent deploys. **Deploys → Rollback** on the previous
-  successful deploy, or revert the offending commit on `main` and redeploy.
-- **Frontend:** re-run the last good `Pages` workflow run, or revert the commit on `main` and let
-  the workflow rebuild. Pages keeps the deployed artifact, not a history of sites.
+  successful deploy. A deploy hook always builds the branch tip, so re-releasing an old tag does
+  not roll the API back.
+- **Frontend:** re-run the `Pages` workflow from an earlier tag, or revert the offending commit on
+  `main` and publish a patch release. Pages keeps the deployed artifact, not a history of sites.
 - After a rollback, re-check `/health`, `/api/budget`, and one full run.
 
 ### Rotate the provider key
@@ -272,6 +295,8 @@ Done in the repository:
 - [x] `VITE_API_URL` and `PAGES_ENABLED` set; the Pages workflow deployed the site.
 - [x] README demo link confirmed reachable.
 - [x] Cold start measured: 17.9 s, with the health-check path cleared so the instance could sleep.
+- [x] `release.yml` deploys the API through the Render deploy hook and the site from the same tag;
+      `main` merges deploy nothing.
 
 Nothing on the list is open.
 

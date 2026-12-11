@@ -1,0 +1,85 @@
+name: Release
+
+# Deploys a published release to the demo: the API through its Render deploy
+# hook, then the web build from the same tag to GitHub Pages. Merging to main
+# deploys nothing, so the demo runs the newest release rather than the newest
+# commit.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to deploy, for example v0.4.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  api:
+    name: api
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.event.release.tag_name }}
+
+      - name: Resolve the release commit
+        id: release
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Trigger the Render deploy
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::error::Add the Render deploy hook as the RENDER_DEPLOY_HOOK repository secret."
+            exit 1
+          fi
+          curl -fsS -X POST "$HOOK"
+
+      - name: Wait for the release commit to serve traffic
+        env:
+          API_URL: ${{ vars.VITE_API_URL }}
+          EXPECTED: ${{ steps.release.outputs.sha }}
+        run: |
+          if [ -z "$API_URL" ]; then
+            echo "::error::Set the VITE_API_URL repository variable to the API origin."
+            exit 1
+          fi
+          for attempt in $(seq 1 80); do
+            live=$(curl -fsS --max-time 60 "$API_URL/health" | jq -r '.commit // empty' 2>/dev/null || true)
+            if [ "$live" = "$EXPECTED" ]; then
+              echo "Serving $live"
+              exit 0
+            fi
+            echo "attempt $attempt: serving ${live:-nothing}"
+            sleep 15
+          done
+          echo "::error::Render never served $EXPECTED. It deploys the tip of its branch, so publish the release from that commit."
+          exit 1
+
+      - name: Check the shared budget
+        env:
+          API_URL: ${{ vars.VITE_API_URL }}
+        run: |
+          curl -fsS "$API_URL/api/budget" | jq -e '.tokens.limit > 0' > /dev/null
+          echo "Shared budget is live."
+
+  web:
+    name: web
+    needs: api
+    permissions:
+      contents: read
+      pages: write
+      "id-token": write
+    uses: ./.github/workflows/pages.yml
+    with:
+      ref: ${{ inputs.tag || github.event.release.tag_name }}
