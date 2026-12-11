@@ -45,7 +45,10 @@ USER inkdeep
 
 EXPOSE 8000
 
+# Render and similar platforms inject PORT (Render's default is 10000) and route
+# only the bound port, so the entrypoint has to honor it. `exec` keeps Uvicorn as
+# PID 1 so it receives platform stop signals.
 HEALTHCHECK --interval=10s --timeout=3s --start-period=15s --retries=5 \
-    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+    CMD python -c "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:%s/health' % os.environ.get('PORT', '8000'), timeout=2)"
 
-CMD ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]
+CMD ["sh", "-c", "exec uvicorn api.main:app --host 0.0.0.0 --port \"${PORT:-8000}\" --proxy-headers"]

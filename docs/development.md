@@ -94,6 +94,8 @@ docker compose up --build
 
 `INK_DEEP_MODEL=auto` prefers OpenAI and falls back to Gemini when `GOOGLE_API_KEY` is set. Never commit `.env` or provider keys. The Compose stack is for local development: it is single-instance, has no authentication, and does not add TLS or a production reverse proxy.
 
+The public demo is a different shape — a static frontend on GitHub Pages calling a cross-origin API on Render. See [Deployment](deployment.md) for the hosting decision, configuration, cold-start trade-off, and runbook.
+
 Inspect service health with `docker compose ps`; both services define healthchecks, and the web service waits for the API to become healthy. Rebuild after changing source with `docker compose up --build`; restarting a container does not include new code.
 
 <!-- coderabbit-ai-generated:v1 -->

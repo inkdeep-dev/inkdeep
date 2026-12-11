@@ -3,9 +3,22 @@ import { useGame } from '../../contexts/GameContext';
 import { StaticScreenBackground } from '../StaticScreenBackground';
 import { gameTheme } from '../../theme/gameTheme';
 
+/**
+ * Render's free tier wakes a sleeping API in about a minute. Say so, but only
+ * after the wait has actually started to feel long, so a warm request never
+ * flashes infrastructure copy.
+ */
+const COLD_START_HINT_MS = 6_000;
+
 export const LoadingScreen: React.FC = () => {
   const { gameMode } = useGame();
   const classes = gameTheme(gameMode);
+  const [coldStart, setColdStart] = React.useState(false);
+
+  React.useEffect(() => {
+    const timer = window.setTimeout(() => setColdStart(true), COLD_START_HINT_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   return (
     <div
@@ -30,6 +43,14 @@ export const LoadingScreen: React.FC = () => {
               ? 'The arcane forces are aligning your adventure'
               : 'The party generators are working their magic'}
           </p>
+          {coldStart && (
+            <p
+              aria-live="polite"
+              className={`mx-auto max-w-md text-xs leading-relaxed ${classes.muted}`}
+            >
+              Waking the dungeon — the free demo sleeps between visitors.
+            </p>
+          )}
         </div>
 
         <div aria-hidden="true" className="flex justify-center gap-2.5">
