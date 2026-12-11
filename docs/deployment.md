@@ -248,6 +248,7 @@ never contain keys or provider bodies; if one does, treat it as a security incid
 Done in the repository:
 
 - [x] Written decision with frontend host, API host, model provider, cost, and risk.
+- [x] Repository public; Pages enabled with the GitHub Actions source; `VITE_SITE_URL` and `VITE_BASE_PATH` set.
 - [x] Pages workflow gated on `PAGES_ENABLED`, behind the visibility prerequisite.
 - [x] Vite `base`, router `basename`, and `404.html` fallback for the project site.
 - [x] `api/Dockerfile` binds to `$PORT` for Render and keeps the `/health` check.
@@ -260,8 +261,8 @@ Done in the repository:
 
 Pending, and only doable with the deploy accounts:
 
-- [ ] Repository public, Pages enabled, workflow run.
 - [ ] Render service deployed with the environment above.
+- [ ] `VITE_API_URL` set, `PAGES_ENABLED` set to `true`, and the workflow run.
 - [ ] Measured cold start recorded here.
 - [ ] CORS preflight and provider `429`/`401` checks verified live.
 - [ ] README demo link confirmed reachable.

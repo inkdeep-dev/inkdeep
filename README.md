@@ -16,7 +16,7 @@ whatever you want to try, and the dungeon writes the encounters, evaluates outco
 
 ## Public demo
 
-The free demo deploys the frontend to GitHub Pages at <https://inkdeep-dev.github.io/inkdeep/> and the API to Render's free tier, with a shared free model key plus an optional bring-your-own-key. Hosting decisions, configuration, limits, cold-start behavior, and the runbook are in [Deployment](docs/deployment.md); Pages stays disabled until the repository is public.
+The free demo deploys the frontend to GitHub Pages at <https://inkdeep-dev.github.io/inkdeep/> and the API to Render's free tier, with a shared free model key plus an optional bring-your-own-key. Hosting decisions, configuration, limits, cold-start behavior, and the runbook are in [Deployment](docs/deployment.md). Pages is enabled; the site goes live once the API service exists and `VITE_API_URL` is set.
 
 ## How a run works
 
