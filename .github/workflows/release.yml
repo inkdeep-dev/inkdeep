@@ -83,3 +83,4 @@ jobs:
     uses: ./.github/workflows/pages.yml
     with:
       ref: ${{ inputs.tag || github.event.release.tag_name }}
+      version: ${{ inputs.tag || github.event.release.tag_name }}

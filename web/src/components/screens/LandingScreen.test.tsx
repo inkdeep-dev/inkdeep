@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LandingScreen } from './LandingScreen';
 import type { Budget, GameContextType, TokenBudget } from '../../types/game';
@@ -257,5 +257,54 @@ describe('LandingScreen demo vigil', () => {
     );
     expect(screen.getByTestId('vigil-status')).toBe(status);
     expect(getBudget).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('LandingScreen release colophon', () => {
+  beforeEach(() => {
+    getBudget.mockReset();
+    getBudget.mockResolvedValue(budget());
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('links the built release tag to its release notes', async () => {
+    vi.stubEnv('VITE_APP_VERSION', 'v0.4.1');
+    vi.stubEnv('VITE_REPO_URL', 'https://github.com/inkdeep-dev/inkdeep');
+
+    renderScreen();
+    await screen.findByTestId('vigil-status');
+
+    const link = screen.getByRole('link', { name: 'Release v0.4.1' });
+    expect(link).toHaveTextContent('v0.4.1');
+    expect(link).toHaveAttribute(
+      'href',
+      'https://github.com/inkdeep-dev/inkdeep/releases/tag/v0.4.1'
+    );
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it.each(['', '   '])('renders no version when the build tag is blank (%j)', async (value) => {
+    vi.stubEnv('VITE_APP_VERSION', value);
+
+    renderScreen();
+    await screen.findByTestId('vigil-status');
+
+    expect(screen.queryByRole('link', { name: /^Release / })).not.toBeInTheDocument();
+    expect(screen.queryByText(/^v\d/)).not.toBeInTheDocument();
+  });
+
+  it('keeps the tag as text when outbound links are disabled', async () => {
+    vi.stubEnv('VITE_APP_VERSION', 'v0.4.1');
+    vi.stubEnv('VITE_REPO_URL', '');
+
+    renderScreen();
+    await screen.findByTestId('vigil-status');
+
+    expect(screen.getByText('v0.4.1')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Release v0.4.1' })).not.toBeInTheDocument();
   });
 });

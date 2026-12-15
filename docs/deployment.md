@@ -78,6 +78,9 @@ while the repository is private and Pages is unavailable.
 | `VITE_BASE_PATH` | `/inkdeep/` | Vite `base` for a project site |
 | `VITE_REPO_URL` | optional | Backlink override; unset uses the canonical repository |
 
+`release.yml` also passes the release tag to the Pages build as `VITE_APP_VERSION`, so the landing
+screen links that tag to its release notes. A manual `Pages` run has no tag and hides the line.
+
 The project site lives under `/inkdeep/`, so the build sets a non-root `base`. `BrowserRouter`
 uses `import.meta.env.BASE_URL` as its `basename`; without it, `/inkdeep/` falls through to the
 catch-all and renders NotFound. Root-relative art paths (`/images/...`) from the static screen art

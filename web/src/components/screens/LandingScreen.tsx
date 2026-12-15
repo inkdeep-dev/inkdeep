@@ -7,6 +7,7 @@ import { RepoLink } from '../RepoLink';
 import { ByokPanel, type ProviderMode } from '../ByokPanel';
 import { DemoVigil } from '../DemoVigil';
 import { useSharedBudget } from '../../hooks/useSharedBudget';
+import { resolveRepoUrl } from '../../utils/repoUrl';
 import { gameTheme } from '../../theme/gameTheme';
 
 /**
@@ -34,6 +35,14 @@ export const LandingScreen: React.FC = () => {
   // personal-key form opened.
   const showDemoStatus =
     !byok && (providerMode === 'free' || exhausted);
+
+  // The release workflow bakes its tag in. A local or manual build has no tag,
+  // so the colophon disappears rather than rendering an empty or broken line.
+  const appVersion = (import.meta.env.VITE_APP_VERSION ?? '').trim();
+  const repoUrl = resolveRepoUrl(import.meta.env.VITE_REPO_URL).replace(/\/+$/, '');
+  const releaseUrl = appVersion && repoUrl
+    ? `${repoUrl}/releases/tag/${encodeURIComponent(appVersion)}`
+    : null;
 
   return (
     <div
@@ -98,11 +107,32 @@ export const LandingScreen: React.FC = () => {
           className="mx-auto max-w-xl"
         />
 
-        <RepoLink
-          theme={classes}
-          lead="Built in the open — source, docs, and contribution guide on"
-          className="text-[11px]"
-        />
+        <footer className="space-y-2">
+          <RepoLink
+            theme={classes}
+            lead="Built in the open — source, docs, and contribution guide on"
+            className="text-[11px]"
+          />
+          {appVersion && (
+            // The tag keeps its exact case (`v0.4.1`); uppercasing the line
+            // would display `V0.4.1` and stop matching the release.
+            <p className={`text-[11px] tracking-[0.18em] ${classes.muted}`}>
+              {releaseUrl ? (
+                <a
+                  href={releaseUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Release ${appVersion}`}
+                  className={`rounded-sm ${classes.link}`}
+                >
+                  {appVersion}
+                </a>
+              ) : (
+                appVersion
+              )}
+            </p>
+          )}
+        </footer>
       </div>
     </div>
   );
