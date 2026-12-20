@@ -21,6 +21,7 @@ from game.rate_limit import (
     RateLimiter,
     RateLimitExceeded,
     current_game_id,
+    estimated_calls_per_run,
     rate_limit_byok,
     rate_limit_identity,
     rate_limiter,
@@ -37,6 +38,50 @@ class Clock:
 
     def __call__(self) -> float:
         return self.now
+
+
+def test_estimated_calls_per_run_covers_a_free_text_floor() -> None:
+    # Encounter, assessment, resolution per floor, plus the first encounter.
+    assert estimated_calls_per_run(10) == 31
+    assert estimated_calls_per_run(15) == 46
+    assert estimated_calls_per_run(0) == 1
+
+
+def test_one_demo_run_fits_the_per_ip_budget() -> None:
+    """A full 10-floor free-text run must fit the demo's per-IP daily cap (#168)."""
+
+    limiter = RateLimiter(
+        RateLimitConfig(calls_per_minute=0, calls_per_game=60, daily_calls_per_ip=40)
+    )
+    model = FakeModel()
+    service = GameService(
+        repository=InMemoryRepository(),
+        dungeon_master=DungeonMaster(model),
+        max_floors=10,
+        max_rerolls=0,
+        rng_seed=7,
+    )
+    limiter_ctx = rate_limiter.set(limiter)
+    identity_ctx = rate_limit_identity.set("ip:demo")
+    try:
+        game = service.create_game("fantasy", "Mira")
+        game = service.select_character(
+            game.game_id, 0, service.snapshot(game)["characterOptionSetId"]
+        )
+        while not game.is_game_complete and not game.is_game_over:
+            game = service.make_choice(
+                game.game_id, "I check the scene for a hidden mechanism"
+            )
+            if game.is_game_complete or game.is_game_over:
+                break
+            game = service.next_floor(game.game_id)
+    finally:
+        rate_limit_identity.reset(identity_ctx)
+        rate_limiter.reset(limiter_ctx)
+
+    assert game.is_game_complete
+    assert game.current_floor == service.max_floors
+    assert len(model.calls) == estimated_calls_per_run(service.max_floors)
 
 
 def test_disabled_limiter_allows_every_call() -> None:
@@ -515,7 +560,25 @@ def test_api_budget_endpoint_reports_provider_only(client: TestClient) -> None:
         "limitRequests": 1000,
         "resetRequests": "2m59s",
         "remainingTokens": 150000,
+        # 12 requests cannot pay for one 15-floor run.
+        "estimatedRuns": 0,
     }
+
+
+def test_api_budget_endpoint_estimates_provider_runs(
+    client: TestClient, monkeypatch
+) -> None:
+    _set_limiter(RateLimitConfig(calls_per_minute=0, calls_per_game=0))
+    record_provider_headers({"x-ratelimit-remaining-requests": "70"})
+    monkeypatch.setattr(
+        "api.routes.get_settings",
+        lambda: SimpleNamespace(model="openai", max_floors=10),
+    )
+
+    body = client.get("/api/budget").json()
+
+    # 70 requests / 31 calls per 10-floor free-text run.
+    assert body["provider"]["estimatedRuns"] == 2
 
 
 def test_api_budget_endpoint_never_exceeds_provider_remaining(
@@ -591,21 +654,17 @@ def test_api_budget_endpoint_reports_token_budget(
         )
     )
     app.state.rate_limiter.record_tokens(25_000)
-    monkeypatch.setattr(
-        "api.routes.get_settings",
-        lambda: SimpleNamespace(model="openai", demo_tokens_per_run=60_000),
-    )
 
     body = client.get("/api/budget").json()
 
     assert body["enabled"] is True
     assert body["source"] == "server"
+    # The token counter is a backstop; it carries no run estimate.
     assert body["tokens"] == {
         "enabled": True,
         "limit": 120_000,
         "used": 25_000,
         "remaining": 95_000,
-        "estimatedRuns": 1,
     }
 
 
@@ -641,7 +700,7 @@ def test_api_budget_endpoint_is_disabled_for_the_fake_model(
     )
     monkeypatch.setattr(
         "api.routes.get_settings",
-        lambda: SimpleNamespace(model="fake", demo_tokens_per_run=60_000),
+        lambda: SimpleNamespace(model="fake"),
     )
 
     body = client.get("/api/budget").json()

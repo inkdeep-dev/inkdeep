@@ -37,17 +37,17 @@ class ProviderBudgetResponse(ApiModel):
     limit_requests: int | None = None
     reset_requests: str | None = None
     remaining_tokens: int | None = None
+    # A rough, server-configured estimate; the limiter never uses it.
+    estimated_runs: int | None = None
 
 
 class TokenBudgetResponse(ApiModel):
-    """Process-wide daily token budget for the landing-page lantern gauge."""
+    """Process-wide daily token backstop; the landing page never shows it."""
 
     enabled: bool
     limit: int
     used: int
     remaining: int | None
-    # A rough, server-configured estimate; the limiter never uses it.
-    estimated_runs: int | None = None
 
 
 class BudgetResponse(ApiModel):

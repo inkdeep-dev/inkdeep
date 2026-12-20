@@ -13,7 +13,6 @@ const tokens = (overrides: Partial<TokenBudget> = {}): TokenBudget => ({
   limit: 200_000,
   used: 0,
   remaining: 200_000,
-  estimatedRuns: 3,
   ...overrides,
 });
 
@@ -30,7 +29,6 @@ const budget = (overrides: Partial<Budget> = {}): Budget => ({
     limit: 0,
     used: 0,
     remaining: null,
-    estimatedRuns: null,
   },
   ...overrides,
 });
@@ -72,15 +70,31 @@ describe('DemoVigil', () => {
     expect(status).toHaveAttribute('aria-live', 'polite');
     expect(status).toHaveAttribute('aria-atomic', 'true');
 
-    rerender(<DemoVigil read={ready(budget({ tokens: tokens() }))} theme={theme} />);
+    rerender(<DemoVigil read={ready(budget())} theme={theme} />);
 
     expect(screen.getByTestId('vigil-status')).toBe(status);
-    expect(status).toHaveTextContent(
-      "This instance's token pool is full — about 3 more runs."
-    );
+    expect(status).toHaveTextContent('20 of 20 demo calls are left today.');
   });
 
-  it('falls back to calls when the token cap is not configured', () => {
+  it('waits for the provider instead of showing the local token counter', () => {
+    renderVigil(
+      ready(
+        budget({
+          limit: 0,
+          remaining: null,
+          tokens: tokens(),
+        })
+      )
+    );
+
+    expect(screen.getByTestId('vigil-statement')).toHaveTextContent(
+      "The shared key's remaining requests appear after the first turn."
+    );
+    expect(screen.getByTestId('vigil-status')).not.toHaveTextContent('token');
+    expect(screen.queryByTestId('vigil-candles')).not.toBeInTheDocument();
+  });
+
+  it('falls back to calls when the token cap is the only local budget', () => {
     renderVigil(
       ready(
         budget({
@@ -88,7 +102,6 @@ describe('DemoVigil', () => {
             enabled: true,
             limit: 0,
             remaining: null,
-            estimatedRuns: null,
           }),
         })
       )
@@ -113,6 +126,7 @@ describe('DemoVigil', () => {
             limitRequests: 50,
             resetRequests: '2m',
             remainingTokens: null,
+            estimatedRuns: null,
           },
         })
       )
@@ -128,9 +142,61 @@ describe('DemoVigil', () => {
     expect(screen.getByTestId('vigil-status')).not.toHaveTextContent('midnight');
   });
 
-  it('says nothing when the server reports no remaining share', () => {
+  it('adds the full runs a provider quota still pays for', () => {
+    renderVigil(
+      ready(
+        budget({
+          source: 'provider',
+          limit: 0,
+          used: 0,
+          remaining: 40,
+          provider: {
+            remainingRequests: 40,
+            limitRequests: 100,
+            resetRequests: '6h',
+            remainingTokens: null,
+            estimatedRuns: 1,
+          },
+        })
+      )
+    );
+
+    expect(screen.getByTestId('vigil-statement')).toHaveTextContent(
+      'The shared key has 40 of 100 requests left — about 1 more run.'
+    );
+  });
+
+  it('warns when the provider quota no longer covers a run', () => {
+    renderVigil(
+      ready(
+        budget({
+          source: 'provider',
+          limit: 0,
+          used: 0,
+          remaining: 12,
+          provider: {
+            remainingRequests: 12,
+            limitRequests: 100,
+            resetRequests: '6h',
+            remainingTokens: null,
+            estimatedRuns: 0,
+          },
+        })
+      )
+    );
+
+    expect(screen.getByTestId('vigil-statement')).toHaveTextContent(
+      'The shared key has 12 of 100 requests left — not enough left for a full run.'
+    );
+  });
+
+  it('invites the first turn when the server has no figures yet', () => {
     const { container } = renderVigil(ready(budget({ remaining: null })));
-    expect(container).toBeEmptyDOMElement();
+
+    expect(within(container).getByTestId('vigil-statement')).toHaveTextContent(
+      "The shared key's remaining requests appear after the first turn."
+    );
+    expect(screen.queryByTestId('vigil-candles')).not.toBeInTheDocument();
   });
 
   it('names a missing shared budget without inventing a share', () => {
@@ -142,14 +208,41 @@ describe('DemoVigil', () => {
     expect(screen.queryByTestId('vigil-candles')).not.toBeInTheDocument();
   });
 
+  it('still warns when the local token backstop is spent', () => {
+    renderVigil(
+      ready(
+        budget({
+          limit: 0,
+          remaining: null,
+          tokens: tokens({ used: 200_000, remaining: 0 }),
+        })
+      )
+    );
+
+    expect(screen.getByTestId('vigil-statement')).toHaveTextContent(
+      "This instance's token backstop is spent, so model calls fail until midnight UTC."
+    );
+    expect(screen.getByTestId('vigil-candles')).toHaveAttribute('data-lit', '0');
+  });
+
   it('burns spent candles down to stubs instead of dimming them', () => {
-    const { container: full } = renderVigil(ready(budget({ tokens: tokens() })));
+    const { container: full } = renderVigil(ready(budget()));
     expect(Math.max(...waxHeights(full))).toBe(18);
 
     const { container: spent } = renderVigil(
       ready(
         budget({
-          tokens: tokens({ used: 200_000, remaining: 0, estimatedRuns: 0 }),
+          source: 'provider',
+          limit: 0,
+          used: 0,
+          remaining: 0,
+          provider: {
+            remainingRequests: 0,
+            limitRequests: 100,
+            resetRequests: '6h',
+            remainingTokens: null,
+            estimatedRuns: 0,
+          },
         })
       )
     );

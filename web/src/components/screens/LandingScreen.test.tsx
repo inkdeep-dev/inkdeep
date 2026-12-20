@@ -28,7 +28,6 @@ const budget = (overrides: Partial<Budget> = {}): Budget => ({
     limit: 0,
     used: 0,
     remaining: null,
-    estimatedRuns: null,
   },
   ...overrides,
 });
@@ -38,7 +37,6 @@ const tokenBudget = (overrides: Partial<TokenBudget> = {}): TokenBudget => ({
   limit: 200_000,
   used: 2_000,
   remaining: 198_000,
-  estimatedRuns: 3,
   ...overrides,
 });
 
@@ -76,81 +74,34 @@ describe('LandingScreen demo vigil', () => {
     getBudget.mockReset();
   });
 
-  it('burns a candle per eighth of the token pool and states the share', async () => {
-    getBudget.mockResolvedValue(budget({ tokens: tokenBudget() }));
+  it('waits for the provider quota instead of showing a token pool', async () => {
+    getBudget.mockResolvedValue(
+      budget({ limit: 0, remaining: null, tokens: tokenBudget() })
+    );
 
     renderScreen();
 
     expect(await screen.findByTestId('vigil-statement')).toHaveTextContent(
-      "This instance's token pool is 99% full — about 3 more runs."
+      "The shared key's remaining requests appear after the first turn."
     );
-    expect(screen.getByTestId('vigil-candles')).toHaveAttribute('data-lit', '8');
-    expect(screen.getByTestId('vigil-status')).toHaveTextContent(
-      'Refills at midnight UTC, and on restart.'
-    );
+    expect(screen.getByTestId('vigil-status')).not.toHaveTextContent('token pool');
+    expect(screen.queryByTestId('vigil-candles')).not.toBeInTheDocument();
     expect(getBudget).toHaveBeenCalledTimes(1);
   });
 
-  it('makes the last fifth unmistakable', async () => {
+  it('puts every candle out when the token backstop is spent and opens the key picker', async () => {
     getBudget.mockResolvedValue(
       budget({
-        tokens: tokenBudget({ used: 180_000, remaining: 20_000, estimatedRuns: 1 }),
+        limit: 0,
+        remaining: null,
+        tokens: tokenBudget({ used: 200_000, remaining: 0 }),
       })
     );
 
     renderScreen();
 
     expect(await screen.findByTestId('vigil-statement')).toHaveTextContent(
-      "This instance's token pool is 10% full — about 1 more run."
-    );
-    expect(screen.getByTestId('vigil-candles')).toHaveAttribute('data-lit', '1');
-  });
-
-  it('keeps one candle for a remainder that rounds below one percent', async () => {
-    getBudget.mockResolvedValue(
-      budget({
-        tokens: tokenBudget({ used: 199_999, remaining: 1, estimatedRuns: 0 }),
-      })
-    );
-
-    renderScreen();
-
-    expect(await screen.findByTestId('vigil-statement')).toHaveTextContent(
-      "<1% of this instance's token pool is left — not enough left for a full run."
-    );
-    expect(screen.getByTestId('vigil-candles')).toHaveAttribute('data-lit', '1');
-  });
-
-  it('drops the run clause when the server gives no estimate', async () => {
-    getBudget.mockResolvedValue(
-      budget({
-        tokens: tokenBudget({
-          used: 76_000,
-          remaining: 124_000,
-          estimatedRuns: null,
-        }),
-      })
-    );
-
-    renderScreen();
-
-    expect(await screen.findByTestId('vigil-statement')).toHaveTextContent(
-      "This instance's token pool is 62% full."
-    );
-    expect(screen.getByTestId('vigil-candles')).toHaveAttribute('data-lit', '5');
-  });
-
-  it('puts every candle out when the pool is spent and opens the key picker', async () => {
-    getBudget.mockResolvedValue(
-      budget({
-        tokens: tokenBudget({ used: 200_000, remaining: 0, estimatedRuns: 0 }),
-      })
-    );
-
-    renderScreen();
-
-    expect(await screen.findByTestId('vigil-statement')).toHaveTextContent(
-      "This instance's token pool is spent. The provider's own quota still applies."
+      "This instance's token backstop is spent, so model calls fail until midnight UTC."
     );
     expect(screen.getByTestId('vigil-candles')).toHaveAttribute('data-lit', '0');
     expect(await screen.findByTestId('byok-exhausted-note')).toHaveTextContent(
@@ -181,6 +132,7 @@ describe('LandingScreen demo vigil', () => {
           limitRequests: 30,
           resetRequests: '2m59s',
           remainingTokens: 150000,
+          estimatedRuns: 0,
         },
       })
     );
@@ -188,7 +140,9 @@ describe('LandingScreen demo vigil', () => {
     renderScreen();
 
     const status = await screen.findByTestId('vigil-status');
-    expect(status).toHaveTextContent('The shared key has 2 of 30 requests left.');
+    expect(status).toHaveTextContent(
+      'The shared key has 2 of 30 requests left — not enough left for a full run.'
+    );
     expect(status).toHaveTextContent(
       'Reported by the model provider; refills in about 3 min.'
     );

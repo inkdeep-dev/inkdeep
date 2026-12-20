@@ -3,7 +3,7 @@
 The public demo is the project's front door: a static frontend on GitHub Pages calling a
 single-instance API on Render's free tier, with a shared free provider key and optional
 bring-your-own-key. It is meant to cost $0 and to be unable to generate a bill. The trade-off is
-cold starts, lost games, and a hard daily token ceiling.
+cold starts, lost games, and a hard daily request ceiling.
 
 > Free tiers change. The terms below were verified on 2026-12-09 against the linked provider pages;
 > re-check them before launch and update this file with the new date.
@@ -24,8 +24,8 @@ The API can be deployed while the repository is still private.
 
 Both model paths ship at launch:
 
-- **Shared key (default).** The visitor plays with no setup, limited by the daily token and per-IP
-  budgets. This is the path that needs the Groq key in the Render environment.
+- **Shared key (default).** The visitor plays with no setup, limited by the provider's daily request
+  quota and the per-IP budgets. This is the path that needs the Groq key in the Render environment.
 - **Bring your own key (BYOK).** The visitor pastes a provider key in the landing panel. The API
   forwards it per request and never stores it. BYOK skips the shared budget but keeps the per-IP
   and per-game limits (`docs/architecture.md`, "Bring-your-own-key").
@@ -120,14 +120,29 @@ Create a **Web Service** from the repository, runtime **Docker**, root directory
 | `RATE_LIMIT_CALLS_PER_MINUTE` | `30` | Per-IP burst guard. |
 | `RATE_LIMIT_CALLS_PER_GAME` | `60` | One run cannot run away with the budget. |
 | `RATE_LIMIT_GAMES_PER_HOUR` | `20` | Bounds game creation, which skips model calls. |
-| `RATE_LIMIT_DAILY_TOKENS` | `200000` | Matches the Groq free daily token allowance. Counted in-process, so a deploy or restart starts it over; the landing page calls it this instance's budget and shows Groq's own request quota when it has one. |
-| `DEMO_TOKENS_PER_RUN` | `60000` | Landing-page run estimate; tune after measuring a run. |
-| `RATE_LIMIT_DAILY_CALLS_PER_IP` | `40` | One or two runs per visitor per day. |
+| `MAX_FLOORS` | `10` | A run that types an action on every floor spends 31 model calls; 15 floors cost 46, which leaves no room in the free provider's request window for a second visitor. |
+| `RATE_LIMIT_DAILY_TOKENS` | `200000` | Silent backstop, never shown as the demo budget. Groq publishes no daily token ceiling — its request headers are per day and its token header is per minute — so only the request quota is displayed. |
+| `RATE_LIMIT_DAILY_CALLS_PER_IP` | `40` | One complete 10-floor run (31 calls) with room for rerolls and a retry. |
 | `FORWARDED_ALLOW_IPS` | `*` | Render's proxy terminates TLS and sets the visitor IP. The instance is not directly reachable, so trusting the platform proxy is safe here. |
 
-Leave `RATE_LIMIT_DAILY_CALLS` at `0`: Groq's own request cap is the backstop, and the token budget
-is the number the UI shows. Keep one instance — every limiter is per process, and Render Free does
-not scale anyway.
+Leave `RATE_LIMIT_DAILY_CALLS` at `0`: Groq's own request cap is the backstop and the number the UI
+shows. The token cap stays configured as a silent second backstop, but it is never displayed.
+Keep one instance — every limiter is per process, and Render Free does not scale anyway.
+
+Requests, not tokens, are what one run spends most of. Measured with the deterministic fake model,
+a run that types an action on every floor costs 31 provider calls at `MAX_FLOORS=10` and 46 at
+`MAX_FLOORS=15`: one encounter per floor, plus an improvisation assessment and a resolution for
+free text, plus the first encounter. Suggested options save the assessment call, so they cost 26
+calls at 10 floors. The provider window observed on the demo reported 100 requests per reset, which
+covers two free-text runs at 10 floors and a third when players use the suggested options; at 15
+floors a second visitor would find the window nearly empty.
+
+The per-IP cap has to exceed one run's cost as well. The demo's 40 calls handle a 10-floor
+free-text run (31 calls) and leave nine for rerolls and repairs, while a 15-floor run needed 46 and
+could never finish (#168).
+
+The server also divides the provider's remaining requests by the same per-run estimate, so
+`GET /api/budget` reports full runs and never promises more than the request window can pay for.
 
 `GET /health` is the health check. `GET /api/budget` never spends a model call and is the quickest
 way to confirm the caps are live.
@@ -191,7 +206,9 @@ Restore the path afterwards so the demo stays warm.
 - A provider rate limit reaches the browser as `429` with `Retry-After`, never as `502`.
 - A bad provider key returns `401` "The provider rejected this key." for BYOK, without echoing the
   key; a broken shared key is a deploy error, not a visitor error.
-- `GET /api/budget` reports token `remaining`, `estimatedRuns`, and `source`.
+- `GET /api/budget` reports the provider's own request quota, the full runs it still pays for
+  (`provider.estimatedRuns`), plus the local counters and `source`. The landing page shows only
+  the provider figures; the token counter stays a backstop.
 - BYOK traffic leaves the shared counters unchanged.
 
 ## Security

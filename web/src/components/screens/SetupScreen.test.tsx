@@ -48,7 +48,6 @@ describe("SetupScreen hero name", () => {
         limit: 0,
         used: 0,
         remaining: null,
-        estimatedRuns: null,
       },
     });
   });
@@ -80,7 +79,6 @@ describe("SetupScreen hero name", () => {
         limit: 0,
         used: 0,
         remaining: null,
-        estimatedRuns: null,
       },
     });
 
