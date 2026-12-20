@@ -30,7 +30,8 @@ function freeBudgetStatus(budget?: Budget | null): {
   exhausted: boolean;
 } {
   const provider = budget?.provider;
-  // The provider's own quota is the honest number: it survives restarts.
+  // The provider's own quota is the honest number: it survives restarts and
+  // its request headers are per day, unlike its per-minute token headers.
   if (
     provider &&
     provider.remainingRequests !== null &&
@@ -45,16 +46,6 @@ function freeBudgetStatus(budget?: Budget | null): {
       exhausted: false,
     };
   }
-  const tokens = budget?.tokens;
-  if (tokens?.enabled && tokens.limit > 0 && tokens.remaining !== null) {
-    if (tokens.remaining <= 0) {
-      return { text: 'No demo tokens left this session', exhausted: true };
-    }
-    return {
-      text: `${tokens.remaining.toLocaleString('en-US')} of ${tokens.limit.toLocaleString('en-US')} tokens left this session`,
-      exhausted: false,
-    };
-  }
   if (budget?.enabled && budget.remaining !== null) {
     if (budget.remaining <= 0) {
       return { text: 'No demo calls left today', exhausted: true };
@@ -63,6 +54,15 @@ function freeBudgetStatus(budget?: Budget | null): {
       text: `${budget.remaining} demo ${budget.remaining === 1 ? 'call' : 'calls'} left`,
       exhausted: false,
     };
+  }
+  const tokens = budget?.tokens;
+  if (tokens?.enabled && tokens.remaining === 0) {
+    // The local token backstop blocks every call even though it is not shown
+    // as a budget of its own.
+    return { text: 'No demo capacity left until midnight', exhausted: true };
+  }
+  if (budget?.enabled) {
+    return { text: 'Shared daily budget, reported after the first turn', exhausted: false };
   }
   if (budget && !budget.enabled) {
     return { text: 'No shared demo budget configured', exhausted: false };

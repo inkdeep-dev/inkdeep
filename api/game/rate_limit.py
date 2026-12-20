@@ -35,6 +35,22 @@ GAME_CREATION_RETRY_MESSAGE = (
     "Too many adventures started. Wait a moment and try again."
 )
 
+# A free-text action spends one call on the assessment and one on the
+# resolution, every floor spends one on the next encounter, and the first
+# encounter is one more. Suggested options save the assessment call, so this is
+# the expensive path and the number the demo budgets against.
+CALLS_PER_FREE_TEXT_FLOOR = 3
+
+
+def estimated_calls_per_run(max_floors: int) -> int:
+    """Provider calls one run needs when the player types an action each floor.
+
+    This is an estimate for budget reporting, never a limit: rerolls and repair
+    calls cost extra, so the real run can be slightly more expensive.
+    """
+
+    return max(1, CALLS_PER_FREE_TEXT_FLOOR * max(0, int(max_floors)) + 1)
+
 
 @dataclass(frozen=True)
 class RateLimitConfig:

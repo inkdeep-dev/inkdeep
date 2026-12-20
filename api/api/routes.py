@@ -18,7 +18,11 @@ from api.schemas import (
     TokenBudgetResponse,
 )
 from game.core import Game
-from game.rate_limit import RateLimitExceeded, reserve_game_creation
+from game.rate_limit import (
+    RateLimitExceeded,
+    estimated_calls_per_run,
+    reserve_game_creation,
+)
 from game.service import (
     GameGenerationError,
     GameNotFound,
@@ -69,18 +73,28 @@ def get_budget(request: Request, response: Response) -> BudgetResponse:
     server_enabled = bool(status and status.enabled)
 
     quota = latest_provider_quota()
+    settings = get_settings()
+    fake_model = settings.model == "fake"
+    # The provider's request window is the ceiling the demo really lives under,
+    # so the landing page translates it into full runs instead of only the
+    # request count. Flooring the division keeps the promise conservative.
+    provider_runs = (
+        quota.remaining_requests
+        // estimated_calls_per_run(settings.max_floors)
+        if quota is not None and quota.remaining_requests is not None
+        else None
+    )
     provider = (
         ProviderBudgetResponse(
             remaining_requests=quota.remaining_requests,
             limit_requests=quota.limit_requests,
             reset_requests=quota.reset_requests,
             remaining_tokens=quota.remaining_tokens,
+            estimated_runs=provider_runs,
         )
         if quota is not None
         else None
     )
-    settings = get_settings()
-    fake_model = settings.model == "fake"
 
     if server_enabled and provider is not None and provider.remaining_requests is not None:
         # Never overpromise: the provider's org-wide quota may be lower.
@@ -101,14 +115,6 @@ def get_budget(request: Request, response: Response) -> BudgetResponse:
 
     token_status = limiter.token_budget() if limiter is not None else None
     tokens_enabled = not fake_model and bool(token_status and token_status.enabled)
-    estimated_runs = None
-    if (
-        token_status is not None
-        and token_status.enabled
-        and token_status.remaining is not None
-        and settings.demo_tokens_per_run > 0
-    ):
-        estimated_runs = token_status.remaining // settings.demo_tokens_per_run
 
     return BudgetResponse(
         enabled=not fake_model
@@ -124,7 +130,6 @@ def get_budget(request: Request, response: Response) -> BudgetResponse:
             limit=token_status.limit if token_status else 0,
             used=token_status.used if token_status else 0,
             remaining=token_status.remaining if token_status else None,
-            estimated_runs=estimated_runs,
         ),
     )
 

@@ -59,6 +59,8 @@ export interface ProviderBudget {
   limitRequests: number | null;
   resetRequests: string | null;
   remainingTokens: number | null;
+  /** A rough server-configured estimate of full runs; not a quota. */
+  estimatedRuns: number | null;
 }
 
 export interface Budget {
@@ -72,13 +74,16 @@ export interface Budget {
   tokens: TokenBudget;
 }
 
+/**
+ * The process-wide token backstop. It is enforced by the limiter but never
+ * shown as the demo budget: the provider's request headers are the day's
+ * allowance, while its token header is per minute.
+ */
 export interface TokenBudget {
   enabled: boolean;
   limit: number;
   used: number;
   remaining: number | null;
-  /** A rough server-configured estimate, not a quota. */
-  estimatedRuns: number | null;
 }
 
 export interface RollResult {

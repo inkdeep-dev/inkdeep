@@ -36,55 +36,8 @@ const toCandles = (share: number) =>
     ? 0
     : Math.max(1, Math.min(CANDLES, Math.round(share * CANDLES)));
 
-/** Never show 0% for a remainder, or a bare 100% for a partly spent pool. */
-const toPercent = (share: number) => {
-  const rounded = Math.round(share * 100);
-  if (share > 0 && rounded === 0) return '<1%';
-  if (share < 0.995) return `${rounded}%`;
-  return share >= 1 ? '100%' : '>99%';
-};
-
 const toneFor = (share: number): Tone =>
   share <= 0 ? 'spent' : share <= LOW_SHARE ? 'low' : 'calm';
-
-function tokenVigil(tokens: TokenBudget): Vigil {
-  const share = clampShare((tokens.remaining ?? 0) / tokens.limit);
-  const percent = toPercent(share);
-  const tone = toneFor(share);
-  const runs = tokens.estimatedRuns;
-  const used = `${tokens.used.toLocaleString('en-US')} of ${tokens.limit.toLocaleString('en-US')}`;
-
-  if (tone === 'spent') {
-    return {
-      lit: 0,
-      tone,
-      statement:
-        "This instance's token pool is spent. The provider's own quota still applies.",
-      note: `Refills at midnight UTC, and on restart. ${used} used.`,
-    };
-  }
-
-  const runClause =
-    runs === null
-      ? '.'
-      : runs === 0
-        ? ' — not enough left for a full run.'
-        : ` — about ${runs} more ${runs === 1 ? 'run' : 'runs'}.`;
-
-  // A nearly untouched pool reads better as "full" than as a rounded figure.
-  const fill = share >= 0.995 ? 'full' : `${percent} full`;
-  const opening =
-    tone === 'low' && runs === 0
-      ? `${percent} of this instance's token pool is left`
-      : `This instance's token pool is ${fill}`;
-
-  return {
-    lit: toCandles(share),
-    tone,
-    statement: `${opening}${runClause}`,
-    note: `Refills at midnight UTC, and on restart. ${used} used.`,
-  };
-}
 
 /** Render a provider reset window such as "12m57.599s" as readable text. */
 function resetClause(value: string | null): string | null {
@@ -105,23 +58,18 @@ function resetClause(value: string | null): string | null {
 
 /**
  * The provider's own quota, which is the only figure that reflects the real
- * account. The server's token counter starts again in every process, so it is
- * described as a per-instance budget rather than as the day's allowance.
+ * account: request headers are per day, while the token header is per minute.
  */
-function providerVigil(provider: ProviderBudget, tokens: TokenBudget): Vigil | null {
+function providerVigil(provider: ProviderBudget): Vigil | null {
   const limit = provider.limitRequests;
   const remaining = provider.remainingRequests;
   if (remaining === null || limit === null || limit <= 0) return null;
 
   const share = clampShare(remaining / limit);
   const reset = resetClause(provider.resetRequests);
-  const instance =
-    tokens.enabled && tokens.limit > 0
-      ? ` This instance has spent ${tokens.used.toLocaleString('en-US')} of ${tokens.limit.toLocaleString('en-US')} tokens.`
-      : '';
-  const note = `${
-    reset ? `Reported by the model provider; refills ${reset}.` : 'Reported by the model provider.'
-  }${instance}`;
+  const note = reset
+    ? `Reported by the model provider; refills ${reset}.`
+    : 'Reported by the model provider.';
 
   if (remaining <= 0) {
     return {
@@ -132,10 +80,20 @@ function providerVigil(provider: ProviderBudget, tokens: TokenBudget): Vigil | n
     };
   }
 
+  // The request count alone overpromises: one run costs several calls, so the
+  // server divides the remaining requests by that estimate.
+  const runs = provider.estimatedRuns;
+  const runClause =
+    runs === null
+      ? '.'
+      : runs === 0
+        ? ' — not enough left for a full run.'
+        : ` — about ${runs} more ${runs === 1 ? 'run' : 'runs'}.`;
+
   return {
     lit: toCandles(share),
     tone: toneFor(share),
-    statement: `The shared key has ${remaining.toLocaleString('en-US')} of ${limit.toLocaleString('en-US')} requests left.`,
+    statement: `The shared key has ${remaining.toLocaleString('en-US')} of ${limit.toLocaleString('en-US')} requests left${runClause}`,
     note,
   };
 }
@@ -194,16 +152,35 @@ function callVigil(budget: Budget): Vigil | null {
   };
 }
 
-function readVigil(budget: Budget): Vigil | null {
-  const { tokens } = budget;
+/**
+ * A spent token backstop blocks every call, so it still gets a line even
+ * though the landing page never presents the local token counter as a budget.
+ */
+function spentTokenVigil(tokens: TokenBudget): Vigil | null {
+  if (!tokens.enabled || tokens.remaining === null || tokens.remaining > 0) {
+    return null;
+  }
+  return {
+    lit: 0,
+    tone: 'spent',
+    statement:
+      "This instance's token backstop is spent, so model calls fail until midnight UTC.",
+    note: 'It starts over on restart. Use your own key to keep playing.',
+  };
+}
 
-  // The provider's quota is the real account; show it whenever it is known.
-  const provider = budget.provider ? providerVigil(budget.provider, tokens) : null;
+function readVigil(budget: Budget): Vigil | null {
+  // A spent token backstop fails every call, so it outranks the other figures.
+  const spent = spentTokenVigil(budget.tokens);
+  if (spent) return spent;
+
+  // The provider's request quota is the real account: request headers are per
+  // day, while its token header is per minute and cannot describe a day.
+  const provider = budget.provider ? providerVigil(budget.provider) : null;
   if (provider) return provider;
 
-  if (tokens.enabled && tokens.limit > 0 && tokens.remaining !== null) {
-    return tokenVigil(tokens);
-  }
+  const calls = callVigil(budget);
+  if (calls) return calls;
 
   if (!budget.enabled) {
     return {
@@ -214,7 +191,13 @@ function readVigil(budget: Budget): Vigil | null {
     };
   }
 
-  return callVigil(budget);
+  // A budget is configured, but the provider reports it on a response.
+  return {
+    lit: null,
+    tone: 'calm',
+    statement: "The shared key's remaining requests appear after the first turn.",
+    note: 'The provider reports them on the next model call.',
+  };
 }
 
 interface DemoVigilProps {

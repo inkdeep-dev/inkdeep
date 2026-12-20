@@ -55,7 +55,6 @@ const budget = (overrides: Partial<Budget> = {}): Budget => ({
     limit: 0,
     used: 0,
     remaining: null,
-    estimatedRuns: null,
   },
   ...overrides,
 });
@@ -89,49 +88,51 @@ describe('ByokPanel', () => {
     );
   });
 
-  it('shows the shared token budget when it is enabled', () => {
+  it('waits for the provider instead of showing the local token counter', () => {
     const game = makeContext();
     context.game = game;
     render(
       <ByokPanel
         theme={theme}
         budget={budget({
+          limit: 0,
+          remaining: null,
           tokens: {
             enabled: true,
             limit: 50000,
             used: 20000,
             remaining: 30000,
-            estimatedRuns: 6,
           },
         })}
       />
     );
 
     expect(screen.getByTestId('free-provider-status')).toHaveTextContent(
-      '30,000 of 50,000 tokens left this session'
+      'Shared daily budget, reported after the first turn'
     );
   });
 
-  it('reports an exhausted shared budget on the free option', () => {
+  it('reports a spent token backstop on the free option', () => {
     const game = makeContext();
     context.game = game;
     render(
       <ByokPanel
         theme={theme}
         budget={budget({
+          limit: 0,
+          remaining: null,
           tokens: {
             enabled: true,
             limit: 50000,
             used: 50000,
             remaining: 0,
-            estimatedRuns: 0,
           },
         })}
       />
     );
 
     expect(screen.getByTestId('free-provider-status')).toHaveTextContent(
-      'No demo tokens left this session'
+      'No demo capacity left until midnight'
     );
   });
 
