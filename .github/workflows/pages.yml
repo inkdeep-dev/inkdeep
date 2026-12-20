@@ -11,6 +11,10 @@ on:
         description: Git ref to build and deploy; defaults to the caller's ref.
         required: false
         type: string
+      version:
+        description: Release tag shown in the landing colophon; empty hides it.
+        required: false
+        type: string
   workflow_dispatch:
 
 permissions:
@@ -55,6 +59,7 @@ jobs:
           VITE_SITE_URL: ${{ vars.VITE_SITE_URL }}
           VITE_BASE_PATH: ${{ vars.VITE_BASE_PATH || '/' }}
           VITE_REPO_URL: ${{ vars.VITE_REPO_URL || 'https://github.com/inkdeep-dev/inkdeep' }}
+          VITE_APP_VERSION: ${{ inputs.version }}
         run: |
           if [ -z "$VITE_API_URL" ]; then
             echo "::error::Set the VITE_API_URL repository variable to the deployed API origin."
