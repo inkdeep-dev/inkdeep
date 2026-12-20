@@ -35,6 +35,21 @@ PLAIN_OPTION_RULES = (
     "\"Cross the bridge\", \"Cut the rope\", \"Call for help\"."
 )
 
+# The floor's encounter text is the whole of what the player reads, and the scene
+# image cannot supply what the prose leaves out. Earlier wording asked only for
+# length, so lines came back interchangeable and named riddles that were never
+# written. These rules keep each description a self-contained, concrete scene.
+ENCOUNTER_SCENE_RULES = (
+    "Each description must stand alone as a scene the player can act on. Name the "
+    "place and include at least two concrete sensory details, at least one of them "
+    "heard, smelled, touched, or tasted instead of seen. Name one specific object "
+    "rather than a general category. If the encounter has a riddle, inscription, or "
+    "code, quote it in full. A text encounter must show a visible target or "
+    "mechanism, or ask a clear question. Vary the opening sentence from the recent "
+    "floors. Do not begin every scene with something blocking the way. In funny "
+    "mode, stay absurd but concrete."
+)
+
 
 def guard_prompt(prompt: str) -> str:
     return f"{UNTRUSTED_CONTENT_RULES}\n{prompt}"
@@ -53,6 +68,8 @@ EVENT_GENERATION = (
     "Generate a bizarre or dramatic event that fits the ongoing solo campaign. "
     "Describe it in one or two clear sentences. "
     "The event should relate to the scenario and character. "
+    + ENCOUNTER_SCENE_RULES
+    + " "
     + PLAIN_LANGUAGE_RULES
 )
 
@@ -60,7 +77,9 @@ EVENT_GENERATION_JSON = (
     "Create the next encounter for the ongoing solo campaign. Return only a JSON object "
     'with the keys "description", "type", "options", "optionStats", "difficulty", "stat", '
     'and "reward". '
-    "The description must be one or two clear, dramatic sentences. The type must be either "
+    "The description must be one or two clear, dramatic sentences. "
+    + ENCOUNTER_SCENE_RULES
+    + " The type must be either "
     '"combat" or "text". For combat, provide exactly three action choices in options. '
     'For each combat option, add the matching entry in "optionStats": the ability that '
     'option mainly tests (one of "strength", "dexterity", "constitution", '
