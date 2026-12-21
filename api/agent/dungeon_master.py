@@ -21,6 +21,7 @@ from agent.prompts import (
     ACTION_RESOLUTION,
     DETERMINE_EVENT_OUTCOME,
     DETERMINE_EVENT_SUCCESS,
+    ENCOUNTER_NOVELTY_RULE,
     EPILOGUE_GENERATION,
     EVENT_GENERATION_JSON,
     EVENT_RARITY_GUIDANCE,
@@ -64,6 +65,13 @@ T = TypeVar("T")
 
 _WHITESPACE_RE = re.compile(r"\s+")
 MAX_SCENE_LENGTH = 400
+
+# The next-encounter prompt keeps the last few floors with their outcomes and
+# the player's words for continuity. Older floors are listed by description
+# only, as creatures and motifs that must not come back, which keeps the
+# prompt short even on the deepest floor.
+RECENT_HISTORY_LIMIT = 3
+MAX_USED_ENCOUNTERS = 12
 
 
 class DungeonMaster:
@@ -183,9 +191,10 @@ class DungeonMaster:
     def _event_history_text(self, history: list[Event] | None) -> str:
         if not history:
             return ""
-        recent = [event for event in history[-3:] if event.event_description]
-        if not recent:
+        described = [event for event in history if event.event_description]
+        if not described:
             return ""
+        recent = described[-RECENT_HISTORY_LIMIT:]
         lines = []
         for event in recent:
             outcome = event.event_outcome or "unresolved"
@@ -202,6 +211,31 @@ class DungeonMaster:
                 )
             lines.append(entry)
         return "\nRecent events:\n" + "\n".join(lines)
+
+    def _used_encounter_text(self, history: list[Event] | None) -> str:
+        """List earlier floors as a compact do-not-repeat block.
+
+        The recent floors above already carry their outcomes and the player's
+        words. Older floors only need their descriptions, because the next
+        encounter uses them solely to avoid repeating a creature, object, or
+        motif.
+        """
+        if not history:
+            return ""
+        described = [event for event in history if event.event_description]
+        if not described:
+            return ""
+        earlier = [
+            event.event_description for event in described[:-RECENT_HISTORY_LIMIT]
+        ]
+        block = ""
+        if earlier:
+            entries = "\n".join(
+                f"- {untrusted_block('event', description)}"
+                for description in earlier[-MAX_USED_ENCOUNTERS:]
+            )
+            block = f"\nEncounters already used:\n{entries}"
+        return f"{block}\n{ENCOUNTER_NOVELTY_RULE}"
 
     def create_event(
         self,
@@ -233,6 +267,7 @@ class DungeonMaster:
             + f"\nEncounter rarity: {event_rarity} — "
             + EVENT_RARITY_GUIDANCE[event_rarity]
             + self._event_history_text(history)
+            + self._used_encounter_text(history)
         )
         payload = self._generate_parsed(
             prompt,

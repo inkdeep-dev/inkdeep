@@ -12,8 +12,8 @@ import {
 
 /**
  * The pinned seed makes floor 1 the first failed check. Floors 4 and 5 also
- * fail, which is exactly enough to spend the default three rerolls; floor 8
- * then fails with no budget left.
+ * fail, which is exactly enough to spend the default three rerolls; floors 7
+ * and 8 then fail with no budget left.
  */
 async function resolveFloorWith(page: import("@playwright/test").Page, floor: number) {
   const encounter = encounterForFloor(floor);
@@ -76,13 +76,14 @@ test("rerolls a failed check and enforces the shared limit", async ({ page, requ
   await expect(page.getByTestId("reroll-check-button")).toHaveCount(0);
   await expect(rerollsRemaining(page, 0)).toBeVisible();
 
-  // Floors 6 and 7 succeed; floor 8 fails with no rerolls left.
+  // Floor 6 succeeds; floor 7 fails with the budget already spent.
   await continueTo(page, 6);
   await resolveFloorWith(page, 6);
   await expect(page.getByRole("heading", { name: "Success" })).toBeVisible();
   await continueTo(page, 7);
   await resolveFloorWith(page, 7);
-  await expect(page.getByRole("heading", { name: "Success" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Setback" })).toBeVisible();
+  await expect(page.getByTestId("reroll-check-button")).toHaveCount(0);
   await continueTo(page, 8);
   await resolveFloorWith(page, 8);
   await expect(page.getByRole("heading", { name: "Setback" })).toBeVisible();
