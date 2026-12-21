@@ -109,6 +109,121 @@ ENCOUNTERS = (
             "kind": "tool",
         },
     ),
+    # Floors 7 and up keep the fake honest over a full 15-floor run: one entry
+    # per floor, with no scene coming round again. These reuse curated image
+    # library lines verbatim, so the fake still matches a committed backdrop.
+    FakeEncounter(
+        description=(
+            "A rust-skinned scavenger the size of a pony drags itself from a collapsed "
+            "wall, its hide a patchwork of old armor plates it has eaten and never "
+            "digested. It smells your dented mail and decides, with a wet clicking "
+            "growl, that you are the freshest meal in the Undermarch."
+        ),
+        event_type="combat",
+        options=("Duck under its claws", "Strike the plate seams", "Pry the wall loose"),
+        option_stats=("dexterity", "strength", "intelligence"),
+        difficulty=14,
+        stat="strength",
+        reward={
+            "name": "Scavenger's Plate Scale",
+            "description": "A rusted armor scale the scavenger had eaten and never passed.",
+            "kind": "treasure",
+        },
+    ),
+    FakeEncounter(
+        description=(
+            "The stair spills onto a flooded landing where a cracked bronze bell hangs "
+            "from a single rusted chain, and as your lantern light touches the water, "
+            "something beneath it knocks the bell once — politely, deliberately, like a "
+            "host announcing a guest."
+        ),
+        event_type="text",
+        difficulty=11,
+        stat="wisdom",
+    ),
+    FakeEncounter(
+        description=(
+            "The corridor ends at a door swollen with damp, its iron lock orange with "
+            "rust and stubborn with age. A faint scratching sounds from the other side, "
+            "as if something small is waiting."
+        ),
+        event_type="text",
+        difficulty=10,
+        stat="wisdom",
+    ),
+    FakeEncounter(
+        description=(
+            "A sheet of pale cellar-bats peels loose from the ceiling, chittering as "
+            "they spiral toward your lantern. The corridor narrows to a choke of fallen "
+            "stone, and there is no path but through them."
+        ),
+        event_type="combat",
+        options=("Shield the lantern", "Duck through the choke", "Swing at the swarm"),
+        option_stats=("constitution", "dexterity", "strength"),
+        difficulty=12,
+        stat="dexterity",
+    ),
+    FakeEncounter(
+        description=(
+            "A loose flagstone clicks under your boot, and a cloud of chalky dust hisses "
+            "from a hairline crack—an old trap, half-dead but still hungry. The corridor "
+            "ahead waits, its rusted mechanism ticking like a slow heartbeat."
+        ),
+        event_type="text",
+        difficulty=12,
+        stat="intelligence",
+    ),
+    FakeEncounter(
+        description=(
+            "A thin, keening whine threads through the corridor ahead, and you find a "
+            "young cave fox twisting in a rusted wire snare staked to the stone, its eyes "
+            "bright with panic and its ribs showing. The wire is old but cruelly tight, "
+            "and somewhere deeper in the dark, something has already noticed the noise."
+        ),
+        event_type="text",
+        difficulty=10,
+        stat="wisdom",
+    ),
+    FakeEncounter(
+        description=(
+            "A cracked stone seal splits open in the floor, releasing a hissing cloud of "
+            "pale spores that drift toward your torchlight with unsettling purpose. "
+            "Somewhere beneath the dust, a low chittering suggests the swarm has a keeper."
+        ),
+        event_type="combat",
+        options=("Hold your breath", "Seal the crack", "Fan the spores aside"),
+        option_stats=("constitution", "strength", "dexterity"),
+        difficulty=13,
+        stat="constitution",
+        reward={
+            "name": "Sealed Spore Jar",
+            "description": "A stoppered jar of pale spores, still faintly warm.",
+            "kind": "tool",
+        },
+    ),
+    FakeEncounter(
+        description=(
+            "A pair of gaunt, wall-clawed rats burst from a crack in the masonry, drawn "
+            "by the smell of your rations — and behind them, a half-collapsed beam sags "
+            "across the only stair down."
+        ),
+        event_type="combat",
+        options=("Brace the beam", "Slip past the rats", "Shout down the stair"),
+        option_stats=("strength", "dexterity", "charisma"),
+        difficulty=12,
+        stat="dexterity",
+    ),
+    FakeEncounter(
+        description=(
+            "A shallow flood has swallowed the corridor ahead, its black water pricked "
+            "by dripping echoes and crossed by a single line of fresh, cloven tracks. "
+            "The slick stones beneath promise a cold, clumsy fall if you misread the "
+            "current."
+        ),
+        event_type="text",
+        difficulty=11,
+        stat="wisdom",
+    ),
 )
 EPILOGUE_TEXT = "The hero returns changed, and the road behind is quiet."
 INVALID_JSON_RESPONSE = "This response is deliberately not valid JSON."

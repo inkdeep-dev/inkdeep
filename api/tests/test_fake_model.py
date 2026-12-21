@@ -106,15 +106,15 @@ def _event_prompt(floor: int) -> str:
 def test_fake_model_encounters_change_between_floors() -> None:
     model = FakeModel()
 
-    events = [json.loads(model.get_response(_event_prompt(floor))) for floor in range(1, 7)]
+    events = [json.loads(model.get_response(_event_prompt(floor))) for floor in range(1, 16)]
     descriptions = [event["description"] for event in events]
 
-    assert len(set(descriptions)) >= 3
+    assert len(set(descriptions)) == 15
     assert all(first != second for first, second in zip(descriptions, descriptions[1:]))
     assert {event["type"] for event in events} == {"text", "combat"}
 
 
-@pytest.mark.parametrize("floor", range(1, 7))
+@pytest.mark.parametrize("floor", range(1, 16))
 def test_fake_model_encounter_fields_agree(floor: int) -> None:
     event = json.loads(FakeModel().get_response(_event_prompt(floor)))
 

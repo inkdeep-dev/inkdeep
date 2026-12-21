@@ -46,8 +46,24 @@ ENCOUNTER_SCENE_RULES = (
     "rather than a general category. If the encounter has a riddle, inscription, or "
     "code, quote it in full. A text encounter must show a visible target or "
     "mechanism, or ask a clear question. Vary the opening sentence from the recent "
-    "floors. Do not begin every scene with something blocking the way. In funny "
-    "mode, stay absurd but concrete."
+    "floors. Do not begin every scene with something blocking the way. Every floor "
+    "must show something new: a different place, a different threat, and a "
+    "different problem. Rotate the kind of trouble among a creature, a trap, a "
+    "riddle or puzzle, someone to talk to, and a dangerous place. Avoid stock "
+    "fantasy imagery such as glowing eyes, ancient evil, swirling mist, or "
+    "crumbling ruins. In funny mode, stay absurd but concrete."
+)
+
+# The event prompt carries the encounters already used in the run. Without an
+# explicit negative, small models recycle a favourite creature and motif (the
+# golem with glowing eyes reported in #170) until every floor looks the same.
+ENCOUNTER_NOVELTY_RULE = (
+    "All encounters already used in this run are listed above. The new encounter "
+    "must be clearly different from every one of them: a different place, a "
+    "different threat, and a different problem. Never reuse a creature, object, "
+    "place, or motif from them. If a golem already appeared, this floor needs "
+    "another creature, and a motif such as glowing eyes may appear only once in "
+    "a run."
 )
 
 
