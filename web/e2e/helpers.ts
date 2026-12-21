@@ -14,7 +14,8 @@ export type FakeEncounter = {
 };
 
 /**
- * The fake model cycles one encounter per floor, so a run sees scene variety.
+ * The fake model gives every floor through 15 its own encounter, so a full run
+ * sees scene variety and never repeats a floor.
  */
 export const ENCOUNTER_POOL: readonly FakeEncounter[] = [
   {
@@ -46,6 +47,60 @@ export const ENCOUNTER_POOL: readonly FakeEncounter[] = [
     description: "An ash wyrm uncoils from the chimney of a burnt lighthouse.",
     type: "combat",
     options: ["Roll beneath the tail", "Brace the door", "Shout a name it knows"],
+  },
+  {
+    description:
+      "A rust-skinned scavenger the size of a pony drags itself from a collapsed wall, its hide a patchwork of old armor plates it has eaten and never digested. It smells your dented mail and decides, with a wet clicking growl, that you are the freshest meal in the Undermarch.",
+    type: "combat",
+    options: ["Duck under its claws", "Strike the plate seams", "Pry the wall loose"],
+  },
+  {
+    description:
+      "The stair spills onto a flooded landing where a cracked bronze bell hangs from a single rusted chain, and as your lantern light touches the water, something beneath it knocks the bell once — politely, deliberately, like a host announcing a guest.",
+    type: "text",
+    options: [],
+  },
+  {
+    description:
+      "The corridor ends at a door swollen with damp, its iron lock orange with rust and stubborn with age. A faint scratching sounds from the other side, as if something small is waiting.",
+    type: "text",
+    options: [],
+  },
+  {
+    description:
+      "A sheet of pale cellar-bats peels loose from the ceiling, chittering as they spiral toward your lantern. The corridor narrows to a choke of fallen stone, and there is no path but through them.",
+    type: "combat",
+    options: ["Shield the lantern", "Duck through the choke", "Swing at the swarm"],
+  },
+  {
+    description:
+      "A loose flagstone clicks under your boot, and a cloud of chalky dust hisses from a hairline crack—an old trap, half-dead but still hungry. The corridor ahead waits, its rusted mechanism ticking like a slow heartbeat.",
+    type: "text",
+    options: [],
+  },
+  {
+    description:
+      "A thin, keening whine threads through the corridor ahead, and you find a young cave fox twisting in a rusted wire snare staked to the stone, its eyes bright with panic and its ribs showing. The wire is old but cruelly tight, and somewhere deeper in the dark, something has already noticed the noise.",
+    type: "text",
+    options: [],
+  },
+  {
+    description:
+      "A cracked stone seal splits open in the floor, releasing a hissing cloud of pale spores that drift toward your torchlight with unsettling purpose. Somewhere beneath the dust, a low chittering suggests the swarm has a keeper.",
+    type: "combat",
+    options: ["Hold your breath", "Seal the crack", "Fan the spores aside"],
+  },
+  {
+    description:
+      "A pair of gaunt, wall-clawed rats burst from a crack in the masonry, drawn by the smell of your rations — and behind them, a half-collapsed beam sags across the only stair down.",
+    type: "combat",
+    options: ["Brace the beam", "Slip past the rats", "Shout down the stair"],
+  },
+  {
+    description:
+      "A shallow flood has swallowed the corridor ahead, its black water pricked by dripping echoes and crossed by a single line of fresh, cloven tracks. The slick stones beneath promise a cold, clumsy fall if you misread the current.",
+    type: "text",
+    options: [],
   },
 ];
 
