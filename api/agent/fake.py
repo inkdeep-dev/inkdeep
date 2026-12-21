@@ -37,6 +37,7 @@ class FakeEncounter:
     difficulty: int = 10
     stat: str | None = None
     reward: dict[str, str] | None = None
+    answer: str | None = None
 
     def payload(self) -> dict[str, object]:
         return {
@@ -47,6 +48,7 @@ class FakeEncounter:
             "difficulty": self.difficulty,
             "stat": self.stat,
             "reward": self.reward,
+            "answer": self.answer,
         }
 
 
@@ -247,6 +249,7 @@ class FakeModel(ModelClient):
                 "stat": stat,
                 "improvisation": -2,
                 "note": "The dungeon isn't buying what you're selling.",
+                "solvesRiddle": False,
             }
         words = action.split()
         if not words or lowered_action in _VAGUE_ACTIONS or len(words) < 2:
@@ -254,6 +257,7 @@ class FakeModel(ModelClient):
                 "stat": stat,
                 "improvisation": -1,
                 "note": "That's a shrug in verb form.",
+                "solvesRiddle": False,
             }
 
         encounter = self._encounter_text(prompt)
@@ -271,23 +275,27 @@ class FakeModel(ModelClient):
                 "stat": stat,
                 "improvisation": 2,
                 "note": "Genuinely clever. The dungeon is taking notes.",
+                "solvesRiddle": False,
             }
         if overlap:
             return {
                 "stat": stat,
                 "improvisation": 1,
                 "note": "Works with the scene, not against it.",
+                "solvesRiddle": False,
             }
         if len(words) >= 4:
             return {
                 "stat": stat,
                 "improvisation": 1,
                 "note": "Specific enough to matter. The dungeon takes notice.",
+                "solvesRiddle": False,
             }
         return {
             "stat": stat,
             "improvisation": 0,
             "note": "Sensible, competent, and completely unmemorable.",
+            "solvesRiddle": False,
         }
 
     @staticmethod

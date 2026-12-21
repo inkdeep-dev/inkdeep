@@ -4,7 +4,13 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from game.core import ItemKind, Stat, coerce_item_kind, coerce_stat
+from game.core import (
+    MAX_RIDDLE_ANSWER_LENGTH,
+    ItemKind,
+    Stat,
+    coerce_item_kind,
+    coerce_stat,
+)
 from game.randomness import Rarity, parse_rarity
 
 # Loot text comes from the model, so it is bounded before it enters game state.
@@ -117,6 +123,15 @@ class ParsedEvent:
     rarity: Rarity | None = None
     reward: ParsedReward | None = None
     option_stats: tuple[Stat | None, ...] = ()
+    riddle_answer: str | None = None
+
+
+def _parse_riddle_answer(value: object) -> str | None:
+    """Read a hidden riddle answer, dropping anything unusable."""
+    if not isinstance(value, str):
+        return None
+    answer = " ".join(value.split())[:MAX_RIDDLE_ANSWER_LENGTH].strip()
+    return answer or None
 
 
 def _parse_option_stats(raw_stats: object, options: list[str]) -> tuple[Stat | None, ...]:
@@ -172,6 +187,11 @@ def parse_event(text: str) -> ParsedEvent:
             reward = _parse_reward(data.get(key))
             break
 
+    raw_answer = data.get(
+        "answer",
+        data.get("riddleAnswer", data.get("riddle_answer")),
+    )
+
     return ParsedEvent(
         description=description.strip(),
         event_type=event_type,
@@ -184,6 +204,7 @@ def parse_event(text: str) -> ParsedEvent:
             data.get("optionStats", data.get("option_stats")),
             options,
         ),
+        riddle_answer=_parse_riddle_answer(raw_answer),
     )
 
 
@@ -255,6 +276,9 @@ class ParsedAssessment:
     stat: Stat | None
     improvisation: int
     note: str = ""
+    # True only when the encounter asked a riddle or direct question and the
+    # player's answer solved it; a solved riddle skips the die roll.
+    solves_riddle: bool = False
 
 
 def _coerce_improvisation(value: object) -> int | None:
@@ -297,4 +321,13 @@ def parse_action_assessment(text: str) -> ParsedAssessment:
     note = ""
     if isinstance(raw_note, str):
         note = " ".join(raw_note.split())[:MAX_ASSESSMENT_NOTE_LENGTH].strip()
-    return ParsedAssessment(stat=stat, improvisation=score, note=note)
+    raw_solved = data.get(
+        "solvesRiddle",
+        data.get("solves_riddle", data.get("solved")),
+    )
+    return ParsedAssessment(
+        stat=stat,
+        improvisation=score,
+        note=note,
+        solves_riddle=raw_solved is True,
+    )

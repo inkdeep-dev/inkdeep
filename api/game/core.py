@@ -1,3 +1,4 @@
+import re
 import secrets
 import uuid
 from abc import ABC
@@ -19,6 +20,13 @@ ItemKind = Literal["tool", "weapon", "scroll", "treasure"]
 ITEM_KINDS: tuple[ItemKind, ...] = ("tool", "weapon", "scroll", "treasure")
 
 DEFAULT_ITEM_KIND: ItemKind = "treasure"
+
+# The hidden answer to a riddle encounter is model-authored narrative data, so
+# it is bounded and never echoed in snapshots. It is only used to recognise a
+# correct answer and to let the resolution reveal it after a wrong one.
+MAX_RIDDLE_ANSWER_LENGTH = 80
+
+_ANSWER_PUNCTUATION_RE = re.compile(r"[\W_]+", re.UNICODE)
 
 # Improvisation is rewarded with Flair. Every FLAIR_PER_FLOURISH points earns a
 # Flourish, up to MAX_FLOURISHES held; a Flourish buys advantage on one roll.
@@ -79,6 +87,39 @@ def coerce_stat(value: object) -> Stat | None:
         if normalized in STATS:
             return normalized  # type: ignore[return-value]
     return None
+
+
+def _normalize_riddle_text(text: str) -> list[str]:
+    cleaned = _ANSWER_PUNCTUATION_RE.sub(" ", (text or "").casefold())
+    tokens = cleaned.split()
+    if tokens and tokens[0] in {"a", "an", "the"}:
+        tokens = tokens[1:]
+    return tokens
+
+
+def _contains_phrase(tokens: list[str], phrase: list[str]) -> bool:
+    width = len(phrase)
+    if not width or width > len(tokens):
+        return False
+    return any(
+        tokens[index : index + width] == phrase
+        for index in range(len(tokens) - width + 1)
+    )
+
+
+def riddle_answer_matches(choice: str, answer: str | None) -> bool:
+    """True when the player's words match or mention the hidden answer.
+
+    Matching ignores case, punctuation, surrounding whitespace, and a leading
+    article, so ``map``, ``Map!``, and ``a map`` all solve the same riddle.
+    An answer mentioned inside a longer action also counts, such as
+    ``I shout map at the door``. Word boundaries are respected, so ``mapping``
+    does not match ``map``. Synonyms are left to the model assessment.
+    """
+    answer_tokens = _normalize_riddle_text(answer or "")
+    if not answer_tokens:
+        return False
+    return _contains_phrase(_normalize_riddle_text(choice), answer_tokens)
 
 
 # Every hero shares one point budget, so stat blocks stay fair without the
@@ -417,6 +458,9 @@ class Event(ABC):
         self.event_outcome: str | None = None
         self.difficulty: int = 10
         self.primary_stat: Stat | None = None
+        # Hidden answer for a riddle or direct-question encounter. It is never
+        # sent to the client; a matching reply succeeds without a roll.
+        self.riddle_answer: str | None = None
         # Suggested options may name the ability they test. The list is aligned
         # by index with ``options``; a mismatch means no stat tags are applied.
         self.option_stats: list[Stat | None] = []

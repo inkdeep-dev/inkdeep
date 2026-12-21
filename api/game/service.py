@@ -34,6 +34,7 @@ from game.core import (
     Player,
     Scenario,
     flair_title,
+    riddle_answer_matches,
 )
 from game.images import SceneMatcher
 from game.input import MAX_CHOICE_LENGTH, MAX_HERO_NAME_LENGTH, sanitize_player_text
@@ -415,11 +416,24 @@ class GameService:
         scenario = self._require_scenario(game)
         character = self._require_character(game)
         event = game.current_event
+        solved_by_answer = (
+            event.event_type == "text"
+            and riddle_answer_matches(player_choice, event.riddle_answer)
+        )
         if event.is_suggested_option(player_choice):
             # A suggested option names the ability it tests.
             stat = event.stat_for_option(player_choice)
             improvisation = 0
             note = ""
+            solves_riddle = solved_by_answer
+        elif solved_by_answer:
+            # A typed riddle answer that matches the hidden answer skips both
+            # the assessment and the die, so a short answer cannot be penalized
+            # into a setback.
+            stat = event.primary_stat
+            improvisation = 0
+            note = ""
+            solves_riddle = True
         else:
             # Free text gets one bounded, advisory assessment before the roll.
             # The dice still decide success; Flair only shifts the odds a little.
@@ -440,6 +454,7 @@ class GameService:
                 min(MAX_IMPROVISATION, int(assessment.improvisation)),
             )
             note = assessment.note
+            solves_riddle = event.event_type == "text" and assessment.solves_riddle
 
         modifier = character.modifier(stat) if stat is not None else 0
         modifier += improvisation
@@ -453,17 +468,19 @@ class GameService:
         prior_history_length = len(game.event_history)
         prior_turn_count = game.turn_count
         encounter = deepcopy(event)
-        if use_flourish:
-            # A failed generation rolls the whole mutation back, including this.
-            game.spend_flourish()
-        roll = game.action_roll(
-            event,
-            modifier=modifier,
-            stat=stat,
-            improvisation=improvisation,
-            flourish=use_flourish,
-            note=note,
-        )
+        roll = None
+        if not solves_riddle:
+            if use_flourish:
+                # A failed generation rolls the whole mutation back, including this.
+                game.spend_flourish()
+            roll = game.action_roll(
+                event,
+                modifier=modifier,
+                stat=stat,
+                improvisation=improvisation,
+                flourish=use_flourish,
+                note=note,
+            )
         resolved = self._generate(
             lambda: self.dungeon_master.resolve_action(
                 scenario=scenario,
@@ -473,9 +490,11 @@ class GameService:
                 roll=roll,
                 items=list(game.player.inventory),
                 history=game.event_history,
+                automatic_success=solves_riddle,
             ),
             "the action outcome",
         )
+        self._reveal_riddle_answer(resolved)
         game.current_event = resolved
         game.event_history.append(resolved)
         game.turn_count += 1
@@ -506,6 +525,22 @@ class GameService:
                 roll=roll,
             )
         return self._save(game)
+
+    @staticmethod
+    def _reveal_riddle_answer(event: Event) -> None:
+        """Guarantee a failed riddle reply names its hidden answer.
+
+        The resolution prompt asks the model to reveal the answer after a wrong
+        guess. If the narrative omits it, the service appends the answer so a
+        failed riddle never leaves the player without the solution.
+        """
+        if event.event_success is not False or not event.riddle_answer:
+            return
+        outcome = event.event_outcome or ""
+        if riddle_answer_matches(outcome, event.riddle_answer):
+            return
+        sentence = f"The correct answer was {event.riddle_answer}."
+        event.event_outcome = f"{outcome} {sentence}".strip()
 
     @staticmethod
     def _grant_reward(game: Game, event: Event) -> None:
@@ -585,6 +620,7 @@ class GameService:
             ),
             "the action outcome",
         )
+        self._reveal_riddle_answer(resolved)
         game.current_event = resolved
         game.event_history.append(resolved)
         game.turn_count += 1

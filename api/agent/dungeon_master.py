@@ -273,6 +273,17 @@ class DungeonMaster:
         event.primary_stat = coerce_stat(payload.stat)
         event.option_stats = list(payload.option_stats)
         event.reward = self._event_reward(payload.reward)
+        if (
+            payload.riddle_answer
+            and event.event_type == "text"
+            and not is_meta_instruction(payload.riddle_answer)
+        ):
+            event.riddle_answer = payload.riddle_answer
+        elif payload.riddle_answer and is_meta_instruction(payload.riddle_answer):
+            self.logger.warning(
+                "Rejected unsafe model output",
+                extra={"phase": "event answer", "output_class": "meta_instruction"},
+            )
         return event
 
     def _event_reward(self, reward: ParsedReward | None) -> Item | None:
@@ -330,6 +341,11 @@ class DungeonMaster:
         stat_note = (
             f"\nPrimary ability: {event.primary_stat}" if event.primary_stat else ""
         )
+        riddle_note = (
+            f"\nExpected answer: {untrusted_block('riddle_answer', event.riddle_answer)}"
+            if event.riddle_answer
+            else ""
+        )
         prompt = guard_prompt(
             ACTION_ASSESSMENT
             + f"\nScenario: {untrusted_block('scenario', scenario.scenario_description)}"
@@ -337,6 +353,7 @@ class DungeonMaster:
             + f"\nEncounter: {untrusted_block('encounter', event.event_description)}"
             + f"\nEncounter type: {event.event_type}"
             + stat_note
+            + riddle_note
             + self._inventory_text(items)
             + self._event_history_text(history)
             + f"\nPlayer Action: {untrusted_block('player_action', player_prompt)}"
@@ -361,11 +378,25 @@ class DungeonMaster:
         character: Character,
         event: Event,
         player_prompt: str,
-        roll: RollResult,
+        roll: RollResult | None = None,
         items: list[Item] | None = None,
         history: list[Event] | None = None,
+        *,
+        automatic_success: bool = False,
     ) -> Event:
+        if roll is None and not automatic_success:
+            raise ValueError("An action resolution needs a roll or automatic_success")
         stat_note = f"\nPrimary ability: {event.primary_stat}" if event.primary_stat else ""
+        riddle_note = (
+            f"\nExpected answer: {untrusted_block('riddle_answer', event.riddle_answer)}"
+            if event.riddle_answer
+            else ""
+        )
+        dice_note = (
+            f"\nDice: {roll.describe()}"
+            if roll is not None
+            else "\nDice: no roll was needed; the player answered the riddle correctly: success."
+        )
         prompt = guard_prompt(
             ACTION_RESOLUTION
             + f"\nScenario: {untrusted_block('scenario', scenario.scenario_description)}"
@@ -373,9 +404,10 @@ class DungeonMaster:
             + f"\nEncounter: {untrusted_block('encounter', event.event_description)}"
             + f"\nEncounter type: {event.event_type}"
             + stat_note
+            + riddle_note
             + self._inventory_text(items)
             + self._event_history_text(history)
-            + f"\nDice: {roll.describe()}"
+            + dice_note
             + f"\nPlayer Action: {untrusted_block('player_action', player_prompt)}"
         )
         parsed = self._generate_parsed(
@@ -386,8 +418,13 @@ class DungeonMaster:
         )
         event.player_input = player_prompt
         event.roll = roll
-        # The dice decide the result; the model only narrates it.
-        event.event_success = roll.success
+        # The dice decide the result; the model only narrates it. A solved
+        # riddle is the one automatic success, with no die on record.
+        if automatic_success:
+            event.event_success = True
+        else:
+            assert roll is not None
+            event.event_success = roll.success
         event.event_outcome = self._safe_text(
             parsed.outcome,
             phase="action resolution",

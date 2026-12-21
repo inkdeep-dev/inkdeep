@@ -50,6 +50,32 @@ ENCOUNTER_SCENE_RULES = (
     "mode, stay absurd but concrete."
 )
 
+# Riddle answers are generated with the encounter but kept hidden from the
+# player. A correct reply succeeds without a roll, so the answer is stored
+# separately instead of being implied by the dice.
+RIDDLE_ANSWER_RULES = (
+    "If a text encounter asks a riddle, puzzle, or direct question with one definite "
+    "answer, quote the question in full, set \"answer\" to the shortest correct answer, "
+    "and never reveal that answer in the description. For every other encounter set "
+    "\"answer\" to null."
+)
+
+# The assessment already sees the encounter and the player's action, so it can
+# recognise synonyms for a hidden riddle answer without a second model call.
+RIDDLE_ASSESSMENT_RULES = (
+    "If the encounter asks a riddle, puzzle, or direct question with a definite answer, "
+    "set \"solvesRiddle\" to true when the player's action gives that answer or a clear "
+    "synonym, and false otherwise. When an expected answer is supplied, compare against "
+    "it. A correct riddle answer succeeds without a roll, no matter how short the reply "
+    "is. For every other encounter set \"solvesRiddle\" to false."
+)
+
+# A wrong riddle reply still costs a roll, but the scene should teach the answer.
+RIDDLE_REVEAL_RULES = (
+    "If an expected riddle answer is supplied and the player's answer is wrong, have "
+    "the riddle's asker or the scene reveal the correct answer in the outcome."
+)
+
 
 def guard_prompt(prompt: str) -> str:
     return f"{UNTRUSTED_CONTENT_RULES}\n{prompt}"
@@ -76,7 +102,7 @@ EVENT_GENERATION = (
 EVENT_GENERATION_JSON = (
     "Create the next encounter for the ongoing solo campaign. Return only a JSON object "
     'with the keys "description", "type", "options", "optionStats", "difficulty", "stat", '
-    'and "reward". '
+    '"reward", and "answer". '
     "The description must be one or two clear, dramatic sentences. "
     + ENCOUNTER_SCENE_RULES
     + " The type must be either "
@@ -95,6 +121,8 @@ EVENT_GENERATION_JSON = (
     "or null. "
     "Most encounters have no reward; only offer loot when the encounter hides it. "
     "The system decides the final rarity and whether the item is found. "
+    + RIDDLE_ANSWER_RULES
+    + " "
     + PLAIN_LANGUAGE_RULES
     + " "
     + PLAIN_OPTION_RULES
@@ -142,6 +170,8 @@ ACTION_ASSESSMENT = (
     "twelve words telling the player why the bonus was awarded or withheld). Every note "
     "must be funny: a dry, witty one-liner that teases the action, never the player, and "
     "one clean jab beats three puns. Stay wry instead of cruel when the stakes are real. "
+    + RIDDLE_ASSESSMENT_RULES
+    + " "
     + PLAIN_LANGUAGE_RULES
     + " "
     "Do not include markdown fences or any other text."
@@ -160,6 +190,8 @@ ACTION_RESOLUTION = (
     "and the game service enforces the minimum and clamps the rest before it is "
     "applied. Return only a JSON object with the keys \"success\" (true or false, "
     'matching the roll), "outcome" (the narrative), and "damage" (the small integer). '
+    + RIDDLE_REVEAL_RULES
+    + " "
     + PLAIN_LANGUAGE_RULES
     + " "
     "Do not include markdown fences or any other text."
@@ -202,10 +234,13 @@ EVENT_SCHEMA = (
     '"optionStats": ["strength", "dexterity", null], "difficulty": 12, '
     '"stat": "dexterity" or null, '
     '"reward": {"name": "short item name", "description": "one short sentence", '
-    '"kind": "tool" or "weapon" or "scroll" or "treasure"} or null}. '
+    '"kind": "tool" or "weapon" or "scroll" or "treasure"} or null, '
+    '"answer": "short answer" or null}. '
     "Combat requires exactly three string options and an optionStats array of the same "
     "length; text requires an empty options array [] and an empty optionStats array []. "
     "Difficulty is an integer from 5 to 20. Most encounters have no reward. "
+    + RIDDLE_ANSWER_RULES
+    + " "
     + PLAIN_LANGUAGE_RULES
     + " "
     + PLAIN_OPTION_RULES
@@ -215,7 +250,7 @@ RESOLUTION_SCHEMA = (
 )
 ASSESSMENT_SCHEMA = (
     '{"stat": "dexterity" or null, "improvisation": 0, '
-    '"note": "at most twelve words, dry and witty"}'
+    '"note": "at most twelve words, dry and witty", "solvesRiddle": false}'
 )
 
 # Action resolution gets a compact inventory block. These bounds keep the prompt
