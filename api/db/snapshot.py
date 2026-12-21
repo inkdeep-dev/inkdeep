@@ -2,6 +2,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from game.core import (
+    MAX_RIDDLE_ANSWER_LENGTH,
     Character,
     Event,
     Game,
@@ -132,6 +133,7 @@ def _event_to_dict(event: Event) -> dict[str, Any]:
         "event_outcome": event.event_outcome,
         "difficulty": event.difficulty,
         "primary_stat": event.primary_stat,
+        "riddle_answer": event.riddle_answer,
         "option_stats": list(event.option_stats),
         "rarity": event.rarity,
         "roll": event.roll.as_dict() if event.roll is not None else None,
@@ -167,6 +169,12 @@ def _event_from_dict(data: dict[str, Any]) -> Event:
     event.event_outcome = data.get("event_outcome")
     event.difficulty = int(data.get("difficulty", 10))
     event.primary_stat = coerce_stat(data.get("primary_stat"))
+    raw_riddle_answer = data.get("riddle_answer")
+    event.riddle_answer = (
+        str(raw_riddle_answer)[:MAX_RIDDLE_ANSWER_LENGTH]
+        if raw_riddle_answer
+        else None
+    )
     raw_option_stats = data.get("option_stats")
     event.option_stats = (
         [coerce_stat(value) for value in raw_option_stats]
