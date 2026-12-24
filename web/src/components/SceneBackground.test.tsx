@@ -66,6 +66,29 @@ describe("SceneBackground", () => {
     expect(screen.getByRole("img")).toHaveAccessibleName("A rusted bridge");
   });
 
+  it("fills a positioned parent when rendered inline", () => {
+    render(
+      <SceneBackground
+        imageUrl="/images/scenes/bridge.webp"
+        imageAlt="A rusted bridge"
+        mode="fantasy"
+        variant="inline"
+        className="lg:hidden"
+      />,
+    );
+
+    act(() => created[0].onload?.());
+
+    const layer = document.querySelector('[data-variant="inline"]');
+    expect(layer).toHaveClass("absolute", "inset-0", "lg:hidden");
+    expect(layer).not.toHaveClass("fixed");
+    expect(screen.getByRole("img")).toHaveAttribute(
+      "src",
+      "/images/scenes/bridge.webp",
+    );
+    expect(screen.getByRole("img")).toHaveAccessibleName("A rusted bridge");
+  });
+
   it("keeps the gradient when the image fails to load", () => {
     const { rerender } = render(
       <SceneBackground imageUrl="/images/scenes/missing.webp" mode="fantasy" />,

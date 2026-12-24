@@ -58,7 +58,7 @@ export const SetupScreen: React.FC = () => {
       className={`relative isolate flex min-h-screen items-center justify-center p-4 sm:p-6 transition-colors duration-300 ${classes.bg} ${classes.sans}`}
     >
       <StaticScreenBackground screen="setup" mode={gameMode} />
-      <div aria-hidden="true" className={`pointer-events-none fixed inset-0 -z-10 ${classes.scrim}`} />
+      <div aria-hidden="true" className={`pointer-events-none fixed inset-0 z-0 ${classes.scrim}`} />
       <Card
         className={`relative z-10 w-full max-w-md rounded-sm motion-reduce:animate-none animate-fade-in ${classes.panel} ${classes.text}`}
       >

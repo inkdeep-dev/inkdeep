@@ -164,6 +164,10 @@ export const AdventureScreen: React.FC = () => {
   // The epilogue is a fixed screen, so give it committed art instead of
   // leaving the last encounter's backdrop (or a gradient) in place.
   const epilogueArt = isComplete ? staticScreenArt('epilogue', gameMode) : null;
+  // Below lg the single-column panels cover almost all of the viewport, so the
+  // header frames the art inline instead of relying on the fixed backdrop.
+  const sceneImageUrl = epilogueArt?.url ?? gameState.encounterImageUrl;
+  const sceneImageAlt = epilogueArt?.alt ?? gameState.encounterImageAlt;
 
   const healthDelta = healthFeedback.delta;
   const coinDelta = coinFeedback.delta;
@@ -288,9 +292,10 @@ export const AdventureScreen: React.FC = () => {
   return (
     <div className={`relative isolate min-h-screen p-4 sm:p-6 ${classes.bg} ${classes.sans}`}>
       <SceneBackground
-        imageUrl={epilogueArt?.url ?? gameState.encounterImageUrl}
-        imageAlt={epilogueArt?.alt ?? gameState.encounterImageAlt}
+        imageUrl={sceneImageUrl}
+        imageAlt={sceneImageAlt}
         mode={gameMode}
+        className="hidden lg:block"
       />
       <div className="relative z-10 mx-auto grid max-w-6xl gap-3 sm:gap-6 lg:grid-cols-[16rem_minmax(0,1fr)_14rem] lg:items-start xl:grid-cols-[18rem_minmax(0,1fr)_16rem]">
         <div className="flex flex-wrap items-center justify-between gap-2 lg:col-span-3 lg:grid lg:grid-cols-[16rem_minmax(0,1fr)_14rem] xl:grid-cols-[18rem_minmax(0,1fr)_16rem]">
@@ -444,8 +449,17 @@ export const AdventureScreen: React.FC = () => {
         </aside>
 
         <div className="order-2 min-w-0 space-y-4 sm:space-y-6 lg:order-none lg:col-start-2 lg:row-start-2">
-          <header className="min-w-0 motion-reduce:animate-none animate-fade-in">
-            <div className="flex flex-wrap items-end justify-between gap-3">
+          <header
+            className={`relative min-w-0 overflow-hidden rounded-sm border motion-reduce:animate-none animate-fade-in lg:border-0 ${classes.divider}`}
+          >
+            <SceneBackground
+              imageUrl={sceneImageUrl}
+              imageAlt={sceneImageAlt}
+              mode={gameMode}
+              variant="inline"
+              className="lg:hidden"
+            />
+            <div className="relative z-10 flex flex-wrap items-end justify-between gap-3 p-4 sm:p-5 lg:p-0">
               <div className="min-w-0 text-left">
                 <p className={`text-[10px] font-medium uppercase tracking-[0.26em] ${classes.accent}`}>
                   The Descent

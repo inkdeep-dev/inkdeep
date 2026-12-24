@@ -53,6 +53,7 @@ The enforceable companion to the visual language in [Vision](vision.md). It cove
 
 - UI icons come from `lucide-react`. Do not add emoji to chrome or controls.
 - Scene art renders through `SceneBackground`; a missing scene falls back to the mode gradient rather than a broken image.
+- Below `lg` the adventure header frames the active scene with the inline `SceneBackground` variant, so full-width panels cannot hide the art; from `lg` up the fixed backdrop returns. The mobile inline art carries its own stronger mode scrim because text sits directly over it.
 - Do not draw narrative content as an inline SVG. The d20 badge in `RollIndicator` is the exception because the die shape is the label's visual anchor.
 
 ## Checking a visual change

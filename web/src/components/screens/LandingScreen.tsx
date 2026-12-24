@@ -49,7 +49,7 @@ export const LandingScreen: React.FC = () => {
       className={`relative isolate flex min-h-screen items-center justify-center ${classes.bg} ${classes.sans}`}
     >
       <StaticScreenBackground screen="landing" mode={gameMode} />
-      <div aria-hidden="true" className={`pointer-events-none fixed inset-0 -z-10 ${classes.scrim}`} />
+      <div aria-hidden="true" className={`pointer-events-none fixed inset-0 z-0 ${classes.scrim}`} />
       <div
         className={`relative z-10 mx-auto max-w-2xl space-y-10 px-6 py-16 text-center motion-reduce:animate-none animate-fade-in ${classes.text}`}
       >

@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AdventureScreen } from "./AdventureScreen";
 import type { GameContextType, GameState, Rarity, RollResult } from "../../types/game";
@@ -99,6 +99,57 @@ describe("AdventureScreen rarity badge", () => {
 
     expect(document.querySelector("[data-rarity]")).toBeNull();
     expect(screen.getByText("Epilogue")).toBeInTheDocument();
+  });
+});
+
+describe("AdventureScreen scene art", () => {
+  let created: { onload: (() => void) | null }[] = [];
+
+  class FakeImage {
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    decoding = "";
+    #src = "";
+
+    get src() {
+      return this.#src;
+    }
+
+    set src(value: string) {
+      this.#src = value;
+      created.push(this);
+    }
+  }
+
+  beforeEach(() => {
+    context.game = null;
+    created = [];
+    vi.stubGlobal("Image", FakeImage);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("frames the scene in the header on mobile and keeps the backdrop on desktop", () => {
+    renderScreen({
+      encounterImageUrl: "/images/scenes/bridge.webp",
+      encounterImageAlt: "A rusted bridge",
+    });
+
+    act(() => created.forEach((image) => image.onload?.()));
+
+    expect(
+      screen.getAllByRole("img", { name: "A rusted bridge" }),
+    ).toHaveLength(2);
+    const inline = document.querySelector('[data-variant="inline"]');
+    const backdrop = document.querySelector('[data-variant="backdrop"]');
+    expect(inline).toHaveClass("lg:hidden");
+    expect(inline?.querySelector("img")).toHaveAttribute(
+      "src",
+      "/images/scenes/bridge.webp",
+    );
+    expect(backdrop).toHaveClass("hidden", "lg:block");
   });
 });
 

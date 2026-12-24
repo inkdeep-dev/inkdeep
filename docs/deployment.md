@@ -113,6 +113,7 @@ Create a **Web Service** from the repository, runtime **Docker**, root directory
 | `OPENAI_BASE_URL` | `https://api.groq.com/openai/v1` | Groq's OpenAI-compatible API. |
 | `OPENAI_MODEL` | `openai/gpt-oss-20b` | Free-tier Groq model also offered to BYOK. Groq retires models; check `GET /openai/v1/models` before changing it. |
 | `OPENAI_TIMEOUT` | `120` | Matches the frontend's 120-second request budget. |
+| `INK_DEEP_IMAGES_ENABLED` | `true` | Matches encounter scene backdrops against the committed library. The API image installs the `images` extra and pre-populates the embedding-model cache, so the matcher works offline; if loading still fails, turns keep the gradient instead of erroring. |
 | `CORS_ORIGINS` | `https://inkdeep-dev.github.io` | Exact Pages origin: no path, no trailing slash. |
 | `INK_DEEP_STORAGE` | `memory` | The filesystem is ephemeral; SQLite would be lost anyway. |
 | `INK_DEEP_MAX_GAMES` | `100` | Bounds stored games and generated stories. |
@@ -128,6 +129,11 @@ Create a **Web Service** from the repository, runtime **Docker**, root directory
 Leave `RATE_LIMIT_DAILY_CALLS` at `0`: Groq's own request cap is the backstop and the number the UI
 shows. The token cap stays configured as a silent second backstop, but it is never displayed.
 Keep one instance — every limiter is per process, and Render Free does not scale anyway.
+
+The API image includes the `images` extra and a pre-populated MiniLM embedding-model cache (about
+100 MB), so `INK_DEEP_IMAGES_ENABLED=true` matches encounter backdrops without runtime downloads.
+The model loads once at startup. If the 512 MB instance cannot hold it, set the flag to `false`
+instead of rebuilding; turns fall back to the gradient or the exact matcher.
 
 Requests, not tokens, are what one run spends most of. Measured with the deterministic fake model,
 a run that types an action on every floor costs 31 provider calls at `MAX_FLOORS=10` and 46 at
