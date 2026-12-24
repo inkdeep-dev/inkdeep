@@ -22,6 +22,7 @@ from agent.prompts import (
     DETERMINE_EVENT_OUTCOME,
     DETERMINE_EVENT_SUCCESS,
     ENCOUNTER_NOVELTY_RULE,
+    ENCOUNTER_SCENE_CUE_RULES,
     EPILOGUE_GENERATION,
     EVENT_GENERATION_JSON,
     EVENT_INVENTORY_RULES,
@@ -379,6 +380,16 @@ class DungeonMaster:
             block = f"\nEncounters already used:\n{entries}"
         return f"{block}\n{ENCOUNTER_NOVELTY_RULE}"
 
+    def _scene_cue_text(self, scene_cue: tuple[str, str] | None) -> str:
+        if not scene_cue:
+            return ""
+        trouble, shape = scene_cue
+        return (
+            f"\n{ENCOUNTER_SCENE_CUE_RULES}"
+            f"\nKind of trouble: {trouble}."
+            f"\nOpening shape: {shape}."
+        )
+
     def _parse_event_payload(self, text: str, *, history=None, items=None):
         payload = parse_event(text)
         problem = _riddle_layout_problem(payload) or _event_validation_problem(
@@ -459,6 +470,7 @@ class DungeonMaster:
         rarity: Rarity = "common",
         items: list[Item] | None = None,
         coins: int = 0,
+        scene_cue: tuple[str, str] | None = None,
     ) -> Event:
         """
         Creates an event for the game based on the current scenario and character.
@@ -470,6 +482,7 @@ class DungeonMaster:
         :param rarity: The rarity the service drew for this floor.
         :param items: The hero's current inventory.
         :param coins: The hero's current coin balance.
+        :param scene_cue: The service's trouble cue and opening shape for this floor.
         :return: An Event object with the generated event description.
         """
         event_rarity = parse_rarity(rarity) or "common"
@@ -483,6 +496,7 @@ class DungeonMaster:
             + tone
             + f"\nEncounter rarity: {event_rarity} — "
             + EVENT_RARITY_GUIDANCE[event_rarity]
+            + self._scene_cue_text(scene_cue)
             + self._event_inventory_text(items)
             + self._event_history_text(history)
             + self._used_encounter_text(history)

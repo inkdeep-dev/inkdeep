@@ -37,32 +37,53 @@ PLAIN_OPTION_RULES = (
 )
 
 # The floor's encounter text is the whole of what the player reads, and the scene
-# image cannot supply what the prose leaves out. Earlier wording asked only for
-# length, so lines came back interchangeable and named riddles that were never
-# written. These rules keep each description a self-contained, concrete scene.
+# image cannot supply what the prose leaves out. Earlier wording asked for two
+# sensory details with at least one non-visual, which small models satisfied with
+# the same smell-and-taste formula on every floor. These rules keep each
+# description a self-contained, concrete scene while leaving the sense choice
+# open and forbidding stacked sensory similes.
 ENCOUNTER_SCENE_RULES = (
     "Each description must stand alone as a scene the player can act on. Name the "
-    "place and include at least two concrete sensory details, at least one of them "
-    "heard, smelled, touched, or tasted instead of seen. Vary which senses you use "
-    "and avoid the same the air smells of X and you hear Y structure on every "
-    "floor. Name one specific object or feature rather than a general category; it "
-    "is part of the scene and is not automatically loot. If the "
-    "encounter has a riddle, inscription, or code, write the full question inside "
-    "double quotes and quote it in full; never refer to a riddle without stating "
-    "it. A text encounter must show a visible target or mechanism, or ask a clear "
-    "question. Vary the opening sentence from the recent floors: never start "
-    "consecutive floors with the same words, with You step into, or with You "
-    "stumble into, and do not start every description with In the. Every floor "
-    "must show something new: a different place, a different threat, and a "
-    "different problem. Do not reuse a room type, opening phrase, creature, or "
-    "prop from an earlier floor. Rotate the kind of trouble among a creature, a "
-    "trap, a riddle or puzzle, someone to talk to, and a dangerous place. Avoid "
-    "stock words such as cracked, rusted, stale, massive, dented, flickering, "
-    "echoing, and whispering, and avoid stock fantasy imagery such as glowing "
-    "eyes, ancient evil, swirling mist, or crumbling ruins. Write one or two short "
-    "sentences and never use a semicolon. Do not reuse classic riddles about an "
-    "echo, a map, keys, or a shadow; write an original short puzzle. In funny "
-    "mode, stay absurd but concrete."
+    "place and include at least one concrete, observable detail the hero can act "
+    "on. Use a sound, smell, touch, or taste only when it matters to the scene, "
+    "not as decoration. Never describe what the air smells or tastes like. Do not "
+    "stack sensory similes, list decorative materials such as obsidian or brass, "
+    "or mix senses just to sound strange. To make a scene new, change what is "
+    "happening, not the adjectives. Name one specific object or feature rather "
+    "than a general category; it is part of the scene and is not automatically "
+    "loot. If the encounter has a riddle, inscription, or code, write the full "
+    "question inside double quotes and quote it in full; never refer to a riddle "
+    "without stating it. A text encounter must show a visible target or mechanism, "
+    "or ask a clear question. Vary the opening sentence from the recent floors: "
+    "never start consecutive floors with the same words, with You step into, or "
+    "with You stumble into, and do not start every description with In the. Do "
+    "not reuse a room type, opening phrase, creature, or prop from an earlier "
+    "floor. Avoid stock words such as cracked, rusted, stale, massive, dented, "
+    "flickering, echoing, and whispering, and avoid stock fantasy imagery such as "
+    "glowing eyes, ancient evil, swirling mist, or crumbling ruins. Write one or "
+    "two short sentences and never use a semicolon. Do not reuse classic riddles "
+    "about an echo, a map, keys, or a shadow; write an original short puzzle. In "
+    "funny mode, stay absurd but concrete."
+)
+
+# The service draws one trouble cue and one opening shape per floor from the
+# run's seeded RNG, so variety is structural instead of left to the model.
+ENCOUNTER_SCENE_CUE_RULES = (
+    "This floor's scene cue is supplied below. Build the encounter around its kind "
+    "of trouble and opening shape. Treat the cue as guidance for what happens and "
+    "how the scene starts, not as text to quote. Satisfy it by changing the "
+    "situation, not by adding stranger materials or senses."
+)
+
+# Short structural examples of different scene shapes. Concrete imperatives and
+# a checklist tend to collapse into one template; three shapes show the range.
+ENCOUNTER_SCENE_EXAMPLES = (
+    "\nExamples of different scene shapes (structure only; never reuse their "
+    "details):\n"
+    "- A grey goose stands on the footbridge and lowers its neck at the hero.\n"
+    "- The rope holding a slack lift snaps, and the cage drops a hand's width "
+    "before the brake catches.\n"
+    "- A gatekeeper taps a locked hatch and waits for the hero to speak first."
 )
 
 # The event prompt carries the encounters already used in the run. Without an
@@ -143,6 +164,8 @@ EVENT_GENERATION = (
     "The event should relate to the scenario and character. "
     + ENCOUNTER_SCENE_RULES
     + " "
+    + ENCOUNTER_SCENE_EXAMPLES
+    + " "
     + PLAIN_LANGUAGE_RULES
 )
 
@@ -152,6 +175,8 @@ EVENT_GENERATION_JSON = (
     '"reward", and "answer". '
     "The description must be one or two clear, dramatic sentences. "
     + ENCOUNTER_SCENE_RULES
+    + " "
+    + ENCOUNTER_SCENE_EXAMPLES
     + " The type must be either "
     '"combat" or "text". For combat, provide exactly three action choices in options. '
     'For each combat option, add the matching entry in "optionStats": the ability that '

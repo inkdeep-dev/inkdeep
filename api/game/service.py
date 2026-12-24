@@ -234,6 +234,7 @@ class GameService:
                 rarity=game.event_rarity(target_floor),
                 items=list(game.player.inventory),
                 coins=game.player.coins,
+                scene_cue=game.event_scene_cue(target_floor),
             ),
             "the next encounter",
         )
@@ -376,6 +377,7 @@ class GameService:
                 rarity=game.event_rarity(1),
                 items=list(game.player.inventory),
                 coins=game.player.coins,
+                scene_cue=game.event_scene_cue(1),
             ),
             "the first encounter",
         )

@@ -8,6 +8,8 @@ from agent.dungeon_master import DungeonMaster
 from agent.fake import FakeModel
 from agent.prompts import (
     ENCOUNTER_NOVELTY_RULE,
+    ENCOUNTER_SCENE_CUE_RULES,
+    ENCOUNTER_SCENE_EXAMPLES,
     ENCOUNTER_SCENE_RULES,
     EVENT_GENERATION,
     EVENT_GENERATION_JSON,
@@ -32,13 +34,13 @@ def _scenario_and_hero() -> tuple[Scenario, Character]:
 def test_event_prompts_carry_the_scene_rules() -> None:
     for prompt in (EVENT_GENERATION, EVENT_GENERATION_JSON):
         assert ENCOUNTER_SCENE_RULES in prompt
+        assert ENCOUNTER_SCENE_EXAMPLES in prompt
 
 
 def test_scene_rules_demand_a_self_contained_concrete_scene() -> None:
     for phrase in (
         "stand alone",
-        "at least two concrete sensory details",
-        "instead of seen",
+        "one concrete, observable detail",
         "specific object",
         "quote it in full",
         "visible target or mechanism",
@@ -48,14 +50,54 @@ def test_scene_rules_demand_a_self_contained_concrete_scene() -> None:
         assert phrase in ENCOUNTER_SCENE_RULES
 
 
-def test_scene_rules_demand_a_new_scene_every_floor() -> None:
+def test_scene_rules_forbid_the_repeated_sensory_formula() -> None:
     for phrase in (
-        "Every floor must show something new",
-        "Rotate the kind of trouble",
+        "only when it matters to the scene",
+        "not as decoration",
+        "Never describe what the air smells or tastes like",
+        "decorative materials",
+        "change what is happening, not the adjectives",
+    ):
+        assert phrase in ENCOUNTER_SCENE_RULES
+    assert "at least two concrete sensory details" not in ENCOUNTER_SCENE_RULES
+
+
+def test_scene_rules_leave_trouble_rotation_to_the_service_cue() -> None:
+    for phrase in (
+        "Do not reuse a room type",
         "stock fantasy imagery",
         "glowing eyes",
     ):
         assert phrase in ENCOUNTER_SCENE_RULES
+    assert "Rotate the kind of trouble" not in ENCOUNTER_SCENE_RULES
+
+
+def test_event_prompt_includes_the_service_scene_cue() -> None:
+    model = FakeModel(delay_ms=0)
+    dungeon_master = DungeonMaster(model)
+    scenario, character = _scenario_and_hero()
+
+    dungeon_master.create_event(
+        scenario,
+        character,
+        floor=2,
+        max_floors=15,
+        scene_cue=("a trap or mechanical hazard", "warning: a sign signals what comes next"),
+    )
+
+    prompt = model.calls[0]
+    assert ENCOUNTER_SCENE_CUE_RULES in prompt
+    assert "Kind of trouble: a trap or mechanical hazard." in prompt
+    assert "Opening shape: warning: a sign signals what comes next." in prompt
+
+
+def test_event_prompt_without_a_cue_omits_the_cue_rules() -> None:
+    model = FakeModel(delay_ms=0)
+    scenario, character = _scenario_and_hero()
+
+    DungeonMaster(model).create_event(scenario, character, floor=1, max_floors=15)
+
+    assert ENCOUNTER_SCENE_CUE_RULES not in model.calls[0]
 
 
 def test_event_prompt_ties_takeable_objects_to_the_reward() -> None:
