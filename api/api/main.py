@@ -47,7 +47,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=["Retry-After"],
+    expose_headers=["Retry-After", "X-Rate-Limit-Scope"],
 )
 
 
@@ -76,7 +76,10 @@ async def model_rate_limit_error_handler(
     return JSONResponse(
         status_code=429,
         content={"detail": str(exc)},
-        headers={"Retry-After": str(exc.retry_after)},
+        headers={
+            "Retry-After": str(exc.retry_after),
+            "X-Rate-Limit-Scope": "provider",
+        },
     )
 
 

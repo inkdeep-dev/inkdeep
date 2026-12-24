@@ -3,6 +3,7 @@ import { ArrowRight, Dices, LoaderCircle, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { useGame } from '../../contexts/GameContext';
+import { ByokPanel } from '../ByokPanel';
 import { CoinIndicator } from '../CoinIndicator';
 import { FlairPanel } from '../FlairPanel';
 import { HealthIndicator } from '../HealthIndicator';
@@ -87,6 +88,8 @@ export const AdventureScreen: React.FC = () => {
     purchaseItem,
     startOver,
     rateLimitedUntil,
+    quotaNotice,
+    byok,
   } = useGame();
   const [textInput, setTextInput] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -552,6 +555,22 @@ export const AdventureScreen: React.FC = () => {
                 >
                   Too many requests. Try again in {rateLimitSeconds}s.
                 </div>
+              )}
+
+              {quotaNotice && (
+                <div
+                  role="status"
+                  className={`rounded-sm border px-4 py-3 text-xs leading-relaxed tracking-wide ${classes.notice}`}
+                >
+                  {quotaNotice.message}
+                  {quotaNotice.recoverable && !byok && (
+                    <p className="mt-1">Use your own key to keep playing.</p>
+                  )}
+                </div>
+              )}
+
+              {quotaNotice?.recoverable && (quotaNotice.scope === 'provider' || !byok) && (
+                <ByokPanel theme={classes} defaultOpen />
               )}
 
               {isComplete ? (

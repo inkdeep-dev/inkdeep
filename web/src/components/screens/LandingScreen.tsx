@@ -15,7 +15,7 @@ import { gameTheme } from '../../theme/gameTheme';
  * identity in both modes; only the committed art changes behind it.
  */
 export const LandingScreen: React.FC = () => {
-  const { gameMode, rateLimitedUntil, byok, setCurrentScreen } = useGame();
+  const { gameMode, rateLimitedUntil, quotaNotice, byok, setCurrentScreen } = useGame();
   const budgetRead = useSharedBudget(rateLimitedUntil);
   const { budget } = budgetRead;
   const [providerMode, setProviderMode] = useState<ProviderMode>('free');
@@ -102,7 +102,7 @@ export const LandingScreen: React.FC = () => {
         <ByokPanel
           theme={classes}
           budget={budget}
-          defaultOpen={exhausted}
+          defaultOpen={exhausted || Boolean(quotaNotice?.recoverable)}
           onModeChange={setProviderMode}
           className="mx-auto max-w-xl"
         />

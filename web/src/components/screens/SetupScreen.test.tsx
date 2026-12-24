@@ -15,16 +15,23 @@ vi.mock("../../utils/api", () => ({
   gameApi: { getBudget },
 }));
 
-const renderScreen = () => {
+const renderScreen = (overrides: Partial<GameContextType> = {}) => {
   const game = {
     gameState: null,
     gameMode: "fantasy",
     currentScreen: "setup",
     rateLimitedUntil: null,
+    quotaNotice: null,
+    byok: null,
+    byokRemembered: false,
     isWaiting: false,
     setGameMode: vi.fn(),
     setCurrentScreen: vi.fn(),
     startGame: vi.fn(),
+    setByok: vi.fn(),
+    setByokRemembered: vi.fn(),
+    forgetByok: vi.fn(),
+    ...overrides,
   } as unknown as GameContextType;
   context.game = game;
   render(<SetupScreen />);
@@ -85,6 +92,21 @@ describe("SetupScreen hero name", () => {
     renderScreen();
 
     expect(await screen.findByLabelText("OpenAI key")).toBeInTheDocument();
+  });
+
+  it("explains quota exhaustion and opens the personal-key form", async () => {
+    renderScreen({
+      quotaNotice: {
+        scope: "daily-ip",
+        message: "Your daily model-call budget has been exhausted. Try again tomorrow.",
+        recoverable: true,
+      },
+    });
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Use your own key to keep playing."
+    );
+    expect(screen.getByLabelText("OpenAI key")).toBeInTheDocument();
   });
 
   it("prefills a default name so a player can embark immediately", () => {

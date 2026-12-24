@@ -18,6 +18,7 @@ const makeContext = (overrides: Partial<GameContextType> = {}): GameContextType 
   gameMode: 'fantasy',
   currentScreen: 'landing',
   rateLimitedUntil: null,
+  quotaNotice: null,
   byok: null,
   byokRemembered: false,
   setGameMode: vi.fn(),

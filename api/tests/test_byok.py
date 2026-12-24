@@ -246,6 +246,7 @@ def test_byok_skips_the_shared_budget_but_has_its_own_bucket(monkeypatch) -> Non
 
         assert first.status_code == 200
         assert second.status_code == 429
+        assert second.headers["X-Rate-Limit-Scope"] == "daily-ip-byok"
         assert "own key" in second.json()["detail"]
         assert shared.status_code == 200
     finally:

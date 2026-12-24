@@ -13,6 +13,7 @@ from api.main import app
 from db.repository import InMemoryRepository
 from game.rate_limit import (
     DAILY_RETRY_MESSAGE,
+    DAILY_TOKEN_RETRY_MESSAGE,
     GAME_CREATION_RETRY_MESSAGE,
     GAME_RETRY_MESSAGE,
     IP_DAILY_RETRY_MESSAGE,
@@ -165,8 +166,9 @@ def test_per_ip_daily_limit_is_isolated_and_resets() -> None:
     )
 
     limiter.reserve("ip:a")
-    with pytest.raises(RateLimitExceeded, match=IP_DAILY_RETRY_MESSAGE):
+    with pytest.raises(RateLimitExceeded, match=IP_DAILY_RETRY_MESSAGE) as exc:
         limiter.reserve("ip:a")
+    assert exc.value.scope == "daily-ip"
     limiter.reserve("ip:b")
 
     clock.now = 24 * 60 * 60
@@ -181,8 +183,9 @@ def test_denied_minute_limit_does_not_charge_daily_budget() -> None:
     )
 
     limiter.reserve("ip:a")
-    with pytest.raises(RateLimitExceeded, match="Too many model requests"):
+    with pytest.raises(RateLimitExceeded, match="Too many model requests") as exc:
         limiter.reserve("ip:a")
+    assert exc.value.scope == "minute"
 
     clock.now = 60
     limiter.reserve("ip:a")
@@ -197,8 +200,9 @@ def test_byok_still_respects_the_per_game_cap() -> None:
     )
 
     limiter.reserve("ip:a", "game-1", byok=True)
-    with pytest.raises(RateLimitExceeded, match=GAME_RETRY_MESSAGE):
+    with pytest.raises(RateLimitExceeded, match=GAME_RETRY_MESSAGE) as exc:
         limiter.reserve("ip:a", "game-1", byok=True)
+    assert exc.value.scope == "game"
 
 
 def test_byok_skips_shared_daily_budgets() -> None:
@@ -216,8 +220,9 @@ def test_byok_skips_shared_daily_budgets() -> None:
     limiter.reserve("ip:a", "game-1", byok=True)
     # The BYOK day bucket is separate from the shared per-IP day bucket and
     # enforces the same configured cap; it stops BYOK from being unthrottled.
-    with pytest.raises(RateLimitExceeded, match="own key"):
+    with pytest.raises(RateLimitExceeded, match="own key") as exc:
         limiter.reserve("ip:a", "game-2", byok=True)
+    assert exc.value.scope == "daily-ip-byok"
     assert limiter.budget().used == 0
 
     clock.now = 60
@@ -304,8 +309,9 @@ def test_token_budget_blocks_calls_after_exhaustion() -> None:
     limiter.reserve("ip:a")
     limiter.record_tokens(100)
 
-    with pytest.raises(RateLimitExceeded, match="token budget"):
+    with pytest.raises(RateLimitExceeded, match="token budget") as exc:
         limiter.reserve("ip:a")
+    assert exc.value.scope == "daily-token"
 
 
 def test_token_budget_skips_byok() -> None:
@@ -441,6 +447,7 @@ def test_api_returns_429_with_retry_after(client: TestClient) -> None:
     assert first.status_code == 200
     assert second.status_code == 429
     assert second.headers["Retry-After"] == "60"
+    assert second.headers["X-Rate-Limit-Scope"] == "minute"
     assert second.json()["detail"] == MINUTE_RETRY_MESSAGE
 
 
@@ -483,6 +490,7 @@ def test_api_daily_budget_stops_model_calls(client: TestClient) -> None:
 
     assert first.status_code == 200
     assert second.status_code == 429
+    assert second.headers["X-Rate-Limit-Scope"] == "daily"
     assert second.json()["detail"] == DAILY_RETRY_MESSAGE
     assert int(second.headers["Retry-After"]) >= 1
 
@@ -497,6 +505,7 @@ def test_api_game_creation_limit(client: TestClient) -> None:
 
     assert first.status_code == 201
     assert second.status_code == 429
+    assert second.headers["X-Rate-Limit-Scope"] == "game-creation"
     assert second.json()["detail"] == GAME_CREATION_RETRY_MESSAGE
     assert int(second.headers["Retry-After"]) >= 1
 
@@ -631,7 +640,9 @@ def test_api_budget_endpoint_reports_the_installation_counter(
     assert _choose_hero(client).status_code == 200
     # The same caller is over the per-IP cap, but the installation budget is
     # what the landing page reports and it still has room.
-    assert _choose_hero(client).status_code == 429
+    limited = _choose_hero(client)
+    assert limited.status_code == 429
+    assert limited.headers["X-Rate-Limit-Scope"] == "daily-ip"
 
     body = client.get("/api/budget").json()
 
@@ -686,6 +697,24 @@ def test_api_budget_endpoint_is_enabled_by_tokens_alone(client: TestClient) -> N
     assert body["tokens"]["remaining"] == 50_000
 
 
+def test_api_token_budget_returns_daily_token_scope(client: TestClient) -> None:
+    _set_limiter(
+        RateLimitConfig(
+            calls_per_minute=0,
+            calls_per_game=0,
+            daily_tokens=100,
+            games_per_hour=0,
+        )
+    )
+    app.state.rate_limiter.record_tokens(100)
+
+    response = _choose_hero(client)
+
+    assert response.status_code == 429
+    assert response.headers["X-Rate-Limit-Scope"] == "daily-token"
+    assert response.json()["detail"] == DAILY_TOKEN_RETRY_MESSAGE
+
+
 def test_api_budget_endpoint_is_disabled_for_the_fake_model(
     client: TestClient, monkeypatch
 ) -> None:
@@ -727,6 +756,7 @@ def test_api_per_game_limit(client: TestClient) -> None:
     )
 
     assert limited.status_code == 429
+    assert limited.headers["X-Rate-Limit-Scope"] == "game"
     assert limited.json()["detail"] == GAME_RETRY_MESSAGE
     assert int(limited.headers["Retry-After"]) >= 1
 
@@ -757,6 +787,7 @@ def test_api_provider_rate_limit_maps_to_429(client: TestClient) -> None:
 
     assert response.status_code == 429
     assert response.headers["Retry-After"] == "17"
+    assert response.headers["X-Rate-Limit-Scope"] == "provider"
     assert "rate limited" in response.json()["detail"]
 
 

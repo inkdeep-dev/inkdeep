@@ -167,11 +167,22 @@ export interface GameState {
   encounterImageRequestUrl?: string | null;
 }
 
+/** A 429 that comes from an exhausted quota rather than a short burst limit. */
+export interface RateLimitNotice {
+  scope: string;
+  message: string;
+  /** True when a personal provider key can bypass the exhausted quota. */
+  recoverable: boolean;
+}
+
 export interface GameContextType {
   gameState: GameState | null;
   gameMode: GameMode;
   currentScreen: 'landing' | 'setup' | 'loading' | 'character' | 'adventure' | 'defeat';
+  /** End of a short burst cooldown; null when no timed lockout applies. */
   rateLimitedUntil: number | null;
+  /** Exhausted quota explanation; does not block the player with a countdown. */
+  quotaNotice: RateLimitNotice | null;
   /** The caller-supplied provider credential, or null for the shared demo key. */
   byok: ByokSettings | null;
   /** True when the credential is kept in this tab's session storage. */
