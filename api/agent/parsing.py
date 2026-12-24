@@ -5,7 +5,9 @@ from dataclasses import dataclass
 from typing import Any
 
 from game.core import (
+    MAX_IMPROVISATION,
     MAX_RIDDLE_ANSWER_LENGTH,
+    MIN_IMPROVISATION,
     ItemKind,
     Stat,
     coerce_item_kind,
@@ -18,8 +20,7 @@ MAX_ITEM_NAME_LENGTH = 60
 MAX_ITEM_DESCRIPTION_LENGTH = 200
 
 # The improvisation bonus is deliberately small: the d20 still decides success.
-MIN_IMPROVISATION = -2
-MAX_IMPROVISATION = 2
+# Its bounds live in game.core so snapshots clamp with the same range.
 MAX_ASSESSMENT_NOTE_LENGTH = 80
 
 REWARD_KEYS: tuple[str, ...] = ("reward", "item_reward", "itemReward", "item")

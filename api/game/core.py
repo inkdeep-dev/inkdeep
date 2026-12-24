@@ -34,6 +34,12 @@ FLAIR_PER_FLOURISH = 5
 MAX_FLAIR = 30
 MAX_FLOURISHES = 2
 
+# The improvisation score is a pre-roll judgment of a free-text action. It stays
+# small so the d20 still decides success, but a standout plan can reach +3 to
+# keep the top Flair titles within reach of a strong run.
+MIN_IMPROVISATION = -2
+MAX_IMPROVISATION = 3
+
 # Completion titles, highest threshold first. They read as the hero's legend
 # and turn the Flair meter into a run-long identity, not just a bonus.
 FLAIR_TITLES: tuple[tuple[int, str], ...] = (

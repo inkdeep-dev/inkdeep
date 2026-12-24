@@ -95,7 +95,7 @@ export interface RollResult {
   critical: boolean;
   /** The ability the action tested, or null when the scene named none. */
   stat: Stat | null;
-  /** The part of the modifier the model awarded for improvisation, in -2..2. */
+  /** The part of the modifier the model awarded for improvisation, in -2..3. */
   improvisation: number;
   /** Every die rolled; two entries when a Flourish granted advantage. */
   rolls: number[];

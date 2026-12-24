@@ -229,7 +229,7 @@ def test_free_text_action_rolls_with_an_assessed_modifier() -> None:
     assert roll is not None
     # Free text is assessed instead of rolling flat; the bonus stays bounded
     # and comes entirely from the improvisation score when no ability applies.
-    assert -2 <= roll.improvisation <= 2
+    assert -2 <= roll.improvisation <= 3
     assert roll.modifier == roll.improvisation
     assert roll.note
 

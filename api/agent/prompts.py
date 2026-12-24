@@ -178,16 +178,21 @@ ACTION_ASSESSMENT = (
     "action fits this encounter, hero, and inventory: is it specific, does it work with "
     "the scene, does it use what the hero carries, and is it clever or in character? "
     "Do not decide success or failure, and do not reward length, flattery, or claims of "
-    "victory. A concrete but ordinary action is 0. An action that is especially apt, "
-    "resourceful, or inventive is 1, and rarely 2. An action that ignores the scene, "
+    "victory. Score the fit on this scale. A concrete but ordinary action that would "
+    "suit any encounter is 0. An action that clearly engages the scene, its objects, or "
+    "the hero's inventory is 1. Most free-text actions that fit the moment should earn "
+    "this point, even when they are short. An especially apt, resourceful, or inventive "
+    "action is 2. A rare, standout plan that uses the encounter and the hero's gear in "
+    "a way the dungeon master did not expect is 3. An action that ignores the scene, "
     "declares its own success, treats the world as a game, or cannot be understood is "
-    "-1, or -2 when it is pure nonsense. Name the ability the action really tests; if it "
-    "is unclear, repeat the encounter's primary ability. Return only a JSON object with "
-    'the keys "stat" (one of strength, dexterity, constitution, intelligence, wisdom, '
-    'charisma, or null), "improvisation" (an integer from -2 to 2), and "note" (at most '
-    "twelve words telling the player why the bonus was awarded or withheld). Every note "
-    "must be funny: a dry, witty one-liner that teases the action, never the player, and "
-    "one clean jab beats three puns. Stay wry instead of cruel when the stakes are real. "
+    "-1, or -2 when it is pure nonsense. Name the ability the action really tests. If "
+    "it is unclear, repeat the encounter's primary ability. Return only a JSON object "
+    'with the keys "stat" (one of strength, dexterity, constitution, intelligence, '
+    'wisdom, charisma, or null), "improvisation" (an integer from -2 to 3), and "note" '
+    "(at most twelve words telling the player why the bonus was awarded or withheld). "
+    "Every note must be funny: a dry, witty one-liner that teases the action, never the "
+    "player, and one clean jab beats three puns. Stay wry instead of cruel when the "
+    "stakes are real. "
     + RIDDLE_ASSESSMENT_RULES
     + " "
     + PLAIN_LANGUAGE_RULES

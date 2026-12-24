@@ -52,6 +52,18 @@ class _InvalidAssessmentModel(FakeModel):
         return super().get_response(prompt)
 
 
+class _ExceptionalAssessmentModel(FakeModel):
+    """Return the top improvisation score for the advisory assessment call."""
+
+    def get_response(self, prompt: str) -> str:
+        if ASSESSMENT_MARKER in prompt.lower():
+            self.calls.append(prompt)
+            return json.dumps(
+                {"stat": "wisdom", "improvisation": 3, "note": "A rare spark."}
+            )
+        return super().get_response(prompt)
+
+
 class _FailingResolutionModel(FakeModel):
     """Fail the resolution call after the assessment and the spent Flourish."""
 
@@ -170,7 +182,7 @@ def _seed_rolling(target: int) -> int:
 
 @pytest.mark.parametrize(
     ("raw", "expected"),
-    [(7, 2), (-9, -2), ("1", 1), (" -2 ", -2), (1.6, 2), (0, 0)],
+    [(7, 3), (3, 3), (-9, -2), ("1", 1), (" -2 ", -2), (1.6, 2), (2.6, 3), (0, 0)],
 )
 def test_assessment_score_is_clamped(raw: object, expected: int) -> None:
     parsed = parse_action_assessment(json.dumps({"improvisation": raw}))
@@ -306,6 +318,19 @@ def test_improvisation_awards_flair_and_coins(game_service: GameService) -> None
     assert snapshot["flourishes"] == 0
 
 
+def test_an_exceptional_assessment_awards_three_flair_and_coins() -> None:
+    service = _service(_ExceptionalAssessmentModel())
+    game = _ready_game(service)
+
+    snapshot = service.snapshot(
+        service.make_choice(game.game_id, PREPARED_ACTION)
+    )
+
+    assert snapshot["lastRoll"]["improvisation"] == 3
+    assert snapshot["flair"] == 3
+    assert snapshot["coins"] == 3
+
+
 def test_negative_improvisation_awards_nothing(game_service: GameService) -> None:
     game = _ready_game(game_service)
 
@@ -375,7 +400,7 @@ def test_flair_and_the_receipt_survive_a_round_trip(
         success=True,
         critical=False,
         stat="dexterity",
-        improvisation=2,
+        improvisation=3,
         rolls=(12,),
         flourish=False,
         note=PREPARED_NOTE,
@@ -389,7 +414,7 @@ def test_flair_and_the_receipt_survive_a_round_trip(
     roll = _current_event(restored).roll
     assert roll is not None
     assert roll.stat == "dexterity"
-    assert roll.improvisation == 2
+    assert roll.improvisation == 3
     assert roll.rolls == (12,)
     assert roll.flourish is False
     assert roll.note == PREPARED_NOTE
