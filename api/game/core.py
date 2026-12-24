@@ -7,7 +7,6 @@ from threading import Lock
 from typing import Literal
 
 from game.randomness import (
-    REWARD_DROP_CHANCE,
     RandomEngine,
     Rarity,
     RollResult,
@@ -681,11 +680,12 @@ class Game:
         return RandomEngine(seed).choose_rarity(depth=target)
 
     def reward_item(self, event: Event) -> Item | None:
-        """Draw the loot an event hands out, or ``None`` when nothing drops.
+        """Return the loot an event grants, or ``None`` when it has none.
 
-        The model only proposes a reward. The drop chance depends on the
-        encounter's rarity and the final item rarity comes from the seeded
-        table, so the same resolved event always grants the same item.
+        The model only proposes a reward. A successful encounter always grants
+        the proposed item, and its final rarity comes from the seeded table so
+        the model's hint never decides loot. The same resolved event therefore
+        always grants the same item.
         """
         reward = event.reward
         if reward is None:
@@ -695,11 +695,6 @@ class Game:
             self.ensure_rng_seed(), "reward", depth, event.event_id
         )
         engine = RandomEngine(seed)
-        drop_chance = REWARD_DROP_CHANCE.get(
-            event.rarity, REWARD_DROP_CHANCE["common"]
-        )
-        if not engine.chance(drop_chance):
-            return None
         return Item(
             name=reward.name,
             description=reward.description,

@@ -41,16 +41,6 @@ RARITY_DC_BONUS: Final[dict[Rarity, int]] = {
     "legendary": 4,
 }
 
-# Chance that a proposed item reward is actually offered by an encounter.
-# Ordinary encounters rarely hand out loot; landmark ones usually do.
-REWARD_DROP_CHANCE: Final[dict[Rarity, float]] = {
-    "common": 0.2,
-    "uncommon": 0.3,
-    "rare": 0.4,
-    "epic": 0.55,
-    "legendary": 0.7,
-}
-
 MIN_DC = 5
 MAX_DC = 20
 

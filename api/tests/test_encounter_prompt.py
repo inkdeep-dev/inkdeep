@@ -58,6 +58,11 @@ def test_scene_rules_demand_a_new_scene_every_floor() -> None:
         assert phrase in ENCOUNTER_SCENE_RULES
 
 
+def test_event_prompt_ties_takeable_objects_to_the_reward() -> None:
+    assert "specific object the hero could take or steal" in EVENT_GENERATION_JSON
+    assert "a successful encounter grants the item" in EVENT_GENERATION_JSON
+
+
 def test_event_prompt_sent_to_the_model_carries_the_scene_rules() -> None:
     model = FakeModel(delay_ms=0)
     dungeon_master = DungeonMaster(model)
