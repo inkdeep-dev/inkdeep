@@ -55,6 +55,7 @@ from agent.safety import (
 from game.core import Character, Event, Item, Scenario, coerce_stat
 from game.randomness import (
     RARITY_DC_BONUS,
+    RIDDLE_TROUBLE_CUE,
     Rarity,
     RollResult,
     clamp_dc,
@@ -68,7 +69,9 @@ T = TypeVar("T")
 
 _WHITESPACE_RE = re.compile(r"\s+")
 _QUOTED_TEXT_RE = re.compile(r'["“][^"”]{8,}["”]')
+_QUOTED_QUESTION_RE = re.compile(r'["“][^"”]*\?["”]')
 _RIDDLE_CUE_RE = re.compile(r"\b(?:riddle|inscription|plaque|puzzle|question)\b", re.IGNORECASE)
+_RIDDLE_THEME_RE = re.compile(r"\b(?:riddle|inscription|puzzle)\b", re.IGNORECASE)
 _CLASSIC_RIDDLE_RE = re.compile(
     r"\bspeak without a mouth\b|\bhear without ears\b|\bI have cities\b|"
     r"\bcities,? but no houses\b|\bkeys? (?:but|and) (?:no locks|open no doors)\b|"
@@ -130,6 +133,26 @@ def _riddle_layout_problem(payload) -> str | None:
         )
     if description.rstrip().endswith(":"):
         return "the description ends with a colon and omits the question it introduces"
+    return None
+
+
+def _scene_cue_problem(payload, scene_cue) -> str | None:
+    """Keep riddles off floors whose scenario cue asks for another trouble."""
+    if not scene_cue:
+        return None
+    trouble = scene_cue[0]
+    if trouble == RIDDLE_TROUBLE_CUE:
+        return None
+    description = payload.description or ""
+    if (
+        payload.riddle_answer
+        or _QUOTED_QUESTION_RE.search(description)
+        or _RIDDLE_THEME_RE.search(description)
+    ):
+        return (
+            f"this floor's kind of trouble is {trouble}, not a riddle; "
+            "do not ask a riddle or set answer"
+        )
     return None
 
 
@@ -390,10 +413,14 @@ class DungeonMaster:
             f"\nOpening shape: {shape}."
         )
 
-    def _parse_event_payload(self, text: str, *, history=None, items=None):
+    def _parse_event_payload(
+        self, text: str, *, history=None, items=None, scene_cue=None
+    ):
         payload = parse_event(text)
-        problem = _riddle_layout_problem(payload) or _event_validation_problem(
-            payload, history, items
+        problem = (
+            _scene_cue_problem(payload, scene_cue)
+            or _riddle_layout_problem(payload)
+            or _event_validation_problem(payload, history, items)
         )
         if problem:
             raise ValueError(f"Invalid encounter: {problem}")
@@ -506,7 +533,7 @@ class DungeonMaster:
             prompt,
             phase="event",
             parser=lambda text: self._parse_event_payload(
-                text, history=history, items=items
+                text, history=history, items=items, scene_cue=scene_cue
             ),
             schema=EVENT_SCHEMA,
         )

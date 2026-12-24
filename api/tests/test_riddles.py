@@ -33,7 +33,7 @@ from game.core import (
     Scenario,
     riddle_answer_matches,
 )
-from game.randomness import RollResult
+from game.randomness import RIDDLE_TROUBLE_CUE, RollResult
 from game.service import GameService
 
 ASSESSMENT_MARKER = "assess the player's free-text action"
@@ -146,6 +146,11 @@ def test_prompts_carry_the_riddle_rules() -> None:
     assert '"solvesRiddle"' in ASSESSMENT_SCHEMA
 
 
+def test_riddle_rules_restrict_riddles_to_riddle_cues() -> None:
+    assert "floor's scene cue asks for a riddle" in RIDDLE_ANSWER_RULES
+    assert "do not ask a riddle" in RIDDLE_ANSWER_RULES
+
+
 def test_parse_event_keeps_and_bounds_the_hidden_answer() -> None:
     parsed = parse_event(
         json.dumps(
@@ -247,6 +252,55 @@ def test_create_event_rejects_a_hidden_answer_without_a_question() -> None:
     }
     with pytest.raises(ModelResponseError):
         DungeonMaster(_PayloadModel(payload)).create_event(scenario, character)
+
+
+def test_create_event_repairs_a_riddle_on_a_non_riddle_cue() -> None:
+    scenario = Scenario(scenario_description="A hall.")
+    character = Character(character_description="A seeker.")
+    invalid = {
+        "description": 'A plaque asks: "I show roads and rivers on folded paper. What am I?"',
+        "type": "text",
+        "options": [],
+        "answer": "map",
+    }
+    valid = {
+        "description": "A pressure plate clicks under the hero's boot.",
+        "type": "text",
+        "options": [],
+        "answer": None,
+    }
+    model = _ScriptedModel(json.dumps(invalid), json.dumps(valid))
+
+    event = DungeonMaster(model).create_event(
+        scenario,
+        character,
+        scene_cue=("a trap or mechanical hazard", "arrival: the hero comes upon the scene"),
+    )
+
+    assert event.riddle_answer is None
+    assert len(model.calls) == 2
+    assert "not a riddle" in model.calls[1]
+
+
+def test_create_event_allows_a_riddle_on_a_riddle_cue() -> None:
+    scenario = Scenario(scenario_description="A hall.")
+    character = Character(character_description="A seeker.")
+    payload = {
+        "description": 'A plaque asks: "I show roads and rivers on folded paper. What am I?"',
+        "type": "text",
+        "options": [],
+        "answer": "map",
+    }
+    model = _PayloadModel(payload)
+
+    event = DungeonMaster(model).create_event(
+        scenario,
+        character,
+        scene_cue=(RIDDLE_TROUBLE_CUE, "challenge: something addresses the hero"),
+    )
+
+    assert event.riddle_answer == "map"
+    assert len(model.calls) == 1
 
 
 def test_a_negated_riddle_answer_does_not_auto_solve() -> None:

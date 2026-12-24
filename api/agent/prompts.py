@@ -72,7 +72,9 @@ ENCOUNTER_SCENE_CUE_RULES = (
     "This floor's scene cue is supplied below. Build the encounter around its kind "
     "of trouble and opening shape. Treat the cue as guidance for what happens and "
     "how the scene starts, not as text to quote. Satisfy it by changing the "
-    "situation, not by adding stranger materials or senses."
+    "situation, not by adding stranger materials or senses. Ask a riddle only when "
+    "the kind of trouble is a riddle, puzzle, or inscription; otherwise make the "
+    "encounter about the trouble named in the cue and set answer to null."
 )
 
 # Short structural examples of different scene shapes. Concrete imperatives and
@@ -103,16 +105,19 @@ ENCOUNTER_NOVELTY_RULE = (
 # player. A correct reply succeeds without a roll, so the answer is stored
 # separately instead of being implied by the dice.
 RIDDLE_ANSWER_RULES = (
-    "Ask a riddle only when the description asks a clear question and quotes the full "
-    "question inside double quotes, ending with a question mark. The clue must make "
-    "exactly one answer correct. For a multiple-choice question, state a concrete clue "
-    "that selects exactly one option; never ask an opinion question with no clue. Do "
-    "not use classic riddles about an echo, a map, keys, or a shadow. Never write a "
-    "sentence in the description that gives the answer away, and never reveal the "
-    "answer in a location name or an option label. Set \"answer\" to the shortest "
-    "correct answer, or null when there is no quoted question. For combat encounters, "
-    "ordinary scenes, or any description without a quoted question, set \"answer\" to "
-    "null."
+    "Ask a riddle only when the floor's scene cue asks for a riddle, puzzle, or "
+    "inscription. When the scene cue names another kind of trouble, or no cue is "
+    "given and the scene is an ordinary one, do not ask a riddle and set answer to "
+    "null. When you do ask a riddle, the description must ask a clear question and "
+    "quote the full question inside double quotes, ending with a question mark. "
+    "The clue must make exactly one answer correct. For a multiple-choice question, "
+    "state a concrete clue that selects exactly one option; never ask an opinion "
+    "question with no clue. Do not use classic riddles about an echo, a map, keys, "
+    "or a shadow. Never write a sentence in the description that gives the answer "
+    "away, and never reveal the answer in a location name or an option label. Set "
+    "\"answer\" to the shortest correct answer, or null when there is no quoted "
+    "question. For combat encounters, ordinary scenes, or any description without "
+    "a quoted question, set \"answer\" to null."
 )
 
 # The assessment already sees the encounter and the player's action, so it can
