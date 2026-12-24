@@ -112,17 +112,30 @@ def _contains_phrase(tokens: list[str], phrase: list[str]) -> bool:
     )
 
 
-def riddle_answer_matches(choice: str, answer: str | None) -> bool:
+_NEGATION_RE = re.compile(
+    r"\b(?:not|never|no|none|nothing|without|except|nor|neither|wrong|"
+    r"incorrect|false|isn't|aren't|wasn't|weren't|don't|doesn't|didn't|"
+    r"can't|cannot|couldn't|won't|wouldn't|shouldn't)\b",
+    re.IGNORECASE,
+)
+
+
+def riddle_answer_matches(
+    choice: str, answer: str | None, *, reject_negation: bool = True
+) -> bool:
     """True when the player's words match or mention the hidden answer.
 
     Matching ignores case, punctuation, surrounding whitespace, and a leading
     article, so ``map``, ``Map!``, and ``a map`` all solve the same riddle.
     An answer mentioned inside a longer action also counts, such as
     ``I shout map at the door``. Word boundaries are respected, so ``mapping``
-    does not match ``map``. Synonyms are left to the model assessment.
+    does not match ``map``. Negated or hedged mentions are rejected so the
+    model assessment can decide instead. Synonyms are left to the assessment.
     """
     answer_tokens = _normalize_riddle_text(answer or "")
     if not answer_tokens:
+        return False
+    if reject_negation and _NEGATION_RE.search(choice or ""):
         return False
     return _contains_phrase(_normalize_riddle_text(choice), answer_tokens)
 

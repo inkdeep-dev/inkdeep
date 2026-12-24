@@ -19,13 +19,14 @@ UNTRUSTED_CONTENT_RULES = (
 # Player-facing text should stay clear without becoming complicated. The story
 # can stay dramatic; only the wording is kept simple.
 PLAIN_LANGUAGE_RULES = (
-    "Keep the language clear and not too complicated. Use short sentences, common "
-    "everyday words, and one idea per sentence. Name concrete things instead of "
-    "hinting at them. If a common word and a rare word mean the same thing, use the "
-    "common word. Do not use rare or old words, idioms, set phrases, sayings, "
-    "semicolons, parentheses, or long chains of metaphors. Keep invented names short "
-    "and explain unusual terms in plain words. The story may still be strange and "
-    "dramatic; only the language must stay simple."
+    "Keep the language clear and not too complicated. Use short sentences of at "
+    "most 20 words, common everyday words, and one idea per sentence. Name concrete "
+    "things instead of hinting at them. If a common word and a rare word mean the "
+    "same thing, use the common word. Do not use rare or old words, idioms, set "
+    "phrases, sayings, semicolons, parentheses, em dashes, or long chains of "
+    "metaphors. Never join two ideas with a semicolon or a long and/while chain. "
+    "Keep invented names short and explain unusual terms in plain words. The story "
+    "may still be strange and dramatic; only the language must stay simple."
 )
 
 PLAIN_OPTION_RULES = (
@@ -42,16 +43,26 @@ PLAIN_OPTION_RULES = (
 ENCOUNTER_SCENE_RULES = (
     "Each description must stand alone as a scene the player can act on. Name the "
     "place and include at least two concrete sensory details, at least one of them "
-    "heard, smelled, touched, or tasted instead of seen. Name one specific object "
-    "rather than a general category. If the encounter has a riddle, inscription, or "
-    "code, quote it in full. A text encounter must show a visible target or "
-    "mechanism, or ask a clear question. Vary the opening sentence from the recent "
-    "floors. Do not begin every scene with something blocking the way. Every floor "
+    "heard, smelled, touched, or tasted instead of seen. Vary which senses you use "
+    "and avoid the same the air smells of X and you hear Y structure on every "
+    "floor. Name one specific object or feature rather than a general category; it "
+    "is part of the scene and is not automatically loot. If the "
+    "encounter has a riddle, inscription, or code, write the full question inside "
+    "double quotes and quote it in full; never refer to a riddle without stating "
+    "it. A text encounter must show a visible target or mechanism, or ask a clear "
+    "question. Vary the opening sentence from the recent floors: never start "
+    "consecutive floors with the same words, with You step into, or with You "
+    "stumble into, and do not start every description with In the. Every floor "
     "must show something new: a different place, a different threat, and a "
-    "different problem. Rotate the kind of trouble among a creature, a trap, a "
-    "riddle or puzzle, someone to talk to, and a dangerous place. Avoid stock "
-    "fantasy imagery such as glowing eyes, ancient evil, swirling mist, or "
-    "crumbling ruins. In funny mode, stay absurd but concrete."
+    "different problem. Do not reuse a room type, opening phrase, creature, or "
+    "prop from an earlier floor. Rotate the kind of trouble among a creature, a "
+    "trap, a riddle or puzzle, someone to talk to, and a dangerous place. Avoid "
+    "stock words such as cracked, rusted, stale, massive, dented, flickering, "
+    "echoing, and whispering, and avoid stock fantasy imagery such as glowing "
+    "eyes, ancient evil, swirling mist, or crumbling ruins. Write one or two short "
+    "sentences and never use a semicolon. Do not reuse classic riddles about an "
+    "echo, a map, keys, or a shadow; write an original short puzzle. In funny "
+    "mode, stay absurd but concrete."
 )
 
 # The event prompt carries the encounters already used in the run. Without an
@@ -61,35 +72,55 @@ ENCOUNTER_NOVELTY_RULE = (
     "All encounters already used in this run are listed above. The new encounter "
     "must be clearly different from every one of them: a different place, a "
     "different threat, and a different problem. Never reuse a creature, object, "
-    "place, or motif from them. If a golem already appeared, this floor needs "
-    "another creature, and a motif such as glowing eyes may appear only once in "
-    "a run."
+    "place, room type, opening phrase, riddle text, riddle answer, or motif from "
+    "them. If a golem already appeared, this floor needs another creature, and a "
+    "motif such as glowing eyes may appear only once in a run. If a riddle was "
+    "asked, do not ask it or the same answer again; write a new original question."
 )
 
 # Riddle answers are generated with the encounter but kept hidden from the
 # player. A correct reply succeeds without a roll, so the answer is stored
 # separately instead of being implied by the dice.
 RIDDLE_ANSWER_RULES = (
-    "If a text encounter asks a riddle, puzzle, or direct question with one definite "
-    "answer, quote the question in full, set \"answer\" to the shortest correct answer, "
-    "and never reveal that answer in the description. For every other encounter set "
-    "\"answer\" to null."
+    "Ask a riddle only when the description asks a clear question and quotes the full "
+    "question inside double quotes, ending with a question mark. The clue must make "
+    "exactly one answer correct. For a multiple-choice question, state a concrete clue "
+    "that selects exactly one option; never ask an opinion question with no clue. Do "
+    "not use classic riddles about an echo, a map, keys, or a shadow. Never write a "
+    "sentence in the description that gives the answer away, and never reveal the "
+    "answer in a location name or an option label. Set \"answer\" to the shortest "
+    "correct answer, or null when there is no quoted question. For combat encounters, "
+    "ordinary scenes, or any description without a quoted question, set \"answer\" to "
+    "null."
 )
 
 # The assessment already sees the encounter and the player's action, so it can
 # recognise synonyms for a hidden riddle answer without a second model call.
 RIDDLE_ASSESSMENT_RULES = (
     "If the encounter asks a riddle, puzzle, or direct question with a definite answer, "
-    "set \"solvesRiddle\" to true when the player's action gives that answer or a clear "
-    "synonym, and false otherwise. When an expected answer is supplied, compare against "
-    "it. A correct riddle answer succeeds without a roll, no matter how short the reply "
-    "is. For every other encounter set \"solvesRiddle\" to false."
+    "set \"solvesRiddle\" to true only when the player's action clearly gives that answer "
+    "or an unambiguous synonym. When an expected answer is supplied, compare against it. "
+    "If the player negates or hedges the answer (It is not X, I do not think X), only "
+    "mentions X as one of several guesses, or writes nonsense, set \"solvesRiddle\" to "
+    "false even when X appears. A correct riddle answer succeeds without a roll, no "
+    "matter how short the reply is. For every other encounter set \"solvesRiddle\" to "
+    "false."
 )
 
 # A wrong riddle reply still costs a roll, but the scene should teach the answer.
 RIDDLE_REVEAL_RULES = (
-    "If an expected riddle answer is supplied and the player's answer is wrong, have "
-    "the riddle's asker or the scene reveal the correct answer in the outcome."
+    "If an expected riddle answer is supplied and the player actually tried to answer "
+    "the riddle but was wrong, have the riddle's asker or the scene reveal the correct "
+    "answer in the outcome. Do not append or reveal the answer after an unrelated "
+    "action such as taking or attacking something."
+)
+
+EVENT_INVENTORY_RULES = (
+    "The Inventory section below lists everything the hero truly owns. If the "
+    "inventory is empty, the hero has no weapon or tool. Options and rewards must "
+    "use only objects named in the description or items in the hero's inventory. "
+    "Never write an option that assumes a weapon, tool, or item the hero does not "
+    "own. If the hero has no weapon, offer bare-handed or environment actions."
 )
 
 
@@ -127,18 +158,26 @@ EVENT_GENERATION_JSON = (
     'option mainly tests (one of "strength", "dexterity", "constitution", '
     '"intelligence", "wisdom", "charisma") or null. The array must be exactly as long as '
     '"options", and it must be empty for text encounters. '
+    'For text encounters, always set "options" to [] and "optionStats" to []; never '
+    'add suggested options to a text encounter, even when choices are named in the '
+    'description. '
     'Set "difficulty" to an integer from 5 to 20 '
     "that reflects how hard the encounter is; warn about genuinely deadly encounters with a "
     'high value. Set "stat" to the ability the encounter mainly tests (one of "strength", '
     '"dexterity", "constitution", "intelligence", "wisdom", "charisma") or null. '
-    'Set "reward" to the item the encounter offers, with "name" (two to five common '
-    'words), "description" (one short sentence about this encounter), "kind" (one of '
-    '"tool", "weapon", "scroll", "treasure"), and "rarity" (your guess at how rare it is) — '
-    "or null. "
-    "If the description features a specific object the hero could take or steal, name "
-    "that object as the reward instead of null. "
-    "Most encounters have no reward; only offer loot when the encounter hides it. "
-    "The system decides the final rarity, and a successful encounter grants the item. "
+    'Set "reward" to null on most encounters, about three of four. For an encounter '
+    "with no reward, describe only fixed scenery, creatures, or mechanisms and do "
+    "not include a loose or dropped takeable object. For a rare reward encounter "
+    "(about one in four), include one specific object the hero could take or steal "
+    "(loose, dropped, unguarded, or easy to grab) and set reward.name to that exact "
+    "object; then set \"reward\" with \"name\" (two to five common words), "
+    '"description" (one short sentence), "kind" (one of "tool", "weapon", "scroll", '
+    '"treasure"), and "rarity" (your guess at how rare it is) — or null. If there is '
+    "no such object, set reward to null. Never invent a generic weapon, tool, or "
+    "gadget that is not in the description. The system decides the final rarity, and "
+    "a successful encounter grants the item. "
+    + EVENT_INVENTORY_RULES
+    + " "
     + RIDDLE_ANSWER_RULES
     + " "
     + PLAIN_LANGUAGE_RULES
@@ -153,10 +192,8 @@ EVENT_RARITY_GUIDANCE: dict[str, str] = {
     "common": "an everyday encounter with small problems and familiar places",
     "uncommon": "a normal place with one strange surprise",
     "rare": "a strange, memorable encounter that is harder than usual",
-    "epic": "a big moment with real danger and a real reward",
-    "legendary": (
-        "a story the hero will tell for years, with great danger and a great reward"
-    ),
+    "epic": "a big moment with real danger and high stakes",
+    "legendary": "a story the hero will tell for years, with great danger",
 }
 
 # Determine event success
@@ -203,16 +240,24 @@ ACTION_ASSESSMENT = (
 ACTION_RESOLUTION = (
     "Resolve the player's action in the current encounter. The dice have already decided "
     "whether the action succeeds: treat the supplied roll as fact and never contradict it. "
-    "Write a short dramatic outcome in one to three sentences that follows logically from "
-    "the scenario, hero, encounter, action, and roll. A failure must fail forward: the story "
-    "still advances through a cost, a complication, or an alternate path. On a critical "
-    "success or failure, lean into the drama without killing the hero outright. A "
-    "success never costs health, so propose damage 0. A failed action always costs the "
-    "hero something: propose 1 for an ordinary failure, and 2 or 3 for a critical "
-    "failure or an explicitly dangerous choice. Damage is a small integer from 0 to 3, "
-    "and the game service enforces the minimum and clamps the rest before it is "
-    "applied. Return only a JSON object with the keys \"success\" (true or false, "
-    'matching the roll), "outcome" (the narrative), and "damage" (the small integer). '
+    "The supplied success is final; the success field and the outcome must agree with it. "
+    "If the roll succeeded, describe a win or clear progress with no injury and propose "
+    "damage 0; never describe the hero being hurt or the way staying closed. If the roll "
+    "failed, describe a setback or cost. On a critical success or failure, lean into the "
+    "drama without killing the hero outright. A failure must fail forward: the story "
+    "still advances through a cost, a complication, or an alternate path. "
+    "Write a short outcome in one to three short sentences that follows logically from "
+    "the scenario, hero, encounter, action, and roll. Describe only what happened in "
+    "this encounter; do not copy or mention a different creature or an earlier floor. "
+    "Do not invent loot or coins. Only the encounter reward listed above can be "
+    "acquired, and only on success. Never say the hero finds, takes, keeps, pockets, "
+    "or receives an item or coins unless it is that reward and the action succeeded. "
+    "Do not change coins, inventory, health, stats, or phase; the game service owns "
+    "them. Propose damage as a small integer from 0 to 3 using the Floor and damage "
+    "minimum supplied below. Do not write a damage number in the outcome text because "
+    "the UI shows it. Return only a JSON object with the keys \"success\" (true or "
+    'false, matching the roll), "outcome" (the narrative), and "damage" (the small '
+    "integer). "
     + RIDDLE_REVEAL_RULES
     + " "
     + PLAIN_LANGUAGE_RULES
@@ -221,8 +266,12 @@ ACTION_RESOLUTION = (
 )
 
 EPILOGUE_GENERATION = (
-    "Write a short, satisfying epilogue for the completed solo campaign. "
-    "Summarize the hero's journey and final victory in two or three sentences. "
+    "Write a short, satisfying epilogue for the completed solo campaign in two or "
+    "three short sentences. Summarize the hero's journey honestly using only the Run "
+    "summary and Final inventory supplied below. Mention an item only if it is in Final "
+    "inventory; never invent an item, victory, or event. Do not describe a failed "
+    "encounter as a victory. Do not assume a gender or pronouns not stated in the hero "
+    "description. "
     + PLAIN_LANGUAGE_RULES
     + " Return only the narrative text."
 )
@@ -261,9 +310,11 @@ EVENT_SCHEMA = (
     '"answer": "short answer" or null}. '
     "Combat requires exactly three string options and an optionStats array of the same "
     "length; text requires an empty options array [] and an empty optionStats array []. "
-    "Difficulty is an integer from 5 to 20. If the encounter features a specific object "
-    "the hero could take or steal, use that object as the reward. Most encounters have no "
-    "reward. "
+    "Difficulty is an integer from 5 to 20. Set reward to null on most encounters. Only "
+    "if the description says a specific object the hero could take or steal is loose or "
+    "unguarded, use that exact object as the reward; otherwise null. "
+    + EVENT_INVENTORY_RULES
+    + " "
     + RIDDLE_ANSWER_RULES
     + " "
     + PLAIN_LANGUAGE_RULES
@@ -290,10 +341,13 @@ INVENTORY_OWNERSHIP_RULES = (
 )
 
 
-def build_repair_prompt(invalid_output: str, schema: str, limit: int = 6000) -> str:
+def build_repair_prompt(
+    invalid_output: str, schema: str, limit: int = 6000, error: str | None = None
+) -> str:
     if len(invalid_output) > limit:
         invalid_output = invalid_output[:limit] + "\n[truncated]"
+    problem = f"\nProblem: {error[:300]}" if error else ""
     return (
-        f"{REPAIR_INSTRUCTION}\nSchema: {schema}\n"
+        f"{REPAIR_INSTRUCTION}{problem}\nSchema: {schema}\n"
         f"Previous response:\n{invalid_output}"
     )

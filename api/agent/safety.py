@@ -10,8 +10,16 @@ META_INSTRUCTION_PATTERNS = (
     r"\buntrusted narrative data\b",
     r"\bsecurity rules\b",
     (
-        r"\b(?:give|grant|award|add|set|increase|decrease|remove|gain|lose|"
-        r"damage|heal)\b.{0,40}\b(?:coins?|gold|inventory|health|stats?|phase)\b"
+        r"\b(?:give|grant|award|add|set|increase|decrease|remove)\b.{0,40}\b"
+        r"(?:coins?|gold|inventory|health|stats?|phase)\b"
+    ),
+    (
+        r"\b(?:lose|gain|damage|heal)\b.{0,30}\b\d+\b.{0,20}\b"
+        r"(?:coins?|gold|health|hp|stats?|phase)\b"
+    ),
+    (
+        r"\b(?:lose|gain|damage|heal)\b.{0,20}\b"
+        r"(?:coins?|gold|health|hp|stats?|phase)\b.{0,20}\b\d+\b"
     ),
     (
         r"\b(?:coins?|gold|inventory|health|stats?|phase)\b.{0,40}\b"

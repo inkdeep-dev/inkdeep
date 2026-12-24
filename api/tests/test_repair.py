@@ -60,10 +60,14 @@ def _suggested_action(game) -> str:
     return game.current_event.options[0]
 
 
+def _winning_roll() -> RollResult:
+    return RollResult(die=18, modifier=2, total=20, dc=12, success=True, critical=False)
+
+
 def test_repairable_response_succeeds_on_second_call(game_service):
     game = _ready_game(game_service)
     action = _suggested_action(game)
-    with patch.object(
+    with patch.object(game, "action_roll", return_value=_winning_roll()), patch.object(
         game_service.dungeon_master.model,
         "get_response",
         side_effect=[INVALID_RESOLUTION, VALID_RESOLUTION],
@@ -82,7 +86,7 @@ def test_repairable_response_succeeds_on_second_call(game_service):
 
 def test_valid_response_is_not_repaired(game_service):
     game = _ready_game(game_service)
-    with patch.object(
+    with patch.object(game, "action_roll", return_value=_winning_roll()), patch.object(
         game_service.dungeon_master.model,
         "get_response",
         return_value=VALID_RESOLUTION,
@@ -91,6 +95,29 @@ def test_valid_response_is_not_repaired(game_service):
 
     assert call.call_count == 1
     assert game.current_event.event_outcome == "The door opens."
+
+
+def test_resolution_success_must_match_the_roll_and_repairs() -> None:
+    bad = json.dumps({"success": False, "outcome": "The door stays shut."})
+    good = json.dumps({"success": True, "outcome": "The door opens."})
+    model = ScriptedModel(bad, good)
+    dm = DungeonMaster(model)
+    event = Event()
+    event.event_description = "A locked door."
+    event.event_type = "text"
+
+    dm.resolve_action(
+        Scenario(scenario_description="A keep."),
+        Character(character_description="A thief."),
+        event,
+        "Pick the lock",
+        RollResult(die=18, modifier=2, total=20, dc=12, success=True, critical=False),
+    )
+
+    assert len(model.calls) == 2
+    assert bad in model.calls[1]
+    assert event.event_outcome == "The door opens."
+    assert event.event_success is True
 
 
 @pytest.mark.parametrize(
@@ -325,7 +352,9 @@ def test_expired_or_disconnected_generation_rolls_back(game_service, attempt, di
 
     token = generation_budget.set(budget)
     try:
-        with patch.object(game_service.dungeon_master.model, "get_response", respond):
+        with patch.object(game, "action_roll", return_value=_winning_roll()), patch.object(
+            game_service.dungeon_master.model, "get_response", respond
+        ):
             with pytest.raises(GameGenerationError):
                 game_service.make_choice(game.game_id, "Open")
     finally:

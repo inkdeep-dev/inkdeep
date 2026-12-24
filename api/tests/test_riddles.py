@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 import pytest
 
-from agent.clients import ModelClient
+from agent.clients import ModelClient, ModelResponseError
 from agent.dungeon_master import DungeonMaster
 from agent.fake import FakeModel
 from agent.parsing import parse_action_assessment, parse_event
@@ -49,6 +49,16 @@ class _PayloadModel(ModelClient):
     def get_response(self, prompt: str) -> str:
         self.calls.append(prompt)
         return self.response
+
+
+class _ScriptedModel(ModelClient):
+    def __init__(self, *responses: str) -> None:
+        self.responses = list(responses)
+        self.calls: list[str] = []
+
+    def get_response(self, prompt: str) -> str:
+        self.calls.append(prompt)
+        return self.responses.pop(0)
 
 
 class _SolvingAssessmentModel(FakeModel):
@@ -178,7 +188,7 @@ def test_create_event_stores_the_answer_only_for_text_encounters() -> None:
     scenario = Scenario(scenario_description="A hall.")
     character = Character(character_description="A seeker.")
     text_payload = {
-        "description": "A plaque asks a riddle.",
+        "description": 'A plaque asks: "I show roads and rivers on folded paper. What am I?"',
         "type": "text",
         "options": [],
         "answer": "map",
@@ -200,6 +210,60 @@ def test_create_event_stores_the_answer_only_for_text_encounters() -> None:
 
     assert text_event.riddle_answer == "map"
     assert combat_event.riddle_answer is None
+
+
+def test_create_event_repairs_a_riddle_without_a_quoted_question() -> None:
+    scenario = Scenario(scenario_description="A hall.")
+    character = Character(character_description="A seeker.")
+    invalid = {
+        "description": "A stone tablet bears a riddle.",
+        "type": "text",
+        "options": [],
+        "answer": "map",
+    }
+    valid = {
+        "description": 'A stone tablet asks: "I show roads and rivers on folded paper. What am I?"',
+        "type": "text",
+        "options": [],
+        "answer": "map",
+    }
+    model = _ScriptedModel(json.dumps(invalid), json.dumps(valid))
+
+    event = DungeonMaster(model).create_event(scenario, character)
+
+    assert event.riddle_answer == "map"
+    assert len(model.calls) == 2
+    assert json.dumps(invalid) in model.calls[1]
+
+
+def test_create_event_rejects_a_hidden_answer_without_a_question() -> None:
+    scenario = Scenario(scenario_description="A hall.")
+    character = Character(character_description="A seeker.")
+    payload = {
+        "description": "A stone tablet bears a riddle.",
+        "type": "text",
+        "options": [],
+        "answer": "map",
+    }
+    with pytest.raises(ModelResponseError):
+        DungeonMaster(_PayloadModel(payload)).create_event(scenario, character)
+
+
+def test_a_negated_riddle_answer_does_not_auto_solve() -> None:
+    model = FakeModel()
+    service = _service(model)
+    game = _ready_game(service, answer="map")
+
+    with patch.object(game, "action_roll", return_value=_failing_roll()):
+        snapshot = service.snapshot(
+            service.make_choice(game.game_id, "It is not map")
+        )
+
+    assert snapshot["lastRoll"] is not None
+    assert snapshot["lastOutcomeSuccess"] is False
+    assert any(
+        ASSESSMENT_MARKER in prompt.lower() for prompt in model.calls
+    )
 
 
 def test_parse_assessment_reads_the_solved_flag() -> None:
@@ -239,6 +303,10 @@ def test_answer_matching_ignores_case_punctuation_and_articles(
         ("atlas", "map"),
         ("maps", "map"),
         ("I try mapping the room", "map"),
+        ("It is not map", "map"),
+        ("I do not think the answer is map", "map"),
+        ("The answer is not a map", "map"),
+        ("map is wrong", "map"),
         ("map", None),
         ("", "map"),
     ],
@@ -347,6 +415,19 @@ def test_a_wrong_riddle_answer_rolls_and_reveals_the_expected_answer() -> None:
     pending = restored.current_event.pending_check
     assert pending is not None
     assert pending.encounter.riddle_answer == "map"
+
+
+def test_an_unrelated_action_does_not_reveal_the_riddle_answer() -> None:
+    model = FakeModel()
+    service = _service(model)
+    game = _ready_game(service, answer="map")
+
+    with patch.object(game, "action_roll", return_value=_failing_roll()):
+        snapshot = service.snapshot(
+            service.make_choice(game.game_id, "Steal the lantern")
+        )
+
+    assert "correct answer" not in snapshot["lastOutcome"].lower()
 
 
 def test_a_revealed_riddle_answer_is_not_appended_twice() -> None:

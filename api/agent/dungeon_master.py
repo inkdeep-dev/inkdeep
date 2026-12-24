@@ -24,6 +24,7 @@ from agent.prompts import (
     ENCOUNTER_NOVELTY_RULE,
     EPILOGUE_GENERATION,
     EVENT_GENERATION_JSON,
+    EVENT_INVENTORY_RULES,
     EVENT_RARITY_GUIDANCE,
     EVENT_SCHEMA,
     FUNNY_MODE,
@@ -56,6 +57,7 @@ from game.randomness import (
     Rarity,
     RollResult,
     clamp_dc,
+    derive_seed,
     floor_dc_bonus,
     parse_rarity,
 )
@@ -64,6 +66,40 @@ from game.rate_limit import reserve_model_call
 T = TypeVar("T")
 
 _WHITESPACE_RE = re.compile(r"\s+")
+_QUOTED_TEXT_RE = re.compile(r'["“][^"”]{8,}["”]')
+_RIDDLE_CUE_RE = re.compile(r"\b(?:riddle|inscription|plaque|puzzle|question)\b", re.IGNORECASE)
+_CLASSIC_RIDDLE_RE = re.compile(
+    r"\bspeak without a mouth\b|\bhear without ears\b|\bI have cities\b|"
+    r"\bcities,? but no houses\b|\bkeys? (?:but|and) (?:no locks|open no doors)\b|"
+    r"\bcannot open(?: locks| doors)\b|"
+    r"\btravel(?:s)? (?:the|around the) world while staying in a corner\b",
+    re.IGNORECASE,
+)
+_OPTION_EQUIPMENT_RE = re.compile(
+    r"\b(?:warhammer|hammer|axe|sword|dagger|knife|blade|mace|staff|wand|bow|"
+    r"arrow|spear|club|sickle|pickaxe|shovel|wrench|pistol|gun|katana)\b",
+    re.IGNORECASE,
+)
+_GENERIC_REWARD_WORDS = frozenset(
+    "iron steel bronze golden gold silver small large ancient wooden stone metal "
+    "simple worn rusty polished cracked dusty strange heavy light etched ornate "
+    "glowing flame charred silvered brass copper crystal obsidian leather glass".split()
+)
+_LOOT_CLAIM_RE = re.compile(
+    r"\byou\s+(?:find|finds|found|take|takes|took|pocket|pockets|pocketed|keep|"
+    r"keeps|kept|collect|collects|collected|grab|grabs|grabbed|snatch|snatches|"
+    r"snatched|pick up|picks up|picked up|receive|receives|received|gain|gains|"
+    r"gained)\b[^.]{0,80}\b(?P<item>coins?|gold|key|keys|amulet|ring|dagger|blade|"
+    r"sword|potion|scroll|treasure|loot|gem|jewel|token|chalice|sack|bottle|shard|"
+    r"lantern|mace|axe|staff|wand|rope|map|book|letter)\b",
+    re.IGNORECASE,
+)
+_DAMAGE_NUMBER_RE = re.compile(
+    r"\b(?:take|takes|took|suffer|suffers|suffered|lose|loses|lost)\s+\d+\s+"
+    r"(?:point|points)?\s*(?:of\s+)?damage\b",
+    re.IGNORECASE,
+)
+_WORD_RE = re.compile(r"[a-z0-9']+")
 MAX_SCENE_LENGTH = 400
 
 # The next-encounter prompt keeps the last few floors with their outcomes and
@@ -72,6 +108,110 @@ MAX_SCENE_LENGTH = 400
 # prompt short even on the deepest floor.
 RECENT_HISTORY_LIMIT = 3
 MAX_USED_ENCOUNTERS = 12
+
+
+def _riddle_layout_problem(payload) -> str | None:
+    """Return why a text encounter's riddle layout is unusable, if it is."""
+    if payload.event_type != "text":
+        return None
+    description = payload.description or ""
+    has_question = "?" in description
+    has_quote = bool(_QUOTED_TEXT_RE.search(description))
+    if payload.riddle_answer and not has_question:
+        return (
+            "an encounter with a hidden answer must quote a question ending with "
+            "a question mark"
+        )
+    if _RIDDLE_CUE_RE.search(description) and not has_question and not has_quote:
+        return (
+            "the description mentions a riddle or inscription without quoting the "
+            "question"
+        )
+    if description.rstrip().endswith(":"):
+        return "the description ends with a colon and omits the question it introduces"
+    return None
+
+
+def _event_validation_problem(payload, history, items) -> str | None:
+    """Return a deterministic validation problem for an encounter payload."""
+    description = payload.description or ""
+    if ";" in description:
+        return "the description must not use semicolons"
+    if _CLASSIC_RIDDLE_RE.search(description):
+        return "do not reuse a classic echo, map, or keys riddle"
+    description_lower = description.casefold()
+    if payload.reward is not None and not (
+        is_meta_instruction(payload.reward.name)
+        or is_meta_instruction(payload.reward.description)
+    ):
+        reward_words = []
+        for word in _WORD_RE.findall(payload.reward.name.casefold()):
+            word = word.removesuffix("'s")
+            if len(word) >= 3 and word not in _GENERIC_REWARD_WORDS:
+                reward_words.append(word)
+        if reward_words and not any(word in description_lower for word in reward_words):
+            return "reward.name must use an object named in the description"
+    if payload.event_type == "combat":
+        allowed_words = set(_WORD_RE.findall(description_lower))
+        for item in items or []:
+            allowed_words.update(_WORD_RE.findall((item.name or "").casefold()))
+        for option in payload.options:
+            for match in _OPTION_EQUIPMENT_RE.finditer(option):
+                word = match.group(0).casefold()
+                if word not in allowed_words:
+                    return (
+                        f"option references {word} which is not in the description "
+                        "or the hero's inventory"
+                    )
+    if history:
+        opening = tuple(_WORD_RE.findall(description.casefold())[:4])
+        if opening:
+            for event in history:
+                previous = tuple(
+                    _WORD_RE.findall((event.event_description or "").casefold())[:4]
+                )
+                if previous and previous == opening:
+                    return "the opening repeats an earlier floor"
+        answer = (payload.riddle_answer or "").strip().casefold()
+        if answer:
+            for event in history:
+                previous_answer = (event.riddle_answer or "").strip().casefold()
+                if previous_answer and previous_answer == answer:
+                    return "the riddle answer repeats an earlier floor"
+    return None
+
+
+def _reward_offer_allowed(floor: int, description: str) -> bool:
+    """Allow loot on floor 1 and about one in four later floors."""
+    if floor <= 1:
+        return True
+    return derive_seed(floor, "reward-offer", description) % 4 == 0
+
+
+def _unearned_loot_problem(outcome: str, event: Event, success: bool) -> str | None:
+    """Reject successful outcomes that claim items or coins the state cannot grant."""
+    if not success:
+        return None
+    claims = [match.group("item").casefold() for match in _LOOT_CLAIM_RE.finditer(outcome)]
+    if not claims:
+        return None
+    if event.reward is None:
+        return (
+            "the encounter has no reward; do not say the hero acquires an item or coins"
+        )
+    allowed = set(_WORD_RE.findall(event.reward.name.casefold()))
+    for claimed in claims:
+        stem = claimed.rstrip("s")
+        if claimed in allowed or stem in allowed or any(
+            len(word) >= 3 and (word.startswith(stem) or stem.startswith(word))
+            for word in allowed
+        ):
+            continue
+        return (
+            f"only the encounter reward ({event.reward.name}) can be acquired; do not "
+            f"mention {claimed}"
+        )
+    return None
 
 
 class DungeonMaster:
@@ -145,9 +285,11 @@ class DungeonMaster:
         self, prompt: str, *, phase: str, parser: Callable[[str], T], schema: str
     ) -> T:
         response = self._call_model(prompt, phase=phase)
+        error_message = ""
         try:
             return parser(response)
         except ValueError as exc:
+            error_message = str(exc)
             self.logger.warning(
                 "Model response failed validation",
                 extra={
@@ -159,7 +301,7 @@ class DungeonMaster:
             )
 
         repaired = self._call_model(
-            build_repair_prompt(response, schema),
+            build_repair_prompt(response, schema, error=error_message),
             phase=phase,
             attempt=2,
         )
@@ -237,6 +379,76 @@ class DungeonMaster:
             block = f"\nEncounters already used:\n{entries}"
         return f"{block}\n{ENCOUNTER_NOVELTY_RULE}"
 
+    def _parse_event_payload(self, text: str, *, history=None, items=None):
+        payload = parse_event(text)
+        problem = _riddle_layout_problem(payload) or _event_validation_problem(
+            payload, history, items
+        )
+        if problem:
+            raise ValueError(f"Invalid encounter: {problem}")
+        return payload
+
+    def _history_variety_text(self, history: list[Event] | None) -> str:
+        """List openings, riddles, and answers already used in this run."""
+        if not history:
+            return ""
+        openings: list[str] = []
+        answers: list[str] = []
+        quotes: list[str] = []
+        for event in history:
+            description = (event.event_description or "").strip()
+            if description:
+                opening = " ".join(description.split()[:6])
+                if opening and opening not in openings:
+                    openings.append(opening)
+                for quote in _QUOTED_TEXT_RE.findall(description):
+                    quote = _WHITESPACE_RE.sub(" ", quote).strip()
+                    if quote and quote not in quotes:
+                        quotes.append(quote)
+            answer = (event.riddle_answer or "").strip()
+            if answer and answer not in answers:
+                answers.append(answer)
+        lines: list[str] = []
+        if openings:
+            lines.append(
+                "Used openings (do not repeat): "
+                + ", ".join(
+                    untrusted_block("opening", opening)
+                    for opening in openings[-6:]
+                )
+            )
+        if answers:
+            lines.append(
+                "Used riddle answers (never reuse): "
+                + ", ".join(untrusted_block("answer", answer) for answer in answers[-10:])
+            )
+        if quotes:
+            lines.append(
+                "Used riddles or questions (never reuse): "
+                + " | ".join(
+                    untrusted_block("riddle", quote[:180]) for quote in quotes[-8:]
+                )
+            )
+        return "\nVariety restrictions:\n" + "\n".join(lines) if lines else ""
+
+    def _event_inventory_text(self, items: list[Item] | None) -> str:
+        if not items:
+            return f"\nInventory: the player carries nothing.\n{EVENT_INVENTORY_RULES}"
+        lines = []
+        for item in items[:MAX_INVENTORY_PROMPT_ITEMS]:
+            description = item.description
+            if len(description) > MAX_INVENTORY_DESCRIPTION_LENGTH:
+                description = description[:MAX_INVENTORY_DESCRIPTION_LENGTH].rstrip() + "..."
+            entry = f"- {untrusted_block('item', item.name)} ({item.rarity}"
+            if description:
+                entry += f", {untrusted_block('item_description', description)}"
+            lines.append(entry + ")")
+        if len(items) > MAX_INVENTORY_PROMPT_ITEMS:
+            lines.append(f"- and {len(items) - MAX_INVENTORY_PROMPT_ITEMS} more items")
+        return (
+            f"\nInventory:\n{EVENT_INVENTORY_RULES}\n" + "\n".join(lines)
+        )
+
     def create_event(
         self,
         scenario: Scenario,
@@ -245,6 +457,8 @@ class DungeonMaster:
         max_floors: int = 15,
         history: list[Event] | None = None,
         rarity: Rarity = "common",
+        items: list[Item] | None = None,
+        coins: int = 0,
     ) -> Event:
         """
         Creates an event for the game based on the current scenario and character.
@@ -254,6 +468,8 @@ class DungeonMaster:
         :param max_floors: The total number of floors.
         :param history: Recent resolved events for continuity.
         :param rarity: The rarity the service drew for this floor.
+        :param items: The hero's current inventory.
+        :param coins: The hero's current coin balance.
         :return: An Event object with the generated event description.
         """
         event_rarity = parse_rarity(rarity) or "common"
@@ -263,16 +479,21 @@ class DungeonMaster:
             + f"\nScenario: {untrusted_block('scenario', scenario.scenario_description)}"
             + f"\nHero: {untrusted_block('hero', character.character_description)}"
             + f"\nFloor: {floor} of {max_floors}"
+            + f"\nCoins: {coins}"
             + tone
             + f"\nEncounter rarity: {event_rarity} — "
             + EVENT_RARITY_GUIDANCE[event_rarity]
+            + self._event_inventory_text(items)
             + self._event_history_text(history)
             + self._used_encounter_text(history)
+            + self._history_variety_text(history)
         )
         payload = self._generate_parsed(
             prompt,
             phase="event",
-            parser=parse_event,
+            parser=lambda text: self._parse_event_payload(
+                text, history=history, items=items
+            ),
             schema=EVENT_SCHEMA,
         )
         event = Event()
@@ -288,14 +509,18 @@ class DungeonMaster:
             return event
         event.event_description = payload.description
         event.event_type = payload.event_type
-        event.options = [
-            self._safe_text(
-                option,
-                phase="event options",
-                fallback=SAFE_OPTION_FALLBACK,
-            )
-            for option in payload.options
-        ]
+        event.options = (
+            []
+            if payload.event_type == "text"
+            else [
+                self._safe_text(
+                    option,
+                    phase="event options",
+                    fallback=SAFE_OPTION_FALLBACK,
+                )
+                for option in payload.options
+            ]
+        )
         # The model only hints at difficulty; the service keeps it in range.
         base_difficulty = clamp_dc(
             payload.difficulty if payload.difficulty is not None else 10
@@ -306,8 +531,14 @@ class DungeonMaster:
             base_difficulty + RARITY_DC_BONUS[event_rarity] + floor_dc_bonus(floor)
         )
         event.primary_stat = coerce_stat(payload.stat)
-        event.option_stats = list(payload.option_stats)
+        event.option_stats = (
+            [] if payload.event_type == "text" else list(payload.option_stats)
+        )
         event.reward = self._event_reward(payload.reward)
+        if event.reward is not None and not _reward_offer_allowed(
+            floor, event.event_description or ""
+        ):
+            event.reward = None
         if (
             payload.riddle_answer
             and event.event_type == "text"
@@ -418,6 +649,8 @@ class DungeonMaster:
         history: list[Event] | None = None,
         *,
         automatic_success: bool = False,
+        floor: int = 1,
+        coins: int = 0,
     ) -> Event:
         if roll is None and not automatic_success:
             raise ValueError("An action resolution needs a roll or automatic_success")
@@ -426,6 +659,18 @@ class DungeonMaster:
             f"\nExpected answer: {untrusted_block('riddle_answer', event.riddle_answer)}"
             if event.riddle_answer
             else ""
+        )
+        floor_minimum = 2 if floor >= 8 else 1
+        floor_note = (
+            f"\nFloor: {floor}\nDamage minimum on an ordinary failure: {floor_minimum}"
+        )
+        coins_note = f"\nCoins: {coins}"
+        reward_note = (
+            f"\nEncounter reward: {untrusted_block('reward', event.reward.name)} "
+            "(only granted on success; no other item can be acquired)"
+            if event.reward is not None
+            else "\nEncounter reward: none (the hero cannot acquire any item or coins "
+            "from this action)"
         )
         dice_note = (
             f"\nDice: {roll.describe()}"
@@ -440,15 +685,35 @@ class DungeonMaster:
             + f"\nEncounter type: {event.event_type}"
             + stat_note
             + riddle_note
+            + floor_note
+            + coins_note
+            + reward_note
             + self._inventory_text(items)
             + self._event_history_text(history)
             + dice_note
             + f"\nPlayer Action: {untrusted_block('player_action', player_prompt)}"
         )
+
+        def parse_for_roll(text: str):
+            parsed = parse_resolution_detail(text)
+            if roll is not None and parsed.success != roll.success:
+                raise ValueError("Resolution success must match the supplied roll")
+            if roll is None and parsed.success is not True:
+                raise ValueError("Resolution for a solved riddle must report success")
+            success = automatic_success or (roll is not None and roll.success)
+            loot_problem = _unearned_loot_problem(parsed.outcome, event, success)
+            if loot_problem:
+                raise ValueError(loot_problem)
+            if _DAMAGE_NUMBER_RE.search(parsed.outcome):
+                raise ValueError("Do not write a damage number in the outcome")
+            if ";" in parsed.outcome:
+                raise ValueError("the outcome must not use semicolons")
+            return parsed
+
         parsed = self._generate_parsed(
             prompt,
             phase="action resolution",
-            parser=parse_resolution_detail,
+            parser=parse_for_roll,
             schema=RESOLUTION_SCHEMA,
         )
         event.player_input = player_prompt
@@ -469,17 +734,53 @@ class DungeonMaster:
         event.damage = parsed.damage
         return event
 
+    def _epilogue_inventory_text(self, items: list[Item] | None) -> str:
+        if not items:
+            return "\nFinal inventory: empty."
+        lines = []
+        for item in items[:MAX_INVENTORY_PROMPT_ITEMS]:
+            lines.append(
+                f"- {untrusted_block('item', item.name)} ({item.rarity}, {item.kind})"
+            )
+        if len(items) > MAX_INVENTORY_PROMPT_ITEMS:
+            lines.append(f"- and {len(items) - MAX_INVENTORY_PROMPT_ITEMS} more items")
+        return "\nFinal inventory:\n" + "\n".join(lines)
+
+    def _epilogue_history_text(self, history: list[Event] | None) -> str:
+        if not history:
+            return ""
+        lines = []
+        for index, event in enumerate(history, start=1):
+            description = (event.event_description or "")[:240]
+            outcome = (event.event_outcome or "unresolved")[:320]
+            if event.event_success is True:
+                result = "success"
+            elif event.event_success is False:
+                result = "failure"
+            else:
+                result = "unresolved"
+            lines.append(
+                f"- Floor {index} ({result}): "
+                f"{untrusted_block('event', description)} "
+                f"Outcome: {untrusted_block('outcome', outcome)}"
+            )
+        return "\nRun summary:\n" + "\n".join(lines)
+
     def create_epilogue(
         self,
         scenario: Scenario,
         character: Character,
         history: list[Event] | None = None,
+        items: list[Item] | None = None,
+        coins: int = 0,
     ) -> str:
         prompt = guard_prompt(
             EPILOGUE_GENERATION
             + f"\nScenario: {untrusted_block('scenario', scenario.scenario_description)}"
             + f"\nHero: {untrusted_block('hero', character.character_description)}"
-            + self._event_history_text(history)
+            + self._epilogue_inventory_text(items)
+            + f"\nCoins: {coins}"
+            + self._epilogue_history_text(history)
         )
         response = self._call_model(prompt, phase="epilogue")
         return self._safe_text(
