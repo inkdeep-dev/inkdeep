@@ -230,6 +230,8 @@ class GameService:
                 max_floors=game.max_floors,
                 history=game.event_history,
                 rarity=game.event_rarity(target_floor),
+                items=list(game.player.inventory),
+                coins=game.player.coins,
             ),
             "the next encounter",
         )
@@ -370,6 +372,8 @@ class GameService:
                 max_floors=game.max_floors,
                 history=[],
                 rarity=game.event_rarity(1),
+                items=list(game.player.inventory),
+                coins=game.player.coins,
             ),
             "the first encounter",
         )
@@ -491,6 +495,8 @@ class GameService:
                 items=list(game.player.inventory),
                 history=game.event_history,
                 automatic_success=solves_riddle,
+                floor=game.current_floor,
+                coins=game.player.coins,
             ),
             "the action outcome",
         )
@@ -537,7 +543,9 @@ class GameService:
         if event.event_success is not False or not event.riddle_answer:
             return
         outcome = event.event_outcome or ""
-        if riddle_answer_matches(outcome, event.riddle_answer):
+        if riddle_answer_matches(
+            outcome, event.riddle_answer, reject_negation=False
+        ):
             return
         sentence = f"The correct answer was {event.riddle_answer}."
         event.event_outcome = f"{outcome} {sentence}".strip()
@@ -617,6 +625,8 @@ class GameService:
                 roll=roll,
                 items=list(game.player.inventory),
                 history=game.event_history,
+                floor=game.current_floor,
+                coins=game.player.coins,
             ),
             "the action outcome",
         )
@@ -688,6 +698,8 @@ class GameService:
                     scenario=scenario,
                     character=character,
                     history=game.event_history,
+                    items=list(game.player.inventory),
+                    coins=game.player.coins,
                 ),
                 "the epilogue",
             )

@@ -1,4 +1,5 @@
 import json
+from unittest.mock import patch
 
 import pytest
 
@@ -6,6 +7,7 @@ from agent.clients import ModelClient
 from agent.dungeon_master import DungeonMaster
 from agent.fake import FakeModel
 from agent.prompts import (
+    EVENT_INVENTORY_RULES,
     MAX_INVENTORY_DESCRIPTION_LENGTH,
     MAX_INVENTORY_PROMPT_ITEMS,
 )
@@ -163,7 +165,14 @@ def test_service_passes_the_inventory_into_resolution() -> None:
     game.player.add_item(Item(name="Rusted Key", description="Cold iron.", rarity="rare"))
     game.rng_seed = 3
 
-    service.make_choice(game.game_id, "Unlock the door with the rusted key")
+    with patch.object(
+        game,
+        "action_roll",
+        return_value=RollResult(
+            die=18, modifier=2, total=20, dc=12, success=True, critical=False
+        ),
+    ):
+        service.make_choice(game.game_id, "Unlock the door with the rusted key")
 
     prompt = model.prompts[-1]
     assert "Resolve the player's action" in prompt
@@ -179,3 +188,95 @@ def test_empty_inventory_prompt_has_no_list_markers(items: list[Item] | None) ->
 
     assert "-" not in inventory_section
     assert "[]" not in inventory_section
+
+
+EVENT_PAYLOAD = json.dumps({"description": "A quiet shrine.", "type": "text", "options": []})
+
+
+def test_event_prompt_carries_inventory_rules_and_coins() -> None:
+    model = RecordingModel(EVENT_PAYLOAD)
+    _dm(model).create_event(
+        _scenario(),
+        _character(),
+        items=[Item(name="Rusted Key")],
+        coins=7,
+    )
+    prompt = model.calls[0]
+
+    assert EVENT_INVENTORY_RULES in prompt
+    assert "Rusted Key" in prompt
+    assert "Coins: 7" in prompt
+
+
+def test_event_prompt_with_empty_inventory_says_carries_nothing() -> None:
+    model = RecordingModel(EVENT_PAYLOAD)
+    _dm(model).create_event(_scenario(), _character())
+
+    assert "the player carries nothing" in model.calls[0]
+    assert EVENT_INVENTORY_RULES in model.calls[0]
+
+
+def test_resolution_prompt_carries_floor_damage_coins_and_reward() -> None:
+    event = _event()
+    event.reward = Item(name="Rusted Key")
+    model = RecordingModel(json.dumps(RESOLUTION))
+    _dm(model).resolve_action(
+        _scenario(),
+        _character(),
+        event,
+        "Open the door",
+        _roll(),
+        floor=9,
+        coins=4,
+    )
+    prompt = model.calls[0]
+
+    assert "Floor: 9" in prompt
+    assert "Damage minimum on an ordinary failure: 2" in prompt
+    assert "Coins: 4" in prompt
+    assert "Encounter reward" in prompt
+    assert "Rusted Key" in prompt
+
+
+def test_resolution_prompt_without_reward_says_none() -> None:
+    model = RecordingModel(json.dumps(RESOLUTION))
+    _dm(model).resolve_action(
+        _scenario(),
+        _character(),
+        _event(),
+        "Open the door",
+        _roll(),
+        floor=3,
+        coins=0,
+    )
+    prompt = model.calls[0]
+
+    assert "Damage minimum on an ordinary failure: 1" in prompt
+    assert "Encounter reward: none" in prompt
+
+
+def test_epilogue_prompt_carries_full_history_and_final_inventory() -> None:
+    history = []
+    for index in range(1, 6):
+        event = _event()
+        event.event_description = f"Floor {index} scene"
+        event.event_outcome = f"Floor {index} outcome"
+        event.event_success = index != 1
+        history.append(event)
+    model = RecordingModel("The hero survived.")
+    _dm(model).create_epilogue(
+        _scenario(),
+        _character(),
+        history=history,
+        items=[Item(name="Sun Charm")],
+        coins=3,
+    )
+    prompt = model.calls[0]
+
+    assert "Final inventory:" in prompt
+    assert "Sun Charm" in prompt
+    assert "Coins: 3" in prompt
+    assert "Run summary:" in prompt
+    assert "Floor 1 scene" in prompt
+    assert "Floor 1 (failure)" in prompt
+    assert "Floor 5 outcome" in prompt
