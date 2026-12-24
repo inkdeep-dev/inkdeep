@@ -124,6 +124,7 @@ export const AdventureScreen: React.FC = () => {
     ? Math.max(0, Math.ceil((rateLimitedUntil - now) / 1000))
     : 0;
   const isRateLimited = rateLimitSeconds > 0;
+  const isBlocked = isRateLimited || Boolean(quotaNotice);
 
   useEffect(() => {
     if (!isRateLimited) return;
@@ -212,7 +213,7 @@ export const AdventureScreen: React.FC = () => {
 
   const submitChoice = async (choice: string, optionIndex: number | null = null) => {
     const trimmed = choice.trim();
-    if (!trimmed || isSubmitting || isRateLimited || gameState.encounterResolved) return;
+    if (!trimmed || isSubmitting || isBlocked || gameState.encounterResolved) return;
 
     setIsSubmitting(true);
     setPendingOption(optionIndex);
@@ -233,7 +234,7 @@ export const AdventureScreen: React.FC = () => {
   };
 
   const handleNextFloor = async () => {
-    if (isSubmitting || isRateLimited) return;
+    if (isSubmitting || isBlocked) return;
     setIsSubmitting(true);
     try {
       await nextFloor();
@@ -243,7 +244,7 @@ export const AdventureScreen: React.FC = () => {
   };
 
   const handleReroll = async () => {
-    if (isRerolling || isSubmitting || isRateLimited || !gameState.canReroll) return;
+    if (isRerolling || isSubmitting || isBlocked || !gameState.canReroll) return;
 
     // Capture where the spark should travel before the response removes the
     // button on a successful reroll.
@@ -441,7 +442,7 @@ export const AdventureScreen: React.FC = () => {
             maxFlourishes={maxFlourishes}
             armed={isFlourishArmed}
             canSpend={canSpendFlourish}
-            disabled={isSubmitting || isRateLimited}
+            disabled={isSubmitting || isBlocked}
             onToggleFlourish={() => setFlourishArmed((armed) => !armed)}
             theme={classes}
             flairGain={flairGain}
@@ -655,7 +656,7 @@ export const AdventureScreen: React.FC = () => {
                             ref={rerollButtonRef}
                             variant="outline"
                             onClick={handleReroll}
-                            disabled={isSubmitting || isRerolling || isRateLimited}
+                            disabled={isSubmitting || isRerolling || isBlocked}
                             aria-busy={isRerolling || undefined}
                             aria-label={`Reroll this check. ${rerollsLeft} reroll${
                               rerollsLeft === 1 ? '' : 's'
@@ -709,7 +710,7 @@ export const AdventureScreen: React.FC = () => {
                     <div className="text-center">
                       <Button
                         onClick={handleNextFloor}
-                        disabled={isSubmitting || isRerolling || isRateLimited}
+                        disabled={isSubmitting || isRerolling || isBlocked}
                         aria-busy={isSubmitting || undefined}
                         className={ctaClassName}
                       >
@@ -767,7 +768,7 @@ export const AdventureScreen: React.FC = () => {
                               key={index}
                               variant="outline"
                               onClick={() => void submitChoice(option, index)}
-                              disabled={isSubmitting || isRateLimited}
+                              disabled={isSubmitting || isBlocked}
                               aria-busy={isPending || undefined}
                               className={`${classes.action} flex h-full min-w-0 w-full flex-col items-start justify-between gap-3 whitespace-normal rounded-sm px-4 py-3.5 text-left text-sm leading-relaxed shadow-none [overflow-wrap:anywhere] ${
                                 isPending ? 'disabled:!opacity-100' : 'disabled:opacity-45'
@@ -821,14 +822,14 @@ export const AdventureScreen: React.FC = () => {
                             ? 'Describe something else you want to try...'
                             : 'Describe your action...'
                         }
-                        disabled={isSubmitting || isRateLimited}
+                        disabled={isSubmitting || isBlocked}
                         className={`h-11 min-w-0 flex-1 rounded-sm border ${classes.field}`}
                         popupClassName={classes.popup}
                         popupActiveClassName={classes.popupActive}
                       />
                       <Button
                         onClick={handleTextSubmit}
-                        disabled={!textInput.trim() || isSubmitting || isRateLimited}
+                        disabled={!textInput.trim() || isSubmitting || isBlocked}
                         aria-busy={isSubmitting || undefined}
                         className={`${outlinedCta} h-11 shrink-0 rounded-sm px-5 text-[11px] font-medium uppercase tracking-[0.16em] ${classes.cta}`}
                       >
@@ -839,7 +840,7 @@ export const AdventureScreen: React.FC = () => {
                             className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
                           />
                         )}
-                        {isRateLimited ? 'Please wait...' : isSubmitting ? 'Resolving...' : isFlourishArmed ? 'Act with Flair' : 'Act'}
+                        {isRateLimited ? 'Please wait...' : quotaNotice ? 'Limit reached' : isSubmitting ? 'Resolving...' : isFlourishArmed ? 'Act with Flair' : 'Act'}
                       </Button>
                     </div>
                   </div>

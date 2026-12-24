@@ -101,10 +101,12 @@ def test_openai_client_maps_429_to_rate_limit_error(mock_urlopen: MagicMock) -> 
     )
     client = OpenAIClient("<REDACTED:credential>")
 
-    with pytest.raises(ModelRateLimitError, match="rate limited") as exc:
+    with pytest.raises(ModelRateLimitError, match="temporarily rate limited") as exc:
         client.get_response("Describe a tower.")
 
     assert exc.value.retry_after == 12
+    assert exc.value.scope == "provider"
+    assert "own key" not in str(exc.value)
 
 
 @patch("agent.clients.build_opener")
@@ -122,6 +124,7 @@ def test_openai_client_429_defaults_retry_after(mock_urlopen: MagicMock) -> None
         client.get_response("Describe a tower.")
 
     assert exc.value.retry_after == 60
+    assert exc.value.scope == "provider"
 
 
 @patch("agent.clients.build_opener")
@@ -212,14 +215,67 @@ def test_openai_client_records_provider_quota_on_429(mock_opener: MagicMock) -> 
     )
     client = OpenAIClient("<REDACTED:credential>")
 
-    with pytest.raises(ModelRateLimitError):
+    with pytest.raises(ModelRateLimitError, match="provider quota") as exc:
         client.get_response("Describe a tower.")
 
+    assert exc.value.scope == "provider-quota"
+    assert "own key" in str(exc.value)
     quota = latest_provider_quota()
     assert quota is not None
     assert quota.remaining_requests == 0
     assert quota.limit_requests == 1000
     assert quota.reset_requests is None
+
+
+@patch("agent.clients.build_opener")
+def test_openai_client_429_with_remaining_requests_is_transient(
+    mock_opener: MagicMock,
+) -> None:
+    mock_opener.return_value.open.side_effect = HTTPError(
+        "https://example.test/v1/chat/completions",
+        429,
+        "Too Many Requests",
+        {
+            "x-ratelimit-remaining-requests": "99",
+            "x-ratelimit-limit-requests": "1000",
+            "Retry-After": "7",
+        },
+        io.BytesIO(b'{"detail": "tokens per minute"}'),
+    )
+    client = OpenAIClient("<REDACTED:credential>")
+
+    with pytest.raises(ModelRateLimitError, match="temporarily rate limited") as exc:
+        client.get_response("Describe a tower.")
+
+    assert exc.value.scope == "provider"
+    assert exc.value.retry_after == 7
+    assert "own key" not in str(exc.value)
+
+
+@patch("agent.clients.build_opener")
+def test_openai_client_byok_429_stays_a_provider_rate_limit(
+    mock_opener: MagicMock,
+) -> None:
+    from game.rate_limit import rate_limit_byok
+
+    mock_opener.return_value.open.side_effect = HTTPError(
+        "https://example.test/v1/chat/completions",
+        429,
+        "Too Many Requests",
+        {"x-ratelimit-remaining-requests": "0", "Retry-After": "4"},
+        io.BytesIO(b'{"detail": "quota"}'),
+    )
+    client = OpenAIClient("<REDACTED:credential>")
+
+    token = rate_limit_byok.set(True)
+    try:
+        with pytest.raises(ModelRateLimitError, match="provider key is rate limited") as exc:
+            client.get_response("Describe a tower.")
+    finally:
+        rate_limit_byok.reset(token)
+
+    assert exc.value.scope == "provider"
+    assert exc.value.retry_after == 4
 
 
 @patch("agent.clients.build_opener")

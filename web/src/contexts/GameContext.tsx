@@ -140,7 +140,7 @@ const isRateLimitError = (error: unknown): error is { status: number; retryAfter
  * explain the quota and offer a personal key, not start a countdown lockout.
  * Unknown or missing scopes keep the original short-cooldown behavior.
  */
-const QUOTA_SCOPES = new Set(['daily', 'daily-ip', 'daily-ip-byok', 'daily-token', 'provider', 'game']);
+const QUOTA_SCOPES = new Set(['daily', 'daily-ip', 'daily-ip-byok', 'daily-token', 'provider-quota', 'game']);
 const UNRECOVERABLE_QUOTA_SCOPES = new Set(['daily-ip-byok', 'game']);
 
 const rateLimitScope = (error: unknown): string | null => {
@@ -252,15 +252,15 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setRateLimitedUntil(Date.now() + retryAfterSeconds(error) * 1000);
     setCurrentScreen(fallback);
     toast({
-      title: "Slow Down",
+      title: scope === 'provider' ? "Rate Limited" : "Slow Down",
       description: message,
       variant: "destructive"
     });
   }, []);
 
   const isRateLimitActive = useCallback(
-    () => typeof rateLimitedUntil === 'number' && rateLimitedUntil > Date.now(),
-    [rateLimitedUntil]
+    () => Boolean(quotaNotice) || (typeof rateLimitedUntil === 'number' && rateLimitedUntil > Date.now()),
+    [quotaNotice, rateLimitedUntil]
   );
 
   const gameGeneration = useRef(0);

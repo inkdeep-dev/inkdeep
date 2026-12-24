@@ -55,7 +55,7 @@ def _respond(
             detail=str(exc),
             headers={
                 "Retry-After": str(exc.retry_after),
-                "X-Rate-Limit-Scope": "provider",
+                "X-Rate-Limit-Scope": exc.scope,
             },
         ) from exc
     except GameNotFound as exc:
