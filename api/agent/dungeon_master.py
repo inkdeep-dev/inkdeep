@@ -57,6 +57,7 @@ from game.randomness import (
     Rarity,
     RollResult,
     clamp_dc,
+    derive_seed,
     floor_dc_bonus,
     parse_rarity,
 )
@@ -67,6 +68,38 @@ T = TypeVar("T")
 _WHITESPACE_RE = re.compile(r"\s+")
 _QUOTED_TEXT_RE = re.compile(r'["“][^"”]{8,}["”]')
 _RIDDLE_CUE_RE = re.compile(r"\b(?:riddle|inscription|plaque|puzzle|question)\b", re.IGNORECASE)
+_CLASSIC_RIDDLE_RE = re.compile(
+    r"\bspeak without a mouth\b|\bhear without ears\b|\bI have cities\b|"
+    r"\bcities,? but no houses\b|\bkeys? (?:but|and) (?:no locks|open no doors)\b|"
+    r"\bcannot open(?: locks| doors)\b|"
+    r"\btravel(?:s)? (?:the|around the) world while staying in a corner\b",
+    re.IGNORECASE,
+)
+_OPTION_EQUIPMENT_RE = re.compile(
+    r"\b(?:warhammer|hammer|axe|sword|dagger|knife|blade|mace|staff|wand|bow|"
+    r"arrow|spear|club|sickle|pickaxe|shovel|wrench|pistol|gun|katana)\b",
+    re.IGNORECASE,
+)
+_GENERIC_REWARD_WORDS = frozenset(
+    "iron steel bronze golden gold silver small large ancient wooden stone metal "
+    "simple worn rusty polished cracked dusty strange heavy light etched ornate "
+    "glowing flame charred silvered brass copper crystal obsidian leather glass".split()
+)
+_LOOT_CLAIM_RE = re.compile(
+    r"\byou\s+(?:find|finds|found|take|takes|took|pocket|pockets|pocketed|keep|"
+    r"keeps|kept|collect|collects|collected|grab|grabs|grabbed|snatch|snatches|"
+    r"snatched|pick up|picks up|picked up|receive|receives|received|gain|gains|"
+    r"gained)\b[^.]{0,80}\b(?P<item>coins?|gold|key|keys|amulet|ring|dagger|blade|"
+    r"sword|potion|scroll|treasure|loot|gem|jewel|token|chalice|sack|bottle|shard|"
+    r"lantern|mace|axe|staff|wand|rope|map|book|letter)\b",
+    re.IGNORECASE,
+)
+_DAMAGE_NUMBER_RE = re.compile(
+    r"\b(?:take|takes|took|suffer|suffers|suffered|lose|loses|lost)\s+\d+\s+"
+    r"(?:point|points)?\s*(?:of\s+)?damage\b",
+    re.IGNORECASE,
+)
+_WORD_RE = re.compile(r"[a-z0-9']+")
 MAX_SCENE_LENGTH = 400
 
 # The next-encounter prompt keeps the last few floors with their outcomes and
@@ -96,6 +129,88 @@ def _riddle_layout_problem(payload) -> str | None:
         )
     if description.rstrip().endswith(":"):
         return "the description ends with a colon and omits the question it introduces"
+    return None
+
+
+def _event_validation_problem(payload, history, items) -> str | None:
+    """Return a deterministic validation problem for an encounter payload."""
+    description = payload.description or ""
+    if ";" in description:
+        return "the description must not use semicolons"
+    if _CLASSIC_RIDDLE_RE.search(description):
+        return "do not reuse a classic echo, map, or keys riddle"
+    description_lower = description.casefold()
+    if payload.reward is not None and not (
+        is_meta_instruction(payload.reward.name)
+        or is_meta_instruction(payload.reward.description)
+    ):
+        reward_words = []
+        for word in _WORD_RE.findall(payload.reward.name.casefold()):
+            word = word.removesuffix("'s")
+            if len(word) >= 3 and word not in _GENERIC_REWARD_WORDS:
+                reward_words.append(word)
+        if reward_words and not any(word in description_lower for word in reward_words):
+            return "reward.name must use an object named in the description"
+    if payload.event_type == "combat":
+        allowed_words = set(_WORD_RE.findall(description_lower))
+        for item in items or []:
+            allowed_words.update(_WORD_RE.findall((item.name or "").casefold()))
+        for option in payload.options:
+            for match in _OPTION_EQUIPMENT_RE.finditer(option):
+                word = match.group(0).casefold()
+                if word not in allowed_words:
+                    return (
+                        f"option references {word} which is not in the description "
+                        "or the hero's inventory"
+                    )
+    if history:
+        opening = tuple(_WORD_RE.findall(description.casefold())[:4])
+        if opening:
+            for event in history:
+                previous = tuple(
+                    _WORD_RE.findall((event.event_description or "").casefold())[:4]
+                )
+                if previous and previous == opening:
+                    return "the opening repeats an earlier floor"
+        answer = (payload.riddle_answer or "").strip().casefold()
+        if answer:
+            for event in history:
+                previous_answer = (event.riddle_answer or "").strip().casefold()
+                if previous_answer and previous_answer == answer:
+                    return "the riddle answer repeats an earlier floor"
+    return None
+
+
+def _reward_offer_allowed(floor: int, description: str) -> bool:
+    """Allow loot on floor 1 and about one in four later floors."""
+    if floor <= 1:
+        return True
+    return derive_seed(floor, "reward-offer", description) % 4 == 0
+
+
+def _unearned_loot_problem(outcome: str, event: Event, success: bool) -> str | None:
+    """Reject successful outcomes that claim items or coins the state cannot grant."""
+    if not success:
+        return None
+    claims = [match.group("item").casefold() for match in _LOOT_CLAIM_RE.finditer(outcome)]
+    if not claims:
+        return None
+    if event.reward is None:
+        return (
+            "the encounter has no reward; do not say the hero acquires an item or coins"
+        )
+    allowed = set(_WORD_RE.findall(event.reward.name.casefold()))
+    for claimed in claims:
+        stem = claimed.rstrip("s")
+        if claimed in allowed or stem in allowed or any(
+            len(word) >= 3 and (word.startswith(stem) or stem.startswith(word))
+            for word in allowed
+        ):
+            continue
+        return (
+            f"only the encounter reward ({event.reward.name}) can be acquired; do not "
+            f"mention {claimed}"
+        )
     return None
 
 
@@ -264,9 +379,11 @@ class DungeonMaster:
             block = f"\nEncounters already used:\n{entries}"
         return f"{block}\n{ENCOUNTER_NOVELTY_RULE}"
 
-    def _parse_event_payload(self, text: str):
+    def _parse_event_payload(self, text: str, *, history=None, items=None):
         payload = parse_event(text)
-        problem = _riddle_layout_problem(payload)
+        problem = _riddle_layout_problem(payload) or _event_validation_problem(
+            payload, history, items
+        )
         if problem:
             raise ValueError(f"Invalid encounter: {problem}")
         return payload
@@ -374,7 +491,9 @@ class DungeonMaster:
         payload = self._generate_parsed(
             prompt,
             phase="event",
-            parser=self._parse_event_payload,
+            parser=lambda text: self._parse_event_payload(
+                text, history=history, items=items
+            ),
             schema=EVENT_SCHEMA,
         )
         event = Event()
@@ -416,6 +535,10 @@ class DungeonMaster:
             [] if payload.event_type == "text" else list(payload.option_stats)
         )
         event.reward = self._event_reward(payload.reward)
+        if event.reward is not None and not _reward_offer_allowed(
+            floor, event.event_description or ""
+        ):
+            event.reward = None
         if (
             payload.riddle_answer
             and event.event_type == "text"
@@ -577,6 +700,14 @@ class DungeonMaster:
                 raise ValueError("Resolution success must match the supplied roll")
             if roll is None and parsed.success is not True:
                 raise ValueError("Resolution for a solved riddle must report success")
+            success = automatic_success or (roll is not None and roll.success)
+            loot_problem = _unearned_loot_problem(parsed.outcome, event, success)
+            if loot_problem:
+                raise ValueError(loot_problem)
+            if _DAMAGE_NUMBER_RE.search(parsed.outcome):
+                raise ValueError("Do not write a damage number in the outcome")
+            if ";" in parsed.outcome:
+                raise ValueError("the outcome must not use semicolons")
             return parsed
 
         parsed = self._generate_parsed(

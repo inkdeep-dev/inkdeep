@@ -188,7 +188,7 @@ def test_create_event_stores_the_answer_only_for_text_encounters() -> None:
     scenario = Scenario(scenario_description="A hall.")
     character = Character(character_description="A seeker.")
     text_payload = {
-        "description": 'A plaque asks: "I have cities but no houses. What am I?"',
+        "description": 'A plaque asks: "I show roads and rivers on folded paper. What am I?"',
         "type": "text",
         "options": [],
         "answer": "map",
@@ -222,7 +222,7 @@ def test_create_event_repairs_a_riddle_without_a_quoted_question() -> None:
         "answer": "map",
     }
     valid = {
-        "description": 'A stone tablet asks: "I have cities but no houses. What am I?"',
+        "description": 'A stone tablet asks: "I show roads and rivers on folded paper. What am I?"',
         "type": "text",
         "options": [],
         "answer": "map",
@@ -415,6 +415,19 @@ def test_a_wrong_riddle_answer_rolls_and_reveals_the_expected_answer() -> None:
     pending = restored.current_event.pending_check
     assert pending is not None
     assert pending.encounter.riddle_answer == "map"
+
+
+def test_an_unrelated_action_does_not_reveal_the_riddle_answer() -> None:
+    model = FakeModel()
+    service = _service(model)
+    game = _ready_game(service, answer="map")
+
+    with patch.object(game, "action_roll", return_value=_failing_roll()):
+        snapshot = service.snapshot(
+            service.make_choice(game.game_id, "Steal the lantern")
+        )
+
+    assert "correct answer" not in snapshot["lastOutcome"].lower()
 
 
 def test_a_revealed_riddle_answer_is_not_appended_twice() -> None:

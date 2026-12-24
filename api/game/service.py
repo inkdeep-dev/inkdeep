@@ -2,6 +2,7 @@ import hashlib
 import json
 import logging
 import random
+import re
 import uuid
 from copy import deepcopy
 from functools import wraps
@@ -500,7 +501,7 @@ class GameService:
             ),
             "the action outcome",
         )
-        self._reveal_riddle_answer(resolved)
+        self._reveal_riddle_answer(resolved, player_choice)
         game.current_event = resolved
         game.event_history.append(resolved)
         game.turn_count += 1
@@ -532,15 +533,27 @@ class GameService:
             )
         return self._save(game)
 
-    @staticmethod
-    def _reveal_riddle_answer(event: Event) -> None:
+    _NON_ANSWER_VERBS = frozenset(
+        "take takes steal steals grab grabs attack attacks hit hits slash slashes "
+        "swing swings use uses open opens pull pulls push pushes climb climbs jump "
+        "jumps dodge dodges run runs hide hides search searches look looks inspect "
+        "inspects touch touches pick picks".split()
+    )
+
+    @classmethod
+    def _reveal_riddle_answer(cls, event: Event, choice: str | None = None) -> None:
         """Guarantee a failed riddle reply names its hidden answer.
 
         The resolution prompt asks the model to reveal the answer after a wrong
         guess. If the narrative omits it, the service appends the answer so a
-        failed riddle never leaves the player without the solution.
+        failed riddle never leaves the player without the solution. Unrelated
+        physical actions such as stealing an object do not count as an answer
+        attempt and do not trigger the reveal.
         """
         if event.event_success is not False or not event.riddle_answer:
+            return
+        words = re.findall(r"[a-z']+", (choice or "").casefold())
+        if words and words[0] in cls._NON_ANSWER_VERBS:
             return
         outcome = event.event_outcome or ""
         if riddle_answer_matches(
@@ -630,7 +643,7 @@ class GameService:
             ),
             "the action outcome",
         )
-        self._reveal_riddle_answer(resolved)
+        self._reveal_riddle_answer(resolved, pending.choice)
         game.current_event = resolved
         game.event_history.append(resolved)
         game.turn_count += 1

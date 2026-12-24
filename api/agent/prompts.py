@@ -192,10 +192,8 @@ EVENT_RARITY_GUIDANCE: dict[str, str] = {
     "common": "an everyday encounter with small problems and familiar places",
     "uncommon": "a normal place with one strange surprise",
     "rare": "a strange, memorable encounter that is harder than usual",
-    "epic": "a big moment with real danger and a real reward",
-    "legendary": (
-        "a story the hero will tell for years, with great danger and a great reward"
-    ),
+    "epic": "a big moment with real danger and high stakes",
+    "legendary": "a story the hero will tell for years, with great danger",
 }
 
 # Determine event success

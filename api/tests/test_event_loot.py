@@ -31,7 +31,9 @@ REWARD = {
 
 def _event_payload(**overrides: object) -> dict[str, object]:
     payload: dict[str, object] = {
-        "description": "A drowned stair spirals into black water.",
+        "description": (
+            "A drowned stair spirals into black water, and a rusted key hangs from a hook."
+        ),
         "type": "combat",
         "options": ["Descend", "Search the landing", "Turn back"],
         "difficulty": 11,
@@ -293,7 +295,9 @@ def test_create_event_drops_an_unsafe_reward() -> None:
     )
 
     assert event.reward is None
-    assert event.event_description == "A drowned stair spirals into black water."
+    assert event.event_description == (
+        "A drowned stair spirals into black water, and a rusted key hangs from a hook."
+    )
 
 
 def test_create_event_drops_a_reward_with_unsafe_description() -> None:
@@ -390,11 +394,15 @@ def test_successful_resolution_grants_the_reward() -> None:
 
 def test_successful_theft_grants_the_proposed_item() -> None:
     payload = _event_payload(
+        description=(
+            "A drowned stair spirals into black water. "
+            "A tiny brass monocle glints on a step."
+        ),
         reward={
             "name": "Monocle",
             "description": "A tiny brass monocle from a very fancy rubber duck.",
             "kind": "treasure",
-        }
+        },
     )
     service = _service(RewardModel(payload))
     game = _ready_game(service)
