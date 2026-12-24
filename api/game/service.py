@@ -16,7 +16,6 @@ from agent.clients import (
     ModelRateLimitError,
 )
 from agent.dungeon_master import DungeonMaster
-from agent.parsing import MAX_IMPROVISATION, MIN_IMPROVISATION
 from agent.request_context import check_generation_budget
 from agent.settings import get_settings
 from db.repository import GameNotFoundError, GameRepository
@@ -25,6 +24,8 @@ from game.core import (
     FLAIR_PER_FLOURISH,
     MAX_FLAIR,
     MAX_FLOURISHES,
+    MAX_IMPROVISATION,
+    MIN_IMPROVISATION,
     STATS,
     Character,
     Event,

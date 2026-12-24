@@ -2,7 +2,9 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from game.core import (
+    MAX_IMPROVISATION,
     MAX_RIDDLE_ANSWER_LENGTH,
+    MIN_IMPROVISATION,
     Character,
     Event,
     Game,
@@ -216,7 +218,10 @@ def _roll_from_dict(data: dict[str, Any] | None) -> RollResult | None:
         critical=bool(data.get("critical", False)),
         # Added with the improvisation receipt; legacy rolls load without them.
         stat=coerce_stat(data.get("stat")),
-        improvisation=max(-2, min(2, int(data.get("improvisation", 0) or 0))),
+        improvisation=max(
+            MIN_IMPROVISATION,
+            min(MAX_IMPROVISATION, int(data.get("improvisation", 0) or 0)),
+        ),
         rolls=tuple(
             int(value) for value in (data.get("rolls") or [])
         ),
@@ -255,7 +260,10 @@ def _pending_check_from_dict(
     return PendingCheck(
         choice=str(data.get("choice") or ""),
         stat=coerce_stat(data.get("stat")),
-        improvisation=max(-2, min(2, int(data.get("improvisation", 0) or 0))),
+        improvisation=max(
+            MIN_IMPROVISATION,
+            min(MAX_IMPROVISATION, int(data.get("improvisation", 0) or 0)),
+        ),
         note=str(data.get("note") or "")[:80],
         use_flourish=bool(data.get("use_flourish", False)),
         encounter=_event_from_dict(encounter_data),
