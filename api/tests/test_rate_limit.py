@@ -791,6 +791,39 @@ def test_api_provider_rate_limit_maps_to_429(client: TestClient) -> None:
     assert "rate limited" in response.json()["detail"]
 
 
+def test_api_provider_quota_reports_its_own_scope(client: TestClient) -> None:
+    class QuotaLimitedModel(FakeModel):
+        def get_response(self, prompt: str) -> str:
+            raise ModelRateLimitError(
+                "The shared demo key has reached its provider quota. "
+                "Try again later, or use your own key.",
+                9,
+                scope="provider-quota",
+            )
+
+    service = GameService(
+        repository=InMemoryRepository(),
+        dungeon_master=DungeonMaster(QuotaLimitedModel()),
+        max_floors=2,
+        max_rerolls=1,
+    )
+    previous_override = app.dependency_overrides[get_game_service]
+    app.dependency_overrides[get_game_service] = lambda: service
+    try:
+        created = client.post("/api/games", json={"heroName": "Mira"}).json()
+        response = client.post(
+            f"/api/games/{created['uuid']}/select-character",
+            json={"index": 0, "optionSetId": created["characterOptionSetId"]},
+        )
+    finally:
+        app.dependency_overrides[get_game_service] = previous_override
+
+    assert response.status_code == 429
+    assert response.headers["Retry-After"] == "9"
+    assert response.headers["X-Rate-Limit-Scope"] == "provider-quota"
+    assert "own key" in response.json()["detail"]
+
+
 def test_repair_attempts_count_against_the_limit(fake_model) -> None:
     class RepairingModel(type(fake_model)):
         repaired = False

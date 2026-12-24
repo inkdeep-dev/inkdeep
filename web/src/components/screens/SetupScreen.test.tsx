@@ -107,6 +107,9 @@ describe("SetupScreen hero name", () => {
       "Use your own key to keep playing."
     );
     expect(screen.getByLabelText("OpenAI key")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /limit reached/i })
+    ).toBeDisabled();
   });
 
   it("prefills a default name so a player can embark immediately", () => {

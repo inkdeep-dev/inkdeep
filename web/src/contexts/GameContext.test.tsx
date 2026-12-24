@@ -366,6 +366,81 @@ describe("GameContext rate limit scopes", () => {
     });
   });
 
+  it("honors a transient provider rate limit instead of claiming quota", async () => {
+    const detail =
+      "The shared demo key is temporarily rate limited. Try again shortly.";
+    api.makeChoice.mockRejectedValue(new ApiError(detail, 429, 7, "provider"));
+    const { result } = await renderGame();
+
+    await act(async () => {
+      await result.current.makeChoice("Cross carefully");
+    });
+
+    expect(result.current.rateLimitedUntil).toBeGreaterThan(Date.now());
+    expect(result.current.quotaNotice).toBeNull();
+    expect(lastToast()).toMatchObject({
+      title: "Rate Limited",
+      description: detail,
+      variant: "destructive",
+    });
+
+    let retried!: boolean;
+    await act(async () => {
+      retried = await result.current.makeChoice("Cross carefully");
+    });
+    expect(retried).toBe(false);
+    expect(api.makeChoice).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps genuine provider quota exhaustion recoverable with a key", async () => {
+    const detail =
+      "The shared demo key has reached its provider quota. Try again later, or use your own key.";
+    api.makeChoice.mockRejectedValue(
+      new ApiError(detail, 429, 3_600, "provider-quota")
+    );
+    const { result } = await renderGame();
+
+    await act(async () => {
+      await result.current.makeChoice("Cross carefully");
+    });
+
+    expect(result.current.rateLimitedUntil).toBeNull();
+    expect(result.current.quotaNotice).toEqual({
+      scope: "provider-quota",
+      message: detail,
+      recoverable: true,
+    });
+    expect(lastToast()).toMatchObject({ title: "Demo Limit Reached" });
+  });
+
+  it("blocks actions while a quota notice is active", async () => {
+    api.makeChoice.mockRejectedValueOnce(
+      new ApiError(DAILY_DETAIL, 429, 36_000, "daily-ip")
+    );
+    const { result } = await renderGame();
+
+    await act(async () => {
+      await result.current.makeChoice("Cross carefully");
+    });
+    await act(async () => {
+      expect(await result.current.makeChoice("Cross carefully")).toBe(false);
+    });
+    expect(api.makeChoice).toHaveBeenCalledTimes(1);
+
+    api.makeChoice.mockResolvedValue(state());
+    await act(async () => {
+      result.current.setByok({
+        provider: "groq",
+        supplied: "synthetic-value",
+        model: "",
+      });
+    });
+    await act(async () => {
+      expect(await result.current.makeChoice("Cross carefully")).toBe(true);
+    });
+    expect(api.makeChoice).toHaveBeenCalledTimes(2);
+  });
+
   it("shows quota exhaustion without a countdown lockout", async () => {
     api.makeChoice.mockRejectedValue(
       new ApiError(DAILY_DETAIL, 429, 36_000, "daily-ip")

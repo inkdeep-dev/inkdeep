@@ -52,9 +52,12 @@ class ModelEmptyResponseError(ModelProviderError):
 class ModelRateLimitError(ModelClientError):
     """Raised when the provider reports an exhausted quota or rate limit."""
 
-    def __init__(self, message: str, retry_after: int = 60) -> None:
+    def __init__(
+        self, message: str, retry_after: int = 60, *, scope: str = "provider"
+    ) -> None:
         super().__init__(message)
         self.retry_after = max(1, int(retry_after))
+        self.scope = scope
 
 
 class ModelResponseError(ModelClientError):
@@ -105,12 +108,31 @@ def _byok_request() -> bool:
     return rate_limit_byok.get()
 
 
-def _rate_limit_message() -> str:
-    """Point shared-key visitors at their own key without leaking provider details."""
+def _provider_rate_limit_scope() -> str:
+    """Tell an exhausted provider quota apart from a temporary rate limit."""
+
+    if _byok_request():
+        return "provider"
+    # Import lazily to keep the quota cache out of the client module's imports.
+    from agent.provider_quota import latest_provider_quota
+
+    quota = latest_provider_quota()
+    if quota is not None and quota.remaining_requests == 0:
+        return "provider-quota"
+    return "provider"
+
+
+def _rate_limit_message(scope: str) -> str:
+    """Explain the limit without leaking provider details."""
 
     if _byok_request():
         return "Your provider key is rate limited. Try again later."
-    return "The shared demo key is rate limited. Try again later, or use your own key."
+    if scope == "provider-quota":
+        return (
+            "The shared demo key has reached its provider quota. "
+            "Try again later, or use your own key."
+        )
+    return "The shared demo key is temporarily rate limited. Try again shortly."
 
 
 def _record_shared_provider_headers(headers: object) -> None:
@@ -212,7 +234,7 @@ class GeminiModelClient(ModelClient):
             return response.text
         except Exception as e:
             if _is_quota_error(e):
-                raise ModelRateLimitError(_rate_limit_message()) from e
+                raise ModelRateLimitError(_rate_limit_message("provider")) from e
             if _is_auth_error(e):
                 raise ModelAuthenticationError(
                     "The Gemini provider rejected the API key."
@@ -318,9 +340,11 @@ class OpenAIClient(ModelClient):
                 pass  # Cleanup must not mask the provider status.
             if exc.code == 429:
                 _record_shared_provider_headers(exc.headers)
+                scope = _provider_rate_limit_scope()
                 raise ModelRateLimitError(
-                    _rate_limit_message(),
+                    _rate_limit_message(scope),
                     _retry_after_seconds(exc.headers),
+                    scope=scope,
                 ) from exc
             error_class = (
                 ModelAuthenticationError if exc.code in {401, 403} else ModelProviderError

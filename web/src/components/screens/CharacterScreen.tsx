@@ -95,6 +95,7 @@ export const CharacterScreen: React.FC = () => {
     ? Math.max(0, Math.ceil((rateLimitedUntil - now) / 1000))
     : 0;
   const isRateLimited = rateLimitSeconds > 0;
+  const isBlocked = isRateLimited || Boolean(quotaNotice);
 
   useEffect(() => {
     if (!isRateLimited) return;
@@ -112,7 +113,7 @@ export const CharacterScreen: React.FC = () => {
   // The loading screen replaces these cards on the next render, so this guard
   // only exists to stop a rapid second activation before that happens.
   const chooseHero = (index: number) => {
-    if (isSubmitting || isRateLimited) return;
+    if (isSubmitting || isBlocked) return;
     setPendingIndex(index);
     void selectCharacter(index);
   };
@@ -302,7 +303,7 @@ export const CharacterScreen: React.FC = () => {
                 <div className="mt-auto pt-4">
                   <Button
                     onClick={() => chooseHero(index)}
-                    disabled={isRateLimited || isSubmitting}
+                    disabled={isBlocked || isSubmitting}
                     aria-busy={pendingIndex === index || undefined}
                     className={`group/cta h-auto w-full justify-between rounded-sm border bg-transparent px-4 py-3 text-[11px] font-medium uppercase tracking-[0.12em] transition-[background-color,border-color,color,transform] duration-200 ease-out active:duration-75 motion-reduce:transition-none disabled:opacity-40 ${classes.cta}`}
                   >

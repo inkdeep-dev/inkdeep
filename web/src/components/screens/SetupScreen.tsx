@@ -23,6 +23,7 @@ export const SetupScreen: React.FC = () => {
     ? Math.max(0, Math.ceil((rateLimitedUntil - now) / 1000))
     : 0;
   const isRateLimited = rateLimitSeconds > 0;
+  const isBlocked = isRateLimited || Boolean(quotaNotice);
   const exhausted = Boolean(
     (budget?.tokens.enabled && budget.tokens.remaining === 0) ||
       (!budget?.tokens.enabled && budget?.enabled && budget.remaining === 0)
@@ -39,7 +40,7 @@ export const SetupScreen: React.FC = () => {
   };
 
   const handleStartGame = () => {
-    if (!heroName.trim() || isRateLimited) {
+    if (!heroName.trim() || isBlocked) {
       return;
     }
     
@@ -154,10 +155,10 @@ export const SetupScreen: React.FC = () => {
 
           <Button
             onClick={handleStartGame}
-            disabled={!heroName.trim() || isRateLimited}
+            disabled={!heroName.trim() || isBlocked}
             className={`group/cta h-auto w-full justify-center gap-3 rounded-sm border bg-transparent px-6 py-3 text-[11px] font-medium uppercase tracking-[0.16em] transition-[background-color,border-color,color,transform] duration-200 ease-out active:duration-75 motion-reduce:transition-none ${classes.cta}`}
           >
-            {isRateLimited ? 'Please wait...' : 'Embark on Adventure'}
+            {isRateLimited ? 'Please wait...' : quotaNotice ? 'Limit reached' : 'Embark on Adventure'}
             <span
               aria-hidden="true"
               className="transition-transform duration-200 motion-reduce:transition-none [@media(hover:hover)]:group-hover/cta:translate-x-0.5 group-focus-visible/cta:translate-x-1"

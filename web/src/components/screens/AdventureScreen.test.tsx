@@ -670,4 +670,20 @@ describe("AdventureScreen quota recovery", () => {
     expect(screen.getByLabelText("OpenAI key")).toBeInTheDocument();
     expect(screen.queryByText(/Try again in/)).toBeNull();
   });
+
+  it("blocks continuing while a quota notice is active", () => {
+    context.game = {
+      ...contextFor({ encounterResolved: true }),
+      quotaNotice: {
+        scope: "daily-ip",
+        message: "Your daily model-call budget has been exhausted. Try again tomorrow.",
+        recoverable: true,
+      },
+    };
+    render(<AdventureScreen />);
+
+    expect(
+      screen.getByRole("button", { name: /Continue to Next Floor/i })
+    ).toBeDisabled();
+  });
 });
