@@ -131,12 +131,14 @@ EVENT_GENERATION_JSON = (
     "that reflects how hard the encounter is; warn about genuinely deadly encounters with a "
     'high value. Set "stat" to the ability the encounter mainly tests (one of "strength", '
     '"dexterity", "constitution", "intelligence", "wisdom", "charisma") or null. '
-    'Set "reward" to an item the encounter could give, with "name" (two to five common '
+    'Set "reward" to the item the encounter offers, with "name" (two to five common '
     'words), "description" (one short sentence about this encounter), "kind" (one of '
     '"tool", "weapon", "scroll", "treasure"), and "rarity" (your guess at how rare it is) — '
     "or null. "
+    "If the description features a specific object the hero could take or steal, name "
+    "that object as the reward instead of null. "
     "Most encounters have no reward; only offer loot when the encounter hides it. "
-    "The system decides the final rarity and whether the item is found. "
+    "The system decides the final rarity, and a successful encounter grants the item. "
     + RIDDLE_ANSWER_RULES
     + " "
     + PLAIN_LANGUAGE_RULES
@@ -254,7 +256,9 @@ EVENT_SCHEMA = (
     '"answer": "short answer" or null}. '
     "Combat requires exactly three string options and an optionStats array of the same "
     "length; text requires an empty options array [] and an empty optionStats array []. "
-    "Difficulty is an integer from 5 to 20. Most encounters have no reward. "
+    "Difficulty is an integer from 5 to 20. If the encounter features a specific object "
+    "the hero could take or steal, use that object as the reward. Most encounters have no "
+    "reward. "
     + RIDDLE_ANSWER_RULES
     + " "
     + PLAIN_LANGUAGE_RULES

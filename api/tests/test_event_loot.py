@@ -18,7 +18,7 @@ from api.main import app
 from db.repository import InMemoryRepository
 from db.snapshot import game_from_dict, game_to_dict
 from game.core import Character, Event, Game, Item, Scenario
-from game.randomness import RARITIES, REWARD_DROP_CHANCE
+from game.randomness import RARITIES
 from game.service import GameService
 
 REWARD = {
@@ -146,15 +146,12 @@ def _seed_for(
     event: Event,
     *,
     success: bool,
-    drop: bool,
     choice: str = "Descend carefully",
 ) -> int:
     modifier = _roll_modifier(service, game, choice)
     for seed in range(5000):
         game.rng_seed = seed
-        if game.action_roll(event, modifier=modifier).success is not success:
-            continue
-        if (game.reward_item(event) is not None) is drop:
+        if game.action_roll(event, modifier=modifier).success is success:
             return seed
     raise AssertionError("no seed produced the requested outcome")
 
@@ -314,11 +311,14 @@ def test_create_event_drops_a_reward_with_unsafe_description() -> None:
 # --- reward draws -----------------------------------------------------------
 
 
-def test_drop_chance_covers_every_rarity() -> None:
-    assert set(REWARD_DROP_CHANCE) == set(RARITIES)
-    chances = [REWARD_DROP_CHANCE[rarity] for rarity in RARITIES]
-    assert chances == sorted(chances)
-    assert all(0.0 < chance < 1.0 for chance in chances)
+def test_proposed_reward_always_grants_on_success() -> None:
+    game = Game(current_floor=1)
+    event = Event()
+    event.reward = Item(name="Rusted Key")
+
+    for seed in range(100):
+        game.rng_seed = seed
+        assert game.reward_item(event) is not None
 
 
 def test_reward_draw_is_stable_for_an_event() -> None:
@@ -329,9 +329,9 @@ def test_reward_draw_is_stable_for_an_event() -> None:
     first = game.reward_item(event)
     second = game.reward_item(event)
 
-    assert (first is None) == (second is None)
-    if first is not None and second is not None:
-        assert first.rarity == second.rarity
+    assert first is not None
+    assert second is not None
+    assert first.rarity == second.rarity
 
 
 def test_reward_rarity_comes_from_the_engine_not_the_hint() -> None:
@@ -349,29 +349,6 @@ def test_reward_rarity_comes_from_the_engine_not_the_hint() -> None:
     assert rarities
     assert rarities <= set(RARITIES)
     assert rarities != {"legendary"}
-
-
-def test_encounter_rarity_changes_the_drop_odds() -> None:
-    game = Game(rng_seed=7, current_floor=1)
-    common = Event()
-    common.rarity = "common"
-    common.reward = Item(name="Rusted Key")
-    legendary = Event()
-    legendary.rarity = "legendary"
-    legendary.reward = Item(name="Rusted Key")
-
-    common_drops = sum(
-        1
-        for seed in range(400)
-        if (setattr(game, "rng_seed", seed), game.reward_item(common))[1]
-    )
-    legendary_drops = sum(
-        1
-        for seed in range(400)
-        if (setattr(game, "rng_seed", seed), game.reward_item(legendary))[1]
-    )
-
-    assert legendary_drops > common_drops
 
 
 def test_duplicate_reward_names_get_unique_ids() -> None:
@@ -400,7 +377,7 @@ def test_successful_resolution_grants_the_reward() -> None:
     event = _current_event(game)
     assert event.reward is not None
 
-    game.rng_seed = _seed_for(service, game, event, success=True, drop=True)
+    game.rng_seed = _seed_for(service, game, event, success=True)
     service.make_choice(game.game_id, "Descend carefully")
 
     game = service._find(game.game_id)
@@ -411,12 +388,36 @@ def test_successful_resolution_grants_the_reward() -> None:
     assert service.snapshot(game)["items"][0]["name"] == "Rusted Key"
 
 
-def test_successful_resolution_can_find_no_loot() -> None:
-    service = _service(RewardModel(_event_payload()))
+def test_successful_theft_grants_the_proposed_item() -> None:
+    payload = _event_payload(
+        reward={
+            "name": "Monocle",
+            "description": "A tiny brass monocle from a very fancy rubber duck.",
+            "kind": "treasure",
+        }
+    )
+    service = _service(RewardModel(payload))
     game = _ready_game(service)
     event = _current_event(game)
 
-    game.rng_seed = _seed_for(service, game, event, success=True, drop=False)
+    game.rng_seed = _seed_for(
+        service, game, event, success=True, choice="Steal the monocle"
+    )
+    service.make_choice(game.game_id, "Steal the monocle")
+
+    game = service._find(game.game_id)
+    assert _current_event(game).event_success is True
+    assert [item.name for item in game.player.inventory] == ["Monocle"]
+
+
+def test_successful_resolution_without_a_reward_grants_nothing() -> None:
+    payload = _event_payload()
+    payload["reward"] = None
+    service = _service(RewardModel(payload))
+    game = _ready_game(service)
+    event = _current_event(game)
+
+    game.rng_seed = _seed_for(service, game, event, success=True)
     service.make_choice(game.game_id, "Descend carefully")
 
     game = service._find(game.game_id)
@@ -430,7 +431,7 @@ def test_failed_resolution_grants_nothing() -> None:
     event = _current_event(game)
     assert event.reward is not None
 
-    game.rng_seed = _seed_for(service, game, event, success=False, drop=True)
+    game.rng_seed = _seed_for(service, game, event, success=False)
     service.make_choice(game.game_id, "Descend carefully")
 
     game = service._find(game.game_id)
@@ -444,7 +445,7 @@ def test_resolved_event_cannot_pay_out_twice() -> None:
     service = _service(RewardModel(_event_payload()))
     game = _ready_game(service)
     event = _current_event(game)
-    game.rng_seed = _seed_for(service, game, event, success=True, drop=True)
+    game.rng_seed = _seed_for(service, game, event, success=True)
     service.make_choice(game.game_id, "Descend carefully")
 
     granted = len(service._find(game.game_id).player.inventory)
@@ -488,7 +489,7 @@ def test_valid_reward_reaches_the_api_snapshot_after_success() -> None:
     service = _service(RewardModel(_event_payload()))
     game = _ready_game(service)
     event = _current_event(game)
-    game.rng_seed = _seed_for(service, game, event, success=True, drop=True)
+    game.rng_seed = _seed_for(service, game, event, success=True)
 
     with _client(service) as client:
         response = client.post(
