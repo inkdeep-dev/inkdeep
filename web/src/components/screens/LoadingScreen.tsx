@@ -25,7 +25,7 @@ export const LoadingScreen: React.FC = () => {
       className={`relative isolate flex min-h-screen items-center justify-center ${classes.bg} ${classes.sans}`}
     >
       <StaticScreenBackground screen="loading" mode={gameMode} />
-      <div aria-hidden="true" className={`pointer-events-none fixed inset-0 -z-10 ${classes.scrim}`} />
+      <div aria-hidden="true" className={`pointer-events-none fixed inset-0 z-0 ${classes.scrim}`} />
       <div className={`relative z-10 space-y-8 px-6 text-center motion-reduce:animate-none animate-fade-in ${classes.text}`}>
         {/* A slow gold ring instead of a spinning glyph: motion that suggests
             progress without the arcade energy of the old spinner. */}

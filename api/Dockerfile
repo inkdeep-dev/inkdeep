@@ -11,28 +11,42 @@ ENV UV_COMPILE_BYTECODE=1 \
 
 WORKDIR /app
 
+# onnxruntime, used by the encounter-image embedder, needs OpenMP at import.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY pyproject.toml uv.lock ./
 
-RUN uv sync --frozen --no-dev --no-install-project
+RUN uv sync --frozen --no-dev --extra images --no-install-project
 
 COPY agent ./agent
 COPY api ./api
 COPY db ./db
 COPY game ./game
 
-RUN uv sync --frozen --no-dev
+RUN uv sync --frozen --no-dev --extra images
+
+# Bake the embedding model into the image: the request path loads it with
+# local_files_only=True, so a container without network access still matches.
+ENV INK_DEEP_IMAGE_EMBEDDING_CACHE=/app/.cache/fastembed
+RUN .venv/bin/python -c "from fastembed import TextEmbedding; TextEmbedding(model_name='sentence-transformers/all-MiniLM-L6-v2', cache_dir='/app/.cache/fastembed')"
 
 FROM python:3.12-slim-bookworm AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PATH="/app/.venv/bin:$PATH"
+    PATH="/app/.venv/bin:$PATH" \
+    INK_DEEP_IMAGE_EMBEDDING_CACHE=/app/.cache/fastembed
 # Trust forwarding headers only from this address by default. A platform proxy
 # must set FORWARDED_ALLOW_IPS to its own address or subnet, or the client IP
 # stays the proxy and every visitor shares one rate-limit budget.
 ENV FORWARDED_ALLOW_IPS=127.0.0.1
 
-RUN groupadd --system --gid 10001 inkdeep \
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system --gid 10001 inkdeep \
     && useradd --system --uid 10001 --gid inkdeep --create-home --shell /usr/sbin/nologin inkdeep \
     && mkdir -p /data \
     && chown inkdeep:inkdeep /data

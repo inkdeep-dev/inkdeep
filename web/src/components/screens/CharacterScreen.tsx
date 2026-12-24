@@ -125,7 +125,7 @@ export const CharacterScreen: React.FC = () => {
           without hiding the hall's architecture. */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none fixed inset-0 -z-10 ${classes.scrim}`}
+        className={`pointer-events-none fixed inset-0 z-0 ${classes.scrim}`}
       />
       <div className={`relative z-10 mx-auto max-w-6xl pb-12 ${classes.text}`}>
         <header className="mx-auto mt-1 max-w-2xl text-center motion-reduce:animate-none animate-fade-in sm:mt-2">
