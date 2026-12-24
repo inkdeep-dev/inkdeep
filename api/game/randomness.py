@@ -53,10 +53,12 @@ MAX_FLOOR_DC_BONUS = 4
 # A game shuffles each list once from its seed and walks it floor by floor, so
 # every cue appears before any repeats and the shape does not depend on the
 # model's memory of earlier floors.
+RIDDLE_TROUBLE_CUE: Final[str] = "a riddle, puzzle, or inscription"
+
 TROUBLE_CUES: Final[tuple[str, ...]] = (
     "a creature or hostile presence",
     "a trap or mechanical hazard",
-    "a riddle, puzzle, or inscription",
+    RIDDLE_TROUBLE_CUE,
     "a person, voice, or social encounter",
     "a dangerous place or natural hazard",
     "a discovery, salvage, or strange find",
