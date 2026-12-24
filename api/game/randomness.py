@@ -49,6 +49,28 @@ MAX_DC = 20
 FLOOR_DC_STEP = 3
 MAX_FLOOR_DC_BONUS = 4
 
+# Encounter cues give each floor a requested kind of trouble and opening shape.
+# A game shuffles each list once from its seed and walks it floor by floor, so
+# every cue appears before any repeats and the shape does not depend on the
+# model's memory of earlier floors.
+TROUBLE_CUES: Final[tuple[str, ...]] = (
+    "a creature or hostile presence",
+    "a trap or mechanical hazard",
+    "a riddle, puzzle, or inscription",
+    "a person, voice, or social encounter",
+    "a dangerous place or natural hazard",
+    "a discovery, salvage, or strange find",
+)
+
+OPENING_SHAPE_CUES: Final[tuple[str, ...]] = (
+    "arrival: the hero comes upon the scene",
+    "interruption: something happens to or beside the hero",
+    "discovery: the hero finds something already in motion or left behind",
+    "challenge: someone or something addresses the hero directly",
+    "warning: a sign or mechanism signals what comes next",
+    "aftermath: the hero sees the result of something that happened before",
+)
+
 T = TypeVar("T")
 
 
@@ -86,6 +108,24 @@ def derive_seed(seed: int, *parts: object) -> int:
     material = ":".join([str(seed), *(str(part) for part in parts)])
     digest = hashlib.sha256(material.encode()).digest()
     return int.from_bytes(digest[:8], "big")
+
+
+def scene_cues(seed: int, floor: int) -> tuple[str, str]:
+    """Return the trouble cue and opening shape for one floor.
+
+    Each list is shuffled once per game from the seed, then indexed by floor.
+    A fifteen-floor run therefore sees every cue before repeating one, and the
+    same game and floor always produce the same cue.
+    """
+    target = max(1, int(floor))
+    trouble_order = list(TROUBLE_CUES)
+    random.Random(derive_seed(seed, "scene-trouble-order")).shuffle(trouble_order)
+    shape_order = list(OPENING_SHAPE_CUES)
+    random.Random(derive_seed(seed, "scene-shape-order")).shuffle(shape_order)
+    return (
+        trouble_order[(target - 1) % len(trouble_order)],
+        shape_order[(target - 1) % len(shape_order)],
+    )
 
 
 def weighted_choice(rng: random.Random, weights: Mapping[T, float]) -> T:

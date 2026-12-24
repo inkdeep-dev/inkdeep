@@ -12,6 +12,7 @@ from game.randomness import (
     RollResult,
     derive_seed,
     parse_rarity,
+    scene_cues,
 )
 
 ItemKind = Literal["tool", "weapon", "scroll", "treasure"]
@@ -697,6 +698,15 @@ class Game:
         target = max(1, int(self.current_floor if floor is None else floor))
         seed = derive_seed(self.ensure_rng_seed(), "event-rarity", target)
         return RandomEngine(seed).choose_rarity(depth=target)
+
+    def event_scene_cue(self, floor: int | None = None) -> tuple[str, str]:
+        """Draw this floor's trouble cue and opening shape from the run seed.
+
+        The cue is derived from the seed and floor rather than stored, so a
+        retried generation asks for the same shape and a reload keeps it.
+        """
+        target = max(1, int(self.current_floor if floor is None else floor))
+        return scene_cues(self.ensure_rng_seed(), target)
 
     def reward_item(self, event: Event) -> Item | None:
         """Return the loot an event grants, or ``None`` when it has none.
