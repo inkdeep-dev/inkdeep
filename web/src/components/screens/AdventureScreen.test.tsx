@@ -37,6 +37,7 @@ const contextFor = (state: Partial<GameState>): GameContextType => ({
   gameMode: "fantasy",
   currentScreen: "adventure",
   rateLimitedUntil: null,
+  quotaNotice: null,
   byok: null,
   byokRemembered: false,
   setByok: vi.fn(),
@@ -647,5 +648,26 @@ describe("AdventureScreen resource feedback", () => {
     expect(screen.queryByTestId("health-delta")).toBeNull();
     expect(screen.queryByTestId("coin-delta")).toBeNull();
     expect(screen.queryByTestId("flair-gain")).toBeNull();
+  });
+});
+
+describe("AdventureScreen quota recovery", () => {
+  beforeEach(() => {
+    context.game = null;
+  });
+
+  it("shows quota exhaustion and a personal-key form instead of a countdown", () => {
+    const message =
+      "Your daily model-call budget has been exhausted. Try again tomorrow.";
+    context.game = {
+      ...contextFor({}),
+      quotaNotice: { scope: "daily-ip", message, recoverable: true },
+    };
+    render(<AdventureScreen />);
+
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(screen.getByText("Use your own key to keep playing.")).toBeInTheDocument();
+    expect(screen.getByLabelText("OpenAI key")).toBeInTheDocument();
+    expect(screen.queryByText(/Try again in/)).toBeNull();
   });
 });

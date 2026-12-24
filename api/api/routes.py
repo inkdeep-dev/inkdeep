@@ -44,13 +44,19 @@ def _respond(
         raise HTTPException(
             status_code=429,
             detail=str(exc),
-            headers={"Retry-After": str(exc.retry_after)},
+            headers={
+                "Retry-After": str(exc.retry_after),
+                "X-Rate-Limit-Scope": exc.scope,
+            },
         ) from exc
     except ModelRateLimitError as exc:
         raise HTTPException(
             status_code=429,
             detail=str(exc),
-            headers={"Retry-After": str(exc.retry_after)},
+            headers={
+                "Retry-After": str(exc.retry_after),
+                "X-Rate-Limit-Scope": "provider",
+            },
         ) from exc
     except GameNotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc

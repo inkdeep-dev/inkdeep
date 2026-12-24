@@ -44,6 +44,7 @@ const renderScreen = (state: Partial<GameState>) => {
     gameMode: "fantasy",
     currentScreen: "character",
     rateLimitedUntil: null,
+    quotaNotice: null,
   byok: null,
   byokRemembered: false,
   setByok: vi.fn(),

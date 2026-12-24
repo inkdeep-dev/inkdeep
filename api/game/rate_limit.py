@@ -89,9 +89,10 @@ class TokenBudgetStatus:
 class RateLimitExceeded(Exception):
     """Raised before a provider request when a model-call limit is reached."""
 
-    def __init__(self, message: str, retry_after: int) -> None:
+    def __init__(self, message: str, retry_after: int, *, scope: str) -> None:
         super().__init__(message)
         self.retry_after = max(1, int(retry_after))
+        self.scope = scope
 
 
 class RateLimiter:
@@ -164,6 +165,7 @@ class RateLimiter:
                     raise RateLimitExceeded(
                         DAILY_RETRY_MESSAGE,
                         self._seconds_until_utc_midnight(now),
+                        scope="daily",
                     )
                 if (
                     config.daily_calls_per_ip > 0
@@ -173,6 +175,7 @@ class RateLimiter:
                     raise RateLimitExceeded(
                         IP_DAILY_RETRY_MESSAGE,
                         self._seconds_until_utc_midnight(now),
+                        scope="daily-ip",
                     )
                 if (
                     config.daily_tokens > 0
@@ -181,6 +184,7 @@ class RateLimiter:
                     raise RateLimitExceeded(
                         DAILY_TOKEN_RETRY_MESSAGE,
                         self._seconds_until_utc_midnight(now),
+                        scope="daily-token",
                     )
             elif (
                 config.daily_calls_per_ip > 0
@@ -190,6 +194,7 @@ class RateLimiter:
                 raise RateLimitExceeded(
                     IP_DAILY_BYOK_RETRY_MESSAGE,
                     self._seconds_until_utc_midnight(now),
+                    scope="daily-ip-byok",
                 )
 
             window: deque[float] | None = None
@@ -202,12 +207,13 @@ class RateLimiter:
                     raise RateLimitExceeded(
                         MINUTE_RETRY_MESSAGE,
                         math.ceil(window[0] + WINDOW_SECONDS - now),
+                        scope="minute",
                     )
 
             if game_id is not None and config.calls_per_game > 0:
                 game_calls = self._game_calls.get(game_id, 0)
                 if game_calls >= config.calls_per_game:
-                    raise RateLimitExceeded(GAME_RETRY_MESSAGE, 60)
+                    raise RateLimitExceeded(GAME_RETRY_MESSAGE, 60, scope="game")
 
             if not byok:
                 if config.daily_calls > 0:
@@ -243,6 +249,7 @@ class RateLimiter:
                 raise RateLimitExceeded(
                     GAME_CREATION_RETRY_MESSAGE,
                     math.ceil(window[0] + HOUR_SECONDS - now),
+                    scope="game-creation",
                 )
             window.append(now)
 

@@ -6,12 +6,20 @@ const SESSION_STORAGE_KEY = 'inkdeep-session-id';
 export class ApiError extends Error {
   readonly status: number;
   readonly retryAfter: number | null;
+  /** Which limiter produced a 429, when the API reports it. */
+  readonly rateLimitScope: string | null;
 
-  constructor(message: string, status: number, retryAfter: number | null = null) {
+  constructor(
+    message: string,
+    status: number,
+    retryAfter: number | null = null,
+    rateLimitScope: string | null = null
+  ) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.retryAfter = retryAfter;
+    this.rateLimitScope = rateLimitScope;
   }
 }
 
@@ -39,6 +47,12 @@ function parseRetryAfter(response: Response): number | null {
   if (!raw) return null;
   const seconds = Number.parseInt(raw, 10);
   return Number.isFinite(seconds) && seconds >= 0 ? seconds : null;
+}
+
+function parseRateLimitScope(response: Response): string | null {
+  const raw = response.headers?.get?.('X-Rate-Limit-Scope');
+  const scope = raw?.trim().toLowerCase();
+  return scope ? scope : null;
 }
 
 /**
@@ -88,7 +102,12 @@ async function request<T>(
       } catch {
         // Keep the status-based message when the response is not JSON.
       }
-      throw new ApiError(detail, response.status, parseRetryAfter(response));
+      throw new ApiError(
+        detail,
+        response.status,
+        parseRetryAfter(response),
+        parseRateLimitScope(response)
+      );
     }
 
     return await response.json() as T;

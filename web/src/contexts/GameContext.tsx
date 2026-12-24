@@ -7,6 +7,7 @@ import {
   GameOptions,
   GameState,
   ProviderId,
+  RateLimitNotice,
 } from '../types/game';
 import { ApiError, gameApi } from '../utils/api';
 import { toast } from '@/hooks/use-toast';
@@ -134,6 +135,24 @@ function errorDescription(error: unknown, fallback: string): string {
 const isRateLimitError = (error: unknown): error is { status: number; retryAfter?: unknown; message?: string } =>
   typeof error === 'object' && error !== null && (error as { status?: unknown }).status === 429;
 
+/**
+ * Limits that stay exhausted for hours or until a key changes. These should
+ * explain the quota and offer a personal key, not start a countdown lockout.
+ * Unknown or missing scopes keep the original short-cooldown behavior.
+ */
+const QUOTA_SCOPES = new Set(['daily', 'daily-ip', 'daily-ip-byok', 'daily-token', 'provider', 'game']);
+const UNRECOVERABLE_QUOTA_SCOPES = new Set(['daily-ip-byok', 'game']);
+
+const rateLimitScope = (error: unknown): string | null => {
+  if (typeof error === 'object' && error !== null) {
+    const scope = (error as { rateLimitScope?: unknown }).rateLimitScope;
+    if (typeof scope === 'string' && scope.trim()) {
+      return scope.trim().toLowerCase();
+    }
+  }
+  return null;
+};
+
 const retryAfterSeconds = (error: unknown): number => {
   if (typeof error === 'object' && error !== null) {
     const retryAfter = (error as { retryAfter?: unknown }).retryAfter;
@@ -157,6 +176,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [gameMode, setGameMode] = useState<GameMode>('fantasy');
   const [currentScreen, setCurrentScreen] = useState<GameContextType['currentScreen']>('landing');
   const [rateLimitedUntil, setRateLimitedUntil] = useState<number | null>(null);
+  const [quotaNotice, setQuotaNotice] = useState<RateLimitNotice | null>(null);
   // The credential is memory-only unless the player explicitly opts into
   // session storage. localStorage is never used.
   const [byok, setByokState] = useState<ByokSettings | null>(() => readStoredByok());
@@ -172,8 +192,12 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setByokState(settings);
     if (!settings) {
       clearStoredByok();
-    } else if (byokRemembered) {
-      saveStoredByok(settings);
+    } else {
+      // A new key can bypass a shared demo quota, so clear its explanation.
+      setQuotaNotice(null);
+      if (byokRemembered) {
+        saveStoredByok(settings);
+      }
     }
   }, [byokRemembered]);
 
@@ -198,13 +222,38 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const handleRateLimit = useCallback((error: unknown, fallback: GameContextType['currentScreen']) => {
+    const message = error instanceof Error
+      ? error.message
+      : "Too many requests. Please wait and try again.";
+    const scope = rateLimitScope(error);
+
+    if (scope && QUOTA_SCOPES.has(scope)) {
+      // Exhausted quotas do not reset in a minute, so skip the countdown and
+      // surface the real limit with a way to bring a personal key.
+      setRateLimitedUntil(null);
+      setQuotaNotice({
+        scope,
+        message,
+        recoverable: !UNRECOVERABLE_QUOTA_SCOPES.has(scope),
+      });
+      setCurrentScreen(fallback);
+      toast({
+        title: scope === 'game'
+          ? 'Adventure Limit Reached'
+          : byokRef.current
+            ? 'Key Limit Reached'
+            : 'Demo Limit Reached',
+        description: message,
+      });
+      return;
+    }
+
+    setQuotaNotice(null);
     setRateLimitedUntil(Date.now() + retryAfterSeconds(error) * 1000);
     setCurrentScreen(fallback);
     toast({
       title: "Slow Down",
-      description: error instanceof Error
-        ? error.message
-        : "Too many requests. Please wait and try again.",
+      description: message,
       variant: "destructive"
     });
   }, []);
@@ -306,6 +355,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       applyGameState(newGameState);
       saveGameId(newGameState.uuid);
       setRateLimitedUntil(null);
+      setQuotaNotice(null);
       setCurrentScreen('character');
       toast({
         title: "Adventure Created!",
@@ -343,6 +393,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (generation !== gameGeneration.current) return;
       applyGameState(updatedState);
       setRateLimitedUntil(null);
+      setQuotaNotice(null);
       setCurrentScreen('adventure');
     } catch (error) {
       if (generation !== gameGeneration.current) return;
@@ -373,6 +424,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (generation !== gameGeneration.current) return false;
       applyGameState(updatedState);
       setRateLimitedUntil(null);
+      setQuotaNotice(null);
       // A fatal check keeps the adventure screen alive while a reroll is offered.
       setCurrentScreen(screenForGameState(updatedState));
       return true;
@@ -434,6 +486,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (generation !== gameGeneration.current) return false;
       applyGameState(updatedState);
       setRateLimitedUntil(null);
+      setQuotaNotice(null);
 
       // The completion screen already marks the end of the run, so no toast.
       return true;
@@ -466,6 +519,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (generation !== gameGeneration.current) return false;
       applyGameState(updatedState);
       setRateLimitedUntil(null);
+      setQuotaNotice(null);
       setCurrentScreen(screenForGameState(updatedState));
       return true;
     } catch (error) {
@@ -492,6 +546,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     gameGeneration.current++;
     clearStoredGameId();
     applyGameState(null);
+    setQuotaNotice(null);
     setCurrentScreen('landing');
   }, [applyGameState]);
 
@@ -500,6 +555,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     gameMode,
     currentScreen,
     rateLimitedUntil,
+    quotaNotice,
     byok,
     byokRemembered,
     setGameMode,

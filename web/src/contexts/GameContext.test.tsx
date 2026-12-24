@@ -343,6 +343,106 @@ describe("GameContext setup errors", () => {
   });
 });
 
+describe("GameContext rate limit scopes", () => {
+  const lastToast = () => vi.mocked(toast).mock.calls.at(-1)?.[0];
+  const DAILY_DETAIL =
+    "Your daily model-call budget has been exhausted. Try again tomorrow.";
+
+  it("keeps a short burst limit as a timed cooldown", async () => {
+    api.makeChoice.mockRejectedValue(
+      new ApiError("Too many model requests. Wait a moment and try again.", 429, 30, "minute")
+    );
+    const { result } = await renderGame();
+
+    await act(async () => {
+      await result.current.makeChoice("Cross carefully");
+    });
+
+    expect(result.current.rateLimitedUntil).toBeGreaterThan(Date.now());
+    expect(result.current.quotaNotice).toBeNull();
+    expect(lastToast()).toMatchObject({
+      title: "Slow Down",
+      variant: "destructive",
+    });
+  });
+
+  it("shows quota exhaustion without a countdown lockout", async () => {
+    api.makeChoice.mockRejectedValue(
+      new ApiError(DAILY_DETAIL, 429, 36_000, "daily-ip")
+    );
+    const { result } = await renderGame();
+
+    let succeeded!: boolean;
+    await act(async () => {
+      succeeded = await result.current.makeChoice("Cross carefully");
+    });
+
+    expect(succeeded).toBe(false);
+    expect(result.current.rateLimitedUntil).toBeNull();
+    expect(result.current.quotaNotice).toEqual({
+      scope: "daily-ip",
+      message: DAILY_DETAIL,
+      recoverable: true,
+    });
+    expect(result.current.currentScreen).toBe("adventure");
+    expect(lastToast()).toMatchObject({
+      title: "Demo Limit Reached",
+      description: DAILY_DETAIL,
+    });
+    expect(lastToast()).not.toMatchObject({ variant: "destructive" });
+  });
+
+  it("clears the quota notice once a personal key is supplied", async () => {
+    api.makeChoice.mockRejectedValue(
+      new ApiError(DAILY_DETAIL, 429, 36_000, "daily")
+    );
+    const { result } = await renderGame();
+
+    await act(async () => {
+      await result.current.makeChoice("Cross carefully");
+    });
+    expect(result.current.quotaNotice).not.toBeNull();
+
+    await act(async () => {
+      result.current.setByok({
+        provider: "groq",
+        supplied: "synthetic-value",
+        model: "",
+      });
+    });
+
+    expect(result.current.quotaNotice).toBeNull();
+    expect(result.current.currentScreen).toBe("adventure");
+  });
+
+  it("does not promise BYOK recovery for own-key or per-game limits", async () => {
+    api.makeChoice.mockRejectedValue(
+      new ApiError(
+        "Your daily request budget for your own key has been exhausted. Try again tomorrow.",
+        429,
+        36_000,
+        "daily-ip-byok"
+      )
+    );
+    const { result } = await renderGame();
+    await act(async () => {
+      result.current.setByok({
+        provider: "groq",
+        supplied: "synthetic-value",
+        model: "",
+      });
+    });
+
+    await act(async () => {
+      await result.current.makeChoice("Cross carefully");
+    });
+
+    expect(result.current.rateLimitedUntil).toBeNull();
+    expect(result.current.quotaNotice?.recoverable).toBe(false);
+    expect(lastToast()).toMatchObject({ title: "Key Limit Reached" });
+  });
+});
+
 describe("GameContext bring-your-own-key", () => {
   const credential = {
     provider: "groq" as const,

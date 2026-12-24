@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useGame } from '../../contexts/GameContext';
+import { ByokPanel } from '../ByokPanel';
 import { StartOverButton } from '../StartOverButton';
 import { StaticScreenBackground } from '../StaticScreenBackground';
 import { formatModifier } from '../../utils/rolls';
@@ -86,7 +87,7 @@ const heroDescriptor = (title: string, highestStat?: string): string => {
 };
 
 export const CharacterScreen: React.FC = () => {
-  const { gameState, gameMode, selectCharacter, rateLimitedUntil } = useGame();
+  const { gameState, gameMode, selectCharacter, rateLimitedUntil, quotaNotice, byok } = useGame();
   const [now, setNow] = useState(() => Date.now());
   const [pendingIndex, setPendingIndex] = useState<number | null>(null);
 
@@ -164,6 +165,22 @@ export const CharacterScreen: React.FC = () => {
           >
             Too many requests. Try again in {rateLimitSeconds}s.
           </div>
+        )}
+
+        {quotaNotice && (
+          <div
+            role="status"
+            className={`mx-auto mt-6 max-w-xl border-y px-4 py-3 text-center text-xs leading-relaxed tracking-wide ${classes.notice}`}
+          >
+            {quotaNotice.message}
+            {quotaNotice.recoverable && !byok && (
+              <p className="mt-1">Use your own key to keep playing.</p>
+            )}
+          </div>
+        )}
+
+        {quotaNotice?.recoverable && (quotaNotice.scope === 'provider' || !byok) && (
+          <ByokPanel theme={classes} defaultOpen className="mx-auto mt-4 max-w-xl" />
         )}
 
         <div className="mt-7 grid items-stretch gap-5 md:grid-cols-3 lg:gap-6 xl:gap-7">

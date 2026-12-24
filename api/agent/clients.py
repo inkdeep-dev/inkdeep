@@ -105,6 +105,14 @@ def _byok_request() -> bool:
     return rate_limit_byok.get()
 
 
+def _rate_limit_message() -> str:
+    """Point shared-key visitors at their own key without leaking provider details."""
+
+    if _byok_request():
+        return "Your provider key is rate limited. Try again later."
+    return "The shared demo key is rate limited. Try again later, or use your own key."
+
+
 def _record_shared_provider_headers(headers: object) -> None:
     """Keep the shared quota gauge free of another payer's responses."""
 
@@ -204,9 +212,7 @@ class GeminiModelClient(ModelClient):
             return response.text
         except Exception as e:
             if _is_quota_error(e):
-                raise ModelRateLimitError(
-                    "The Gemini provider is rate limited. Try again later."
-                ) from e
+                raise ModelRateLimitError(_rate_limit_message()) from e
             if _is_auth_error(e):
                 raise ModelAuthenticationError(
                     "The Gemini provider rejected the API key."
@@ -313,7 +319,7 @@ class OpenAIClient(ModelClient):
             if exc.code == 429:
                 _record_shared_provider_headers(exc.headers)
                 raise ModelRateLimitError(
-                    "The model provider is rate limited. Try again later.",
+                    _rate_limit_message(),
                     _retry_after_seconds(exc.headers),
                 ) from exc
             error_class = (

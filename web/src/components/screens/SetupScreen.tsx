@@ -14,7 +14,7 @@ import { gameTheme } from '../../theme/gameTheme';
 const DEFAULT_HERO_NAME = 'Hero';
 
 export const SetupScreen: React.FC = () => {
-  const { startGame, gameMode, setGameMode, rateLimitedUntil } = useGame();
+  const { startGame, gameMode, setGameMode, rateLimitedUntil, quotaNotice, byok } = useGame();
   const [heroName, setHeroName] = useState(DEFAULT_HERO_NAME);
   const [now, setNow] = useState(() => Date.now());
   const { budget } = useSharedBudget(rateLimitedUntil);
@@ -125,7 +125,11 @@ export const SetupScreen: React.FC = () => {
             />
           </div>
 
-          <ByokPanel theme={classes} budget={budget} defaultOpen={exhausted} />
+          <ByokPanel
+            theme={classes}
+            budget={budget}
+            defaultOpen={exhausted || Boolean(quotaNotice?.recoverable)}
+          />
 
           {isRateLimited && (
             <div
@@ -133,6 +137,18 @@ export const SetupScreen: React.FC = () => {
               className={`rounded-sm border px-4 py-3 text-xs tracking-wide ${classes.notice}`}
             >
               Too many requests. Try again in {rateLimitSeconds}s.
+            </div>
+          )}
+
+          {quotaNotice && (
+            <div
+              role="status"
+              className={`rounded-sm border px-4 py-3 text-xs leading-relaxed tracking-wide ${classes.notice}`}
+            >
+              {quotaNotice.message}
+              {quotaNotice.recoverable && !byok && (
+                <p className="mt-1">Use your own key to keep playing.</p>
+              )}
             </div>
           )}
 
