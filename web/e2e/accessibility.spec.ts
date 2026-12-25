@@ -38,7 +38,7 @@ test("the core flow works with the keyboard alone and every control has a name",
   await expectNamedInteractiveControls(page);
 
   await page.getByLabel("Hero Name").focus();
-  await page.keyboard.press("Control+A");
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+A" : "Control+A");
   await page.keyboard.type("Keyboard Hero");
   await page.getByRole("button", { name: "Embark on Adventure" }).focus();
   await page.keyboard.press("Enter");

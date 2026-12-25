@@ -68,14 +68,14 @@ export const LandingScreen: React.FC = () => {
       <StaticScreenBackground screen="landing" mode={gameMode} />
       <div aria-hidden="true" className={`pointer-events-none fixed inset-0 z-0 ${classes.scrim}`} />
       <div
-        className={`relative z-10 mx-auto max-w-2xl space-y-10 px-6 py-16 text-center motion-reduce:animate-none animate-fade-in ${classes.text}`}
+        className={`relative z-10 mx-auto w-full min-w-0 max-w-2xl space-y-10 px-6 py-16 text-center motion-reduce:animate-none animate-fade-in ${classes.text}`}
       >
         <div className="space-y-5">
           <p className={`text-[11px] font-medium uppercase tracking-[0.34em] ${classes.accent}`}>
             A Solo Text Adventure
           </p>
           <h1
-            className={`text-6xl font-medium leading-none tracking-[0.14em] md:text-8xl ${classes.display}`}
+            className={`break-words text-[11vw] font-medium leading-none tracking-[0.14em] sm:text-6xl md:text-8xl ${classes.display}`}
           >
             INKDEEP
           </h1>
