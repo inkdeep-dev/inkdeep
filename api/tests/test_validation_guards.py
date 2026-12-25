@@ -158,7 +158,8 @@ def test_persistent_quality_problem_is_accepted_after_repair() -> None:
     model = ScriptedModel(bad, bad)
     event = DungeonMaster(model).create_event(scenario, character)
 
-    assert event.riddle_answer == "map"
+    assert event.riddle_answer in {"fire", "footsteps"}
+    assert "cities" not in (event.event_description or "").casefold()
     assert len(model.calls) == 2
 
 
