@@ -1,6 +1,8 @@
 import logging
 import re
+from collections import deque
 from collections.abc import Callable
+from threading import Lock
 from time import monotonic
 from typing import TypeVar
 
@@ -92,6 +94,11 @@ _CLASSIC_RIDDLE_RE = re.compile(
     r"\btravel(?:s)? (?:the|around the) world while staying in a corner\b",
     re.IGNORECASE,
 )
+_PLACE_NAME_RE = re.compile(
+    r"\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\s+"
+    r"(Grotto|Library|Hall|Chamber|Breakroom|Arcade|Vault|Tunnel|Corridor|"
+    r"Cavern|Cellar|Gallery|Sanctum|Shrine|Tower|Keep|Bastion|Crypt|Wing|Quarter)\b"
+)
 _OPTION_EQUIPMENT_RE = re.compile(
     r"\b(?:warhammer|hammer|axe|sword|longsword|shortsword|greatsword|dagger|"
     r"knife|blade|mace|staff|wand|bow|longbow|shortbow|crossbow|arrow|spear|"
@@ -130,6 +137,88 @@ _SUCCESS_CONTRADICTION_RE = re.compile(
 )
 _WORD_RE = re.compile(r"[a-z0-9']+")
 MAX_SCENE_LENGTH = 400
+
+
+def _place_mentions(description: str) -> list[tuple[str, str]]:
+    """Return proper place names and their place-type nouns from a scene."""
+    return [
+        (
+            f"{match.group(1).strip()} {match.group(2).strip()}",
+            match.group(2).strip(),
+        )
+        for match in _PLACE_NAME_RE.finditer(description or "")
+    ]
+
+
+def _remember_unique(items: deque[str], value: str) -> None:
+    if not value:
+        return
+    if value in items:
+        items.remove(value)
+    items.append(value)
+
+
+class _RecentContent:
+    """Bounded cross-run memory of recent riddles, answers, and place names."""
+
+    def __init__(self, limit: int = 12) -> None:
+        self._limit = limit
+        self._lock = Lock()
+        self._riddles: deque[str] = deque(maxlen=limit)
+        self._answers: deque[str] = deque(maxlen=limit)
+        self._places: deque[str] = deque(maxlen=limit)
+
+    def record(self, description: str, answer: str | None) -> None:
+        quotes = [
+            _WHITESPACE_RE.sub(" ", quote.strip()).strip()
+            for quote in _QUOTED_TEXT_RE.findall(description or "")
+        ]
+        places = [name for name, _ in _place_mentions(description or "")]
+        answer_text = (answer or "").strip()
+        with self._lock:
+            for quote in quotes:
+                _remember_unique(self._riddles, quote[:180])
+            if answer_text:
+                _remember_unique(self._answers, answer_text)
+            for place in places:
+                _remember_unique(self._places, place)
+
+    def block(self) -> str:
+        with self._lock:
+            riddles = list(self._riddles)
+            answers = list(self._answers)
+            places = list(self._places)
+        lines: list[str] = []
+        if riddles:
+            lines.append(
+                "Recently used riddles in other runs (never reuse): "
+                + " | ".join(untrusted_block("riddle", value) for value in riddles[-6:])
+            )
+        if answers:
+            lines.append(
+                "Recent riddle answers in other runs (vary): "
+                + ", ".join(untrusted_block("answer", value) for value in answers[-8:])
+            )
+        if places:
+            lines.append(
+                "Recent place names in other runs (invent fresh ones): "
+                + ", ".join(untrusted_block("place", value) for value in places[-8:])
+            )
+        return "\nRecent across runs:\n" + "\n".join(lines) if lines else ""
+
+    def clear(self) -> None:
+        with self._lock:
+            self._riddles.clear()
+            self._answers.clear()
+            self._places.clear()
+
+
+_RECENT_CONTENT = _RecentContent()
+
+
+def reset_recent_content() -> None:
+    """Clear the process-wide recent-content memory between tests."""
+    _RECENT_CONTENT.clear()
 
 # The next-encounter prompt keeps the last few floors with their outcomes and
 # the player's words for continuity. Older floors are listed by description
@@ -260,6 +349,20 @@ def _event_validation_problem(payload, history, items) -> str | None:
                 previous_answer = (event.riddle_answer or "").strip().casefold()
                 if previous_answer and previous_answer == answer:
                     return "the riddle answer repeats an earlier floor"
+        places = _place_mentions(description)
+        if places:
+            previous_places = [
+                mention
+                for event in history
+                for mention in _place_mentions(event.event_description or "")
+            ]
+            previous_names = {name.casefold() for name, _ in previous_places}
+            previous_types = {kind.casefold() for _, kind in previous_places}
+            for name, kind in places:
+                if name.casefold() in previous_names:
+                    return "the place name repeats an earlier floor"
+                if kind.casefold() in previous_types:
+                    return "the place type repeats an earlier floor"
     return None
 
 
@@ -666,6 +769,8 @@ class DungeonMaster:
         openings: list[str] = []
         answers: list[str] = []
         quotes: list[str] = []
+        places: list[str] = []
+        place_types: list[str] = []
         for event in history:
             description = (event.event_description or "").strip()
             if description:
@@ -676,6 +781,11 @@ class DungeonMaster:
                     quote = _WHITESPACE_RE.sub(" ", quote).strip()
                     if quote and quote not in quotes:
                         quotes.append(quote)
+                for name, kind in _place_mentions(description):
+                    if name not in places:
+                        places.append(name)
+                    if kind.casefold() not in place_types:
+                        place_types.append(kind.casefold())
             answer = (event.riddle_answer or "").strip()
             if answer and answer not in answers:
                 answers.append(answer)
@@ -699,6 +809,16 @@ class DungeonMaster:
                 + " | ".join(
                     untrusted_block("riddle", quote[:180]) for quote in quotes[-8:]
                 )
+            )
+        if places:
+            lines.append(
+                "Used place names (never reuse): "
+                + ", ".join(untrusted_block("place", place) for place in places[-8:])
+            )
+        if place_types:
+            lines.append(
+                "Used place types (vary the kind of room): "
+                + ", ".join(untrusted_block("place_type", kind) for kind in place_types[-8:])
             )
         return "\nVariety restrictions:\n" + "\n".join(lines) if lines else ""
 
@@ -761,6 +881,7 @@ class DungeonMaster:
             + self._event_history_text(history)
             + self._used_encounter_text(history)
             + self._history_variety_text(history)
+            + _RECENT_CONTENT.block()
         )
         payload = self._generate_parsed(
             prompt,
@@ -824,6 +945,7 @@ class DungeonMaster:
                 "Rejected unsafe model output",
                 extra={"phase": "event answer", "output_class": "meta_instruction"},
             )
+        _RECENT_CONTENT.record(event.event_description or "", event.riddle_answer)
         return event
 
     def _event_reward(self, reward: ParsedReward | None) -> Item | None:
