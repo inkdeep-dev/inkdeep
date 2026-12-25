@@ -50,6 +50,15 @@ export const RollIndicator: React.FC<RollIndicatorProps> = ({
   arithmetic += ` = ${roll.total} vs DC ${roll.dc}`;
   const flipped = improvisationFlipped(roll);
 
+  const explanation =
+    roll.die === 20
+      ? 'Natural 20 always succeeds.'
+      : roll.die === 1
+        ? 'Natural 1 always fails.'
+        : roll.success
+          ? `${roll.total} meets or beats DC ${roll.dc}.`
+          : `${roll.total} falls short of DC ${roll.dc}.`;
+
   const rollWord = hasFlourish
     ? `2d20 rolled ${roll.rolls.join(' and ')}, kept ${roll.die}`
     : `d20 rolled ${roll.die}`;
@@ -131,6 +140,11 @@ export const RollIndicator: React.FC<RollIndicatorProps> = ({
           </p>
         )}
         {showModifier && <p className="text-xs opacity-75">{arithmetic}</p>}
+        {showVerdict && (
+          <p data-testid="roll-explanation" className="mt-0.5 text-[11px] opacity-75">
+            {explanation}
+          </p>
+        )}
 
         {showVerdict && rerolledFrom && (
           <p data-testid="roll-rerolled" className="mt-1 text-[11px] font-semibold">

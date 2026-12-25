@@ -118,6 +118,14 @@ describe("SetupScreen hero name", () => {
     ).toBeDisabled();
   });
 
+  it("offers the rules reference from setup", () => {
+    renderScreen();
+
+    fireEvent.click(screen.getByRole("button", { name: "How checks work" }));
+
+    expect(screen.getByRole("alertdialog")).toHaveTextContent("Checks");
+  });
+
   it("prefills a default name so a player can embark immediately", () => {
     renderScreen();
 

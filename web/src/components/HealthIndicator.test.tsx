@@ -24,4 +24,14 @@ describe("HealthIndicator", () => {
     expect(screen.getByTestId("health-max")).toHaveTextContent("0");
     expect(screen.getByRole("img", { name: "Health 0 of 0" })).toBeVisible();
   });
+
+  it("explains the health lost on the last failure", () => {
+    render(<HealthIndicator health={4} maxHealth={6} lastDamage={2} />);
+
+    expect(
+      screen.getByRole("img", {
+        name: "Health 4 of 6. Lost 2 health on the last failure.",
+      }),
+    ).toBeVisible();
+  });
 });
