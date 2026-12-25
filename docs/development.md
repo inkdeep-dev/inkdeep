@@ -141,6 +141,8 @@ cd api
 uv run --extra images python scripts/build_image_embeddings.py --allow-download
 ```
 
+The index records the embedder version, and the runtime rejects an index built with a different `fastembed` version, silently falling back to exact-description matching. After any `uv.lock` bump of `fastembed`, rerun the script and commit the regenerated index; `tests/test_images.py` fails when the committed index and the lockfile drift apart.
+
 The committed library ships with a small starter set; the feature still stays off unless `INK_DEEP_IMAGES_ENABLED=true`, and unmatched encounters keep the gradient fallback. When the `images` extra (or the cached model) is unavailable, the API matches the committed descriptions exactly instead of embedding, so `INK_DEEP_MODEL=fake` still gets its known scene art without any extra install; paraphrases need the embedder. `scripts/bootstrap_images.py` grows the library against a real image provider; each generated image spends provider credits or free-tier quota. Sampling can be exercised for free:
 
 ```bash

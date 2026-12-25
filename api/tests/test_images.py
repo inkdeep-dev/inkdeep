@@ -1,4 +1,5 @@
 import json
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -117,6 +118,20 @@ def test_committed_library_and_embeddings_stay_in_sync() -> None:
     assert all(
         len(vector) == embeddings.dimensions for vector in embeddings.vectors.values()
     )
+
+
+def test_committed_embeddings_match_the_locked_fastembed_version() -> None:
+    # A dependency bump changes the recorded embedder version, which makes the
+    # runtime reject the index and silently fall back to exact matching.
+    lock_path = Path(__file__).resolve().parents[1] / "uv.lock"
+    lock = tomllib.loads(lock_path.read_text(encoding="utf-8"))
+    locked_version = next(
+        package["version"]
+        for package in lock["package"]
+        if package["name"] == "fastembed"
+    )
+    embeddings = ImageEmbeddings.load()
+    assert embeddings.model_version == locked_version
 
 
 def test_library_round_trip_and_file_verification(tmp_path: Path) -> None:
