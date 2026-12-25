@@ -106,6 +106,7 @@ Use the issue templates where possible. Maintainers apply the final labels.
 | `enhancement` | New feature or improvement |
 | `documentation` | Docs, guides, or comments |
 | `chore` | Maintenance without behavior change |
+| `no-changelog` | Exclude a housekeeping PR from generated release notes |
 | `area: backend` | FastAPI, domain, persistence |
 | `area: frontend` | React, UI, client state |
 | `area: agent` | Prompts, model clients, parsing |
@@ -115,6 +116,14 @@ Use the issue templates where possible. Maintainers apply the final labels.
 | `status: ready` | Scoped and available to work on |
 | `status: blocked` | Waiting on a dependency or decision |
 | `good first issue` | Small, well-scoped entry point |
+
+## Releases
+
+Release notes are generated from merged pull requests with `gh-inkdeep release create
+vX.Y.Z --generate-notes --target main`. `.github/release.yml` omits dependency updates
+(Dependabot and the dependency labels) and any PR labelled `no-changelog`. Add that
+label to CI-only, repository setup, or documentation housekeeping changes that a player
+does not need to hear about.
 
 ## Definition of done
 
