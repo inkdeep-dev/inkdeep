@@ -39,6 +39,7 @@ The browser owns presentation and screen navigation. The API owns game state and
 - `src/components/HealthIndicator.tsx` shows `health / maxHealth` in the adventure top row. The numbers are text, and the indicator carries a `Health 4 of 6` label, so health is never conveyed by an icon or colour alone. `src/components/screens/DefeatScreen.tsx` replaces the action card once the run is over and shows a short summary (hero, floor, coins, items, last outcome) with a restart action.
 - `src/utils/api.ts` is the typed client. It uses `/api` by default, or `VITE_API_URL`, and aborts requests after 120 seconds. Error responses are surfaced through the API's `detail` field.
 - `src/components/RepoLink.tsx` is the one outbound link: a quiet GitHub anchor on the landing, adventure, and defeat screens. It reads `VITE_REPO_URL` (default `https://github.com/inkdeep-dev/inkdeep`), and an empty value hides it so a fork can opt out.
+- `src/components/ReleaseScroll.tsx` renders the landing release chronicle from the build-time `src/generated/releases.json` asset. `web/scripts/fetch-releases.mjs` fills that asset from published `v0.*` GitHub Releases before a Pages build, filtering dependency and housekeeping entries and grouping player-facing changes; a fetch failure writes an empty list, so the toggle stays hidden and the build still deploys. The browser never calls GitHub.
 - `src/types/game.ts` defines the JSON contract. Keep it in sync with `api/api/schemas.py`.
 
 ### API: `api/api/`

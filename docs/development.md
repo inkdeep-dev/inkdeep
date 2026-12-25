@@ -320,6 +320,19 @@ uv run uvicorn api.main:app --reload --port 8000 2>&1 | grep "Model phase"
 
 Compare `duration_ms` with the 60-second rate-limit window and the browser's 120-second request timeout when diagnosing a slow turn.
 
+## Release chronicle data
+
+The landing screen's release scroll reads `web/src/generated/releases.json`, which is committed as
+`[]`. A release build refreshes it from the GitHub Releases API:
+
+```bash
+pnpm --dir web fetch:releases
+```
+
+The script keeps published `v0.*` releases newest first, strips dependency and housekeeping PRs,
+and groups player-facing headlines. It degrades to an empty list and still exits successfully when
+GitHub is unavailable. Tests cover the parser with a fixture and never call GitHub.
+
 ## Checks
 
 <!-- coderabbit-ai-generated:v1 -->
