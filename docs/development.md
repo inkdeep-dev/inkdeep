@@ -303,6 +303,23 @@ The `INK_DEEP_MAX_GAMES` cap complements the per-IP creation limit: it bounds th
 
 The API image already starts Uvicorn with `--proxy-headers`. Set `FORWARDED_ALLOW_IPS` to the exact proxy address or subnet; a wildcard trusts any client to spoof its address. The limits reset on restart, and a second worker multiplies every one of them.
 
+## Model timing logs
+
+Every model phase writes one structured info record from `agent.dungeon_master`:
+
+```text
+Model phase phase=action resolution duration_ms=1840.2 outcome=ok model=gpt-4o-mini repair=False
+```
+
+`outcome` is `ok`, `parse_error`, `repaired`, `transport_error`, or `config_error`; repair attempts log with `phase=repair` and `repair_attempted=true`. Failures also include `error_class`. The records never contain prompts, responses, player text, or keys. Run the API and filter the lines to inspect latency:
+
+```bash
+cd api
+uv run uvicorn api.main:app --reload --port 8000 2>&1 | grep "Model phase"
+```
+
+Compare `duration_ms` with the 60-second rate-limit window and the browser's 120-second request timeout when diagnosing a slow turn.
+
 ## Checks
 
 <!-- coderabbit-ai-generated:v1 -->

@@ -1,11 +1,13 @@
 import logging
 import re
 from collections.abc import Callable
+from time import monotonic
 from typing import TypeVar
 
 from agent.clients import (
     ModelClient,
     ModelClientError,
+    ModelConfigurationError,
     ModelEmptyResponseError,
     ModelRateLimitError,
     ModelResponseError,
@@ -276,9 +278,57 @@ class DungeonMaster:
         """
         self.model = model
 
-    def _call_model(self, prompt: str, *, phase: str, attempt: int = 1) -> str:
+    def _model_name(self) -> str:
+        model = self.model
+        return str(
+            getattr(model, "model", None)
+            or getattr(model, "model_name", None)
+            or type(model).__name__
+        )
+
+    def _log_phase(
+        self,
+        phase: str,
+        started: float,
+        outcome: str,
+        *,
+        attempt: int = 1,
+        repair_attempted: bool = False,
+        error_class: str | None = None,
+    ) -> None:
+        duration_ms = round((monotonic() - started) * 1000, 1)
+        extra = {
+            "request_id": request_id.get(),
+            "phase": phase,
+            "duration_ms": duration_ms,
+            "outcome": outcome,
+            "model": self._model_name(),
+            "repair_attempted": repair_attempted,
+            "attempt": attempt,
+        }
+        if error_class:
+            extra["error_class"] = error_class
+        self.logger.info(
+            "Model phase phase=%s duration_ms=%s outcome=%s model=%s repair=%s",
+            phase,
+            duration_ms,
+            outcome,
+            extra["model"],
+            repair_attempted,
+            extra=extra,
+        )
+
+    def _call_model(
+        self,
+        prompt: str,
+        *,
+        phase: str,
+        attempt: int = 1,
+        log_timing: bool = True,
+    ) -> str:
         # Providers can return an empty completion when reasoning or output
         # hits the token budget. Retry once before failing the whole turn.
+        started = monotonic()
         retried = False
         rate_limit_retries = 0
         while True:
@@ -287,6 +337,14 @@ class DungeonMaster:
                 reserve_model_call()
                 response = self.model.get_response(prompt)
                 check_generation_budget()
+                if log_timing:
+                    self._log_phase(
+                        phase,
+                        started,
+                        "ok",
+                        attempt=attempt,
+                        repair_attempted=attempt > 1,
+                    )
                 return response
             except ModelEmptyResponseError as exc:
                 details = {
@@ -297,6 +355,14 @@ class DungeonMaster:
                     "error_class": type(exc).__name__,
                 }
                 if retried:
+                    self._log_phase(
+                        phase,
+                        started,
+                        "transport_error",
+                        attempt=attempt,
+                        repair_attempted=attempt > 1,
+                        error_class=type(exc).__name__,
+                    )
                     self.logger.error(
                         "Model returned an empty response", extra=details
                     )
@@ -326,6 +392,14 @@ class DungeonMaster:
                         },
                     )
                     continue
+                self._log_phase(
+                    phase,
+                    started,
+                    "transport_error",
+                    attempt=attempt,
+                    repair_attempted=attempt > 1,
+                    error_class=type(exc).__name__,
+                )
                 self.logger.error(
                     "Model request failed",
                     extra={
@@ -337,6 +411,19 @@ class DungeonMaster:
                 )
                 raise
             except ModelClientError as exc:
+                outcome = (
+                    "config_error"
+                    if isinstance(exc, ModelConfigurationError)
+                    else "transport_error"
+                )
+                self._log_phase(
+                    phase,
+                    started,
+                    outcome,
+                    attempt=attempt,
+                    repair_attempted=attempt > 1,
+                    error_class=type(exc).__name__,
+                )
                 self.logger.error(
                     "Model request failed",
                     extra={
@@ -367,12 +454,21 @@ class DungeonMaster:
     def _generate_parsed_with_budget(
         self, prompt: str, *, phase: str, parser: Callable[[str], T], schema: str
     ) -> T:
-        response = self._call_model(prompt, phase=phase)
+        started = monotonic()
+        response = self._call_model(prompt, phase=phase, log_timing=False)
         error_message = ""
         try:
-            return parser(response)
+            parsed = parser(response)
         except ValueError as exc:
             error_message = str(exc)
+            self._log_phase(
+                phase,
+                started,
+                "parse_error",
+                attempt=1,
+                repair_attempted=True,
+                error_class=type(exc).__name__,
+            )
             self.logger.warning(
                 "Model response failed validation",
                 extra={
@@ -382,15 +478,28 @@ class DungeonMaster:
                     "error_class": type(exc).__name__,
                 },
             )
+        else:
+            self._log_phase(phase, started, "ok", attempt=1)
+            return parsed
 
+        repair_started = monotonic()
         repaired = self._call_model(
             build_repair_prompt(response, schema, error=error_message),
-            phase=phase,
+            phase="repair",
             attempt=2,
+            log_timing=False,
         )
         try:
-            return parser(repaired)
+            parsed = parser(repaired)
         except ValueError as exc:
+            self._log_phase(
+                "repair",
+                repair_started,
+                "parse_error",
+                attempt=2,
+                repair_attempted=True,
+                error_class=type(exc).__name__,
+            )
             self.logger.error(
                 "Model response failed validation after repair",
                 extra={
@@ -403,6 +512,10 @@ class DungeonMaster:
             raise ModelResponseError(
                 f"Could not parse the model response for {phase} after repair: {exc}"
             ) from exc
+        self._log_phase(
+            "repair", repair_started, "repaired", attempt=2, repair_attempted=True
+        )
+        return parsed
 
     def _safe_text(self, text: str, *, phase: str, fallback: str) -> str:
         if not is_meta_instruction(text):
@@ -755,10 +868,19 @@ class DungeonMaster:
             + self._event_history_text(history)
             + f"\nPlayer Action: {untrusted_block('player_action', player_prompt)}"
         )
-        response = self._call_model(prompt, phase="action assessment")
+        started = monotonic()
+        response = self._call_model(
+            prompt, phase="action assessment", log_timing=False
+        )
         try:
-            return parse_action_assessment(response)
+            parsed = parse_action_assessment(response)
         except ValueError as exc:
+            self._log_phase(
+                "action assessment",
+                started,
+                "parse_error",
+                error_class=type(exc).__name__,
+            )
             self.logger.warning(
                 "Assessment failed validation; rolling neutral",
                 extra={
@@ -768,6 +890,8 @@ class DungeonMaster:
                 },
             )
             return ParsedAssessment(stat=None, improvisation=0)
+        self._log_phase("action assessment", started, "ok")
+        return parsed
 
     def resolve_action(
         self,
