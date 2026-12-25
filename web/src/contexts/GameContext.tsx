@@ -476,6 +476,37 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [gameState, applyGameState]);
 
+  const useItem = useCallback(async (itemId: string) => {
+    if (!gameState) return false;
+    const generation = gameGeneration.current;
+    const itemName = gameState.items.find((item) => item.id === itemId)?.name ?? 'Item';
+
+    try {
+      const updatedState = await gameApi.useItem(gameState.uuid, itemId, byokRef.current);
+      if (generation !== gameGeneration.current) return false;
+      applyGameState(updatedState);
+      const healed = Math.max(0, (updatedState.health ?? 0) - (gameState.health ?? 0));
+      toast({
+        title: 'Item Used',
+        description: healed > 0
+          ? `${itemName} restored ${healed} health.`
+          : `${itemName} used.`,
+      });
+      return true;
+    } catch (error) {
+      if (generation !== gameGeneration.current) return false;
+      console.error('Failed to use item:', error);
+      toast({
+        title: 'Item Failed',
+        description: error instanceof Error
+          ? error.message
+          : 'The item could not be used.',
+        variant: 'destructive',
+      });
+      return false;
+    }
+  }, [gameState, applyGameState]);
+
   const nextFloor = useCallback(async () => {
     if (!gameState) return false;
     if (isRateLimitActive()) return false;
@@ -570,6 +601,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     nextFloor,
     rerollCheck,
     purchaseItem,
+    useItem,
     startOver
   };
 

@@ -19,6 +19,10 @@ interface HeroSheetProps {
   dividerClassName?: string;
   /** Theme tokens for the current mode, used by the ability readout. */
   theme?: GameTheme;
+  /** Use one usable item; resolves false when the server rejects it. */
+  onUseItem?: (itemId: string) => Promise<boolean> | void;
+  /** False while the run is over or another action is in flight. */
+  canUseItems?: boolean;
 }
 
 /**
@@ -39,6 +43,8 @@ export const HeroSheet: React.FC<HeroSheetProps> = ({
   mutedTextClassName = '',
   dividerClassName = '',
   theme,
+  onUseItem,
+  canUseItems = true,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const contentId = React.useId();
@@ -103,6 +109,9 @@ export const HeroSheet: React.FC<HeroSheetProps> = ({
             textClassName={textClassName}
             mutedTextClassName={mutedTextClassName}
             dividerClassName={dividerClassName}
+            onUseItem={onUseItem}
+            canUseItems={canUseItems}
+            actionClassName={theme?.cta}
           />
         </section>
       </div>

@@ -21,6 +21,28 @@ ITEM_KINDS: tuple[ItemKind, ...] = ("tool", "weapon", "scroll", "treasure")
 
 DEFAULT_ITEM_KIND: ItemKind = "treasure"
 
+
+@dataclass(frozen=True)
+class ItemEffect:
+    """A server-owned effect an item can apply when used."""
+
+    kind: Literal["heal"]
+    amount: int
+
+
+def coerce_item_effect(value: object) -> ItemEffect | None:
+    """Read a known item effect, dropping anything malformed or unsupported."""
+    if isinstance(value, ItemEffect):
+        return value if value.kind == "heal" and value.amount > 0 else None
+    if not isinstance(value, dict):
+        return None
+    if str(value.get("kind") or "").strip().lower() != "heal":
+        return None
+    amount = value.get("amount")
+    if isinstance(amount, bool) or not isinstance(amount, int) or amount <= 0:
+        return None
+    return ItemEffect(kind="heal", amount=amount)
+
 # The hidden answer to a riddle encounter is model-authored narrative data, so
 # it is bounded and never echoed in snapshots. It is only used to recognise a
 # correct answer and to let the resolution reveal it after a wrong one.
@@ -347,6 +369,7 @@ class Item:
     rarity: Rarity = "common"
     kind: ItemKind = "treasure"
     item_id: uuid.UUID = field(default_factory=uuid.uuid4)
+    effect: ItemEffect | None = None
 
     def __post_init__(self) -> None:
         self.name = (self.name or "").strip()
@@ -355,6 +378,7 @@ class Item:
         self.description = (self.description or "").strip()
         self.rarity = parse_rarity(self.rarity) or "common"
         self.kind = coerce_item_kind(self.kind)
+        self.effect = coerce_item_effect(self.effect)
 
 
 @dataclass
@@ -394,6 +418,20 @@ class Player:
         )
         self.health = current - applied
         return applied
+
+    def heal(self, amount: object, max_health: int) -> int:
+        """Restore health up to ``max_health`` and return the amount healed."""
+        if self.player_character is None:
+            return 0
+        maximum = max(0, int(max_health))
+        current = maximum if self.health is None else max(0, min(maximum, self.health))
+        try:
+            requested = max(0, int(amount))  # type: ignore[arg-type]
+        except (TypeError, ValueError):
+            requested = 0
+        healed = min(maximum - current, requested)
+        self.health = current + healed
+        return healed
 
     def add_item(self, item: Item) -> Item:
         self.inventory.append(item)

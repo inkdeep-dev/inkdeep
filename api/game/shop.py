@@ -7,7 +7,7 @@ dynamic pricing, and no model involvement.
 
 from dataclasses import dataclass
 
-from game.core import Item, ItemKind
+from game.core import Item, ItemEffect, ItemKind
 from game.randomness import Rarity
 
 # Cost of one item at each rarity. The steps stay small enough that a handful
@@ -32,6 +32,7 @@ class ShopItem:
     kind: ItemKind = "treasure"
     # Unique goods can be owned once. Consumables may be bought again.
     unique: bool = True
+    effect: ItemEffect | None = None
 
     @property
     def price(self) -> int:
@@ -44,6 +45,7 @@ class ShopItem:
             description=self.description,
             rarity=self.rarity,
             kind=self.kind,
+            effect=self.effect,
         )
 
     def as_dict(self, owned: bool = False) -> dict:
@@ -74,6 +76,7 @@ SHOP_CATALOG: tuple[ShopItem, ...] = (
         rarity="common",
         kind="treasure",
         unique=False,
+        effect=ItemEffect(kind="heal", amount=2),
     ),
     ShopItem(
         item_id="silver-lockpick",

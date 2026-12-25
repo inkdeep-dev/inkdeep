@@ -105,12 +105,25 @@ class PurchaseRequest(ApiModel):
     item_id: str = Field(min_length=1, max_length=MAX_SHOP_ITEM_ID_LENGTH)
 
 
+class UseItemRequest(ApiModel):
+    """Use one inventory item by its instance id or name."""
+
+    item_id: str = Field(min_length=1, max_length=MAX_SHOP_ITEM_ID_LENGTH)
+
+
+class ItemEffectResponse(ApiModel):
+    kind: Literal["heal"]
+    amount: int
+
+
 class ItemResponse(ApiModel):
     id: str
     name: str
     description: str = ""
     rarity: Rarity = "common"
     kind: ItemKind = "treasure"
+    usable: bool = False
+    effect: ItemEffectResponse | None = None
 
 
 class ShopItemResponse(ApiModel):

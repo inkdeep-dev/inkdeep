@@ -52,6 +52,7 @@ const contextFor = (state: Partial<GameState>): GameContextType => ({
   nextFloor: vi.fn().mockResolvedValue(true),
   rerollCheck: vi.fn().mockResolvedValue(true),
   purchaseItem: vi.fn().mockResolvedValue(true),
+  useItem: vi.fn().mockResolvedValue(true),
   startOver: vi.fn(),
 });
 
