@@ -8,6 +8,8 @@ interface RollIndicatorProps {
   /** The discarded roll, shown as a receipt after a check reroll. */
   rerolledFrom?: RollResult | null;
   className?: string;
+  /** Reveal stage: 0 die, 1 modifier, 2 verdict. Omit for the final receipt. */
+  revealStep?: number;
 }
 
 /** True when the improvisation bonus alone changed success into failure or back. */
@@ -19,7 +21,16 @@ const improvisationFlipped = (roll: RollResult): boolean => {
   return (roll.total >= roll.dc) !== (withoutBonus >= roll.dc);
 };
 
-export const RollIndicator: React.FC<RollIndicatorProps> = ({ roll, rerolledFrom = null, className = '' }) => {
+export const RollIndicator: React.FC<RollIndicatorProps> = ({
+  roll,
+  rerolledFrom = null,
+  className = '',
+  revealStep,
+}) => {
+  const staged = revealStep !== undefined;
+  const showDiscardedOnly = staged && revealStep === 0 && rerolledFrom !== null;
+  const showModifier = !staged || revealStep >= 1;
+  const showVerdict = !staged || revealStep >= 2;
   const verdict = rollVerdict(roll);
   const modifier = formatModifier(roll.modifier);
   const hasFlourish = roll.flourish && roll.rolls.length > 1;
@@ -57,60 +68,77 @@ export const RollIndicator: React.FC<RollIndicatorProps> = ({ roll, rerolledFrom
     <div
       role="group"
       aria-label={`Dice roll: ${rollWord}${ability}, ${modifier} modifier${improvisation}, total ${roll.total} against difficulty ${roll.dc}. ${verdict}.${flipNote}${rerollNote}${note}`}
-      className={`flex items-start gap-3 animate-dice-pop motion-reduce:animate-none ${className}`.trim()}
+      className={`flex items-start gap-3 ${staged ? 'dice-reveal' : 'animate-dice-pop motion-reduce:animate-none'} ${className}`.trim()}
     >
-      <span
-        aria-hidden="true"
-        className="relative flex h-12 w-12 shrink-0 items-center justify-center"
-      >
-        {/* A six-sided outline reads as a d6; the hexagonal icosahedron
-            silhouette with its inner face triangle reads as a d20. */}
-        <svg
-          viewBox="0 0 48 48"
-          className="absolute inset-0 h-full w-full"
-          fill="none"
+      {showDiscardedOnly ? (
+        <p
           aria-hidden="true"
+          data-testid="discarded-die"
+          className="text-sm font-semibold leading-none"
         >
-          <polygon
-            points="24,2.5 43,13 43,35 24,45.5 5,35 5,13"
-            fill="currentColor"
-            fillOpacity="0.08"
-            stroke="currentColor"
-            strokeOpacity="0.6"
-            strokeWidth="1.5"
-            strokeLinejoin="round"
-          />
-          <polygon
-            points="24,2.5 43,35 5,35"
-            fill="currentColor"
-            fillOpacity="0.08"
-            stroke="currentColor"
-            strokeOpacity="0.35"
-            strokeWidth="1"
-            strokeLinejoin="round"
-          />
-        </svg>
-        <span className="relative text-xl font-bold leading-none">{roll.die}</span>
-        {hasFlourish && (
-          <span
+          Discarded die: {rerolledFrom?.die}
+        </p>
+      ) : (
+        <span
+          aria-hidden="true"
+          className="relative flex h-12 w-12 shrink-0 items-center justify-center"
+        >
+          {/* A six-sided outline reads as a d6; the hexagonal icosahedron
+              silhouette with its inner face triangle reads as a d20. */}
+          <svg
+            viewBox="0 0 48 48"
+            className="absolute inset-0 h-full w-full"
+            fill="none"
             aria-hidden="true"
-            className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full border border-current px-1 text-[8px] font-semibold uppercase leading-none"
           >
-            2d
-          </span>
-        )}
-      </span>
+            <polygon
+              points="24,2.5 43,13 43,35 24,45.5 5,35 5,13"
+              fill="currentColor"
+              fillOpacity="0.08"
+              stroke="currentColor"
+              strokeOpacity="0.6"
+              strokeWidth="1.5"
+              strokeLinejoin="round"
+            />
+            <polygon
+              points="24,2.5 43,35 5,35"
+              fill="currentColor"
+              fillOpacity="0.08"
+              stroke="currentColor"
+              strokeOpacity="0.35"
+              strokeWidth="1"
+              strokeLinejoin="round"
+            />
+          </svg>
+          <span className="relative text-xl font-bold leading-none">{roll.die}</span>
+          {hasFlourish && (
+            <span
+              aria-hidden="true"
+              className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full border border-current px-1 text-[8px] font-semibold uppercase leading-none"
+            >
+              2d
+            </span>
+          )}
+        </span>
+      )}
       <div aria-hidden="true" className="min-w-0">
-        <p className="text-sm font-semibold">{verdict}</p>
-        <p className="text-xs opacity-75">{arithmetic}</p>
+        {showVerdict && (
+          <p
+            data-testid="roll-verdict"
+            className={`text-sm font-semibold ${staged ? 'verdict-stamp' : ''}`.trim()}
+          >
+            {verdict}
+          </p>
+        )}
+        {showModifier && <p className="text-xs opacity-75">{arithmetic}</p>}
 
-        {rerolledFrom && (
+        {showVerdict && rerolledFrom && (
           <p data-testid="roll-rerolled" className="mt-1 text-[11px] font-semibold">
             Rerolled: {rerolledFrom.die} → {roll.die}
           </p>
         )}
 
-        {(roll.stat || roll.improvisation !== 0 || hasFlourish) && (
+        {showVerdict && (roll.stat || roll.improvisation !== 0 || hasFlourish) && (
           <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-medium uppercase tracking-[0.14em]">
             {roll.stat && (
               <span data-testid="roll-stat" className="opacity-80">
@@ -130,13 +158,13 @@ export const RollIndicator: React.FC<RollIndicatorProps> = ({ roll, rerolledFrom
           </div>
         )}
 
-        {roll.note && (
+        {showVerdict && roll.note && (
           <p data-testid="roll-note" className="mt-1 text-xs italic opacity-75">
             {roll.note}
           </p>
         )}
 
-        {flipped && (
+        {showVerdict && flipped && (
           <p
             data-testid="roll-flip"
             className="mt-1 text-[11px] font-medium leading-snug"

@@ -127,6 +127,43 @@ describe("RollIndicator", () => {
     expect(screen.queryByTestId("roll-flip")).not.toBeInTheDocument();
   });
 
+  it("reveals the die, modifier, and verdict in stages when asked", () => {
+    const { rerender } = render(<RollIndicator roll={roll()} revealStep={0} />);
+
+    expect(screen.getByText("14")).toBeInTheDocument();
+    expect(screen.queryByText("d20 14 +2 = 16 vs DC 12")).toBeNull();
+    expect(screen.queryByTestId("roll-verdict")).toBeNull();
+
+    rerender(<RollIndicator roll={roll()} revealStep={1} />);
+    expect(screen.getByText("d20 14 +2 = 16 vs DC 12")).toBeInTheDocument();
+    expect(screen.queryByTestId("roll-verdict")).toBeNull();
+
+    rerender(<RollIndicator roll={roll()} revealStep={2} />);
+    expect(screen.getByTestId("roll-verdict")).toHaveTextContent("Success");
+  });
+
+  it("shows the discarded die before the replacement on a staged reroll", () => {
+    const from = roll({ die: 4, total: 6, success: false });
+    const { rerender } = render(
+      <RollIndicator roll={roll({ die: 17, total: 19 })} rerolledFrom={from} revealStep={0} />,
+    );
+
+    expect(screen.getByTestId("discarded-die")).toHaveTextContent("Discarded die: 4");
+    expect(screen.queryByText("d20 17 +2 = 19 vs DC 12")).toBeNull();
+
+    rerender(
+      <RollIndicator roll={roll({ die: 17, total: 19 })} rerolledFrom={from} revealStep={1} />,
+    );
+    expect(screen.queryByTestId("discarded-die")).toBeNull();
+    expect(screen.getByText("d20 17 +2 = 19 vs DC 12")).toBeInTheDocument();
+    expect(screen.queryByTestId("roll-rerolled")).toBeNull();
+
+    rerender(
+      <RollIndicator roll={roll({ die: 17, total: 19 })} rerolledFrom={from} revealStep={2} />,
+    );
+    expect(screen.getByTestId("roll-rerolled")).toHaveTextContent("Rerolled: 4 → 17");
+  });
+
   it("shows both dice and the kept die for a Flourish", () => {
     render(
       <RollIndicator

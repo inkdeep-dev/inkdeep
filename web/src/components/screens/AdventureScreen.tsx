@@ -35,6 +35,15 @@ const actionGridClassName = (count: number): string => {
   return 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-3';
 };
 
+/** Timing shared by the staged roll and outcome reveal. */
+export const REVEAL_STEP_MS = 300;
+const FINAL_REVEAL_STEP = 3;
+
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 interface FloatingDeltaProps {
   delta: number | null;
   pulseKey: number;
@@ -121,6 +130,66 @@ export const AdventureScreen: React.FC = () => {
   const rerollPulseTimer = useRef<number | null>(null);
   const rerollSparkTimer = useRef<number | null>(null);
 
+  const resolutionKey = gameState && !gameState.isGameComplete && gameState.encounterResolved
+    ? [
+        gameState.currentFloor,
+        gameState.currentRerolls,
+        gameState.lastOutcome ?? '',
+        gameState.lastRoll?.die ?? '',
+        gameState.lastRoll?.modifier ?? '',
+        gameState.lastRoll?.total ?? '',
+        gameState.rerolledFrom?.die ?? '',
+      ].join('|')
+    : null;
+  const hasRoll = Boolean(gameState?.lastRoll);
+  const [reveal, setReveal] = useState<{ key: string | null; step: number }>(() => ({
+    key: resolutionKey,
+    step: FINAL_REVEAL_STEP,
+  }));
+  if (reveal.key !== resolutionKey) {
+    const skip = resolutionKey === null || !hasRoll || prefersReducedMotion();
+    setReveal({ key: resolutionKey, step: skip ? FINAL_REVEAL_STEP : 0 });
+  }
+  const revealing =
+    resolutionKey !== null &&
+    reveal.key === resolutionKey &&
+    reveal.step < FINAL_REVEAL_STEP;
+
+  useEffect(() => {
+    if (!revealing) return;
+    const timer = window.setTimeout(() => {
+      setReveal((current) =>
+        current.key === resolutionKey && current.step < FINAL_REVEAL_STEP
+          ? { key: current.key, step: current.step + 1 }
+          : current
+      );
+    }, REVEAL_STEP_MS);
+    return () => window.clearTimeout(timer);
+  }, [revealing, resolutionKey, reveal.step]);
+
+  useEffect(() => {
+    if (!revealing) return;
+    const skip = () =>
+      setReveal((current) =>
+        current.key === resolutionKey
+          ? { key: current.key, step: FINAL_REVEAL_STEP }
+          : current
+      );
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (!event.repeat) skip();
+    };
+    window.addEventListener('click', skip);
+    window.addEventListener('pointerdown', skip);
+    window.addEventListener('touchstart', skip);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('click', skip);
+      window.removeEventListener('pointerdown', skip);
+      window.removeEventListener('touchstart', skip);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [revealing, resolutionKey]);
+
   const rateLimitSeconds = typeof rateLimitedUntil === 'number'
     ? Math.max(0, Math.ceil((rateLimitedUntil - now) / 1000))
     : 0;
@@ -146,6 +215,20 @@ export const AdventureScreen: React.FC = () => {
   }
 
   const classes = gameTheme(gameMode);
+  const outcomeVisible =
+    resolutionKey === null ||
+    (reveal.key === resolutionKey && reveal.step >= FINAL_REVEAL_STEP);
+  const rollRevealStep = revealing ? Math.min(reveal.step, 2) : undefined;
+  const outcomeAnnouncement =
+    outcomeVisible && resolutionKey !== null
+      ? `${gameState.lastOutcomeSuccess ? 'Success' : 'Setback'}. ${
+          gameState.lastOutcome ?? ''
+        }${
+          typeof gameState.lastDamage === 'number' && gameState.lastDamage > 0
+            ? ` Lost ${gameState.lastDamage} health.`
+            : ''
+        }`
+      : '';
   const isComplete = Boolean(gameState.isGameComplete);
   const isLastFloor = gameState.currentFloor >= gameState.maxFloors;
   const options = gameState.options ?? [];
@@ -645,23 +728,33 @@ export const AdventureScreen: React.FC = () => {
                 </div>
               ) : gameState.encounterResolved ? (
                 <div className="space-y-5">
+                  <span
+                    role="status"
+                    data-testid="outcome-announcement"
+                    className="sr-only"
+                  >
+                    {outcomeAnnouncement}
+                  </span>
                   <div
                     className={`rounded-sm border p-4 sm:p-5 ${
                       gameState.lastOutcomeSuccess ? classes.success : classes.setback
                     }`}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-                      <h3 className={`text-lg font-medium ${classes.display}`}>
-                        {gameState.lastOutcomeSuccess ? 'Success' : 'Setback'}
-                      </h3>
+                      {outcomeVisible && (
+                        <h3 className={`text-lg font-medium ${classes.display}`}>
+                          {gameState.lastOutcomeSuccess ? 'Success' : 'Setback'}
+                        </h3>
+                      )}
                       <div className="flex flex-wrap items-center justify-end gap-2.5">
                         {gameState.lastRoll && (
                           <RollIndicator
                             roll={gameState.lastRoll}
                             rerolledFrom={gameState.rerolledFrom}
+                            revealStep={rollRevealStep}
                           />
                         )}
-                        {gameState.canReroll && (
+                        {outcomeVisible && gameState.canReroll && (
                           <Button
                             ref={rerollButtonRef}
                             variant="outline"
@@ -699,24 +792,25 @@ export const AdventureScreen: React.FC = () => {
                         )}
                       </div>
                     </div>
-                    <p className="mt-2 break-words leading-relaxed">
-                      {gameState.lastOutcome}
-                    </p>
-                    {typeof gameState.lastDamage === 'number' && gameState.lastDamage > 0 && (
-                      <p
-                        role="status"
-                        className={`mt-2 text-sm font-medium ${classes.damage}`}
-                      >
-                        Lost {gameState.lastDamage} health.
-                      </p>
-                    )}
-                    {gameState.canReroll && (
-                      <p className={`mt-2 text-[11px] leading-relaxed ${classes.muted}`}>
-                        Roll this check again with the d20. The new result stands.
-                      </p>
+                    {outcomeVisible && (
+                      <>
+                        <p className="mt-2 break-words leading-relaxed">
+                          {gameState.lastOutcome}
+                        </p>
+                        {typeof gameState.lastDamage === 'number' && gameState.lastDamage > 0 && (
+                          <p className={`mt-2 text-sm font-medium ${classes.damage}`}>
+                            Lost {gameState.lastDamage} health.
+                          </p>
+                        )}
+                        {gameState.canReroll && (
+                          <p className={`mt-2 text-[11px] leading-relaxed ${classes.muted}`}>
+                            Roll this check again with the d20. The new result stands.
+                          </p>
+                        )}
+                      </>
                     )}
                   </div>
-                  {!gameState.isGameOver && (
+                  {outcomeVisible && !gameState.isGameOver && (
                     <div className="text-center">
                       <Button
                         onClick={handleNextFloor}
