@@ -257,6 +257,35 @@ def test_resolution_prompt_without_reward_says_none() -> None:
     assert "Encounter reward: none" in prompt
 
 
+def test_epilogue_prompt_grounds_empty_inventory_and_failed_floors() -> None:
+    history = []
+    failed = _event()
+    failed.event_description = "A locked door."
+    failed.event_outcome = "The lock holds."
+    failed.event_success = False
+    history.append(failed)
+    succeeded = _event()
+    succeeded.event_description = "A quiet stair."
+    succeeded.event_outcome = "The stair opens."
+    succeeded.event_success = True
+    history.append(succeeded)
+    model = RecordingModel("The hero left with nothing.")
+    _dm(model).create_epilogue(
+        _scenario(),
+        _character(),
+        history=history,
+        items=[],
+        coins=0,
+    )
+    prompt = model.calls[0]
+
+    assert "Final inventory: empty." in prompt
+    assert "Floor 1 (failure)" in prompt
+    assert "Floor 2 (success)" in prompt
+    assert "Do not describe a failed encounter as a victory." in prompt
+    assert "never invent an item, victory, or event" in prompt
+
+
 def test_epilogue_prompt_carries_full_history_and_final_inventory() -> None:
     history = []
     for index in range(1, 6):
