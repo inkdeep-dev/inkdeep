@@ -930,6 +930,7 @@ def test_service_action_length_limit_avoids_generation(fake_model) -> None:
         max_floors=2,
         max_rerolls=1,
         max_action_length=5,
+        rng_seed=160,
     )
     game = service.create_game("fantasy", "Mira")
     service.select_character(
@@ -950,6 +951,7 @@ def test_turn_limit_stops_further_choices(fake_model) -> None:
         max_floors=2,
         max_rerolls=1,
         max_turns=1,
+        rng_seed=160,
     )
     game = service.create_game("fantasy", "Mira")
     game = service.select_character(

@@ -17,6 +17,11 @@ import {
  */
 async function resolveFloorWith(page: import("@playwright/test").Page, floor: number) {
   const encounter = encounterForFloor(floor);
+  if (encounter.answer) {
+    await resolveFloor(page, floor, encounter.answer);
+    await expect(page.getByRole("heading", { name: "Success" })).toBeVisible();
+    return;
+  }
   await resolveFloor(page, floor, encounter.options.length > 0 ? undefined : "Press on carefully");
 }
 

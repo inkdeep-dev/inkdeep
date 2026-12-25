@@ -11,6 +11,7 @@ export type FakeEncounter = {
   description: string;
   type: "combat" | "text";
   options: readonly string[];
+  answer?: string;
 };
 
 /**
@@ -104,8 +105,35 @@ export const ENCOUNTER_POOL: readonly FakeEncounter[] = [
   },
 ];
 
+// With the pinned e2e seed (160), floors 6 and 12 carry the riddle cue.
+const RIDDLE_FLOORS: ReadonlyMap<number, FakeEncounter> = new Map<number, FakeEncounter>([
+  [
+    6,
+    {
+      description:
+        'A slate tablet stands beside a narrow door, its frame warm to the touch. The tablet reads: "Feed me and I grow, pour water on me and I die. What am I?" A small iron striker hangs on a chain below the tablet.',
+      type: "text",
+      options: [],
+      answer: "fire",
+    },
+  ],
+  [
+    12,
+    {
+      description:
+        'A brass dial waits under a glass dome on a basalt pillar. Scratched into the base is the question: "The more of me you take, the more you leave behind. What am I?" A small brass pin lies beside the dial.',
+      type: "text",
+      options: [],
+      answer: "footsteps",
+    },
+  ],
+]);
+
 export function encounterForFloor(floor: number): FakeEncounter {
-  return ENCOUNTER_POOL[(floor - 1) % ENCOUNTER_POOL.length];
+  return (
+    RIDDLE_FLOORS.get(floor) ??
+    ENCOUNTER_POOL[(floor - 1) % ENCOUNTER_POOL.length]
+  );
 }
 
 /** Floor one is still the bridge the older specs were written against. */

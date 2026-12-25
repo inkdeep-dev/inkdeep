@@ -31,6 +31,7 @@ def _service(model: ModelClient | None = None) -> GameService:
         dungeon_master=DungeonMaster(model or FakeModel()),
         max_floors=2,
         max_rerolls=1,
+        rng_seed=160,
     )
 
 

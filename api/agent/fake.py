@@ -24,6 +24,7 @@ from agent.settings import (
     DEFAULT_FAKE_FAIL_MODE,
     VALID_FAKE_FAIL_MODES,
 )
+from game.randomness import RIDDLE_TROUBLE_CUE
 
 
 @dataclass(frozen=True)
@@ -227,6 +228,35 @@ ENCOUNTERS = (
         stat="wisdom",
     ),
 )
+
+# Riddle-cue floors need a quoted question and hidden answer, so the fake keeps
+# one small original pool for those floors instead of the floor-indexed scenes.
+RIDDLE_ENCOUNTERS = (
+    FakeEncounter(
+        description=(
+            "A slate tablet stands beside a narrow door, its frame warm to the "
+            "touch. The tablet reads: \"Feed me and I grow, pour water on me and I "
+            "die. What am I?\" A small iron striker hangs on a chain below the "
+            "tablet."
+        ),
+        event_type="text",
+        difficulty=12,
+        stat="intelligence",
+        answer="fire",
+    ),
+    FakeEncounter(
+        description=(
+            "A brass dial waits under a glass dome on a basalt pillar. Scratched "
+            "into the base is the question: \"The more of me you take, the more you "
+            "leave behind. What am I?\" A small brass pin lies beside the dial."
+        ),
+        event_type="text",
+        difficulty=12,
+        stat="intelligence",
+        answer="footsteps",
+    ),
+)
+_RIDDLE_CUE_PROMPT = f"Kind of trouble: {RIDDLE_TROUBLE_CUE}."
 EPILOGUE_TEXT = "The hero returns changed, and the road behind is quiet."
 INVALID_JSON_RESPONSE = "This response is deliberately not valid JSON."
 
@@ -345,6 +375,9 @@ class FakeModel(ModelClient):
     def _encounter(prompt: str) -> FakeEncounter:
         match = _FLOOR_PATTERN.search(prompt)
         floor = int(match.group(1)) if match else 1
+        if _RIDDLE_CUE_PROMPT in prompt:
+            index = ((floor - 1) // 6) % len(RIDDLE_ENCOUNTERS)
+            return RIDDLE_ENCOUNTERS[index]
         return ENCOUNTERS[(floor - 1) % len(ENCOUNTERS)]
 
     def _assessment(self, prompt: str) -> dict[str, object]:

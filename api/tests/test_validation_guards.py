@@ -107,6 +107,19 @@ def test_event_classic_riddle_is_repaired() -> None:
     assert "classic" in model.calls[1]
 
 
+def test_persistent_quality_problem_is_accepted_after_repair() -> None:
+    scenario, character = _actors()
+    bad = _event_payload(
+        description='A plaque asks: "I have cities, but no houses. What am I?"',
+        answer="map",
+    )
+    model = ScriptedModel(bad, bad)
+    event = DungeonMaster(model).create_event(scenario, character)
+
+    assert event.riddle_answer == "map"
+    assert len(model.calls) == 2
+
+
 def test_event_ungrounded_reward_is_repaired() -> None:
     scenario, character = _actors()
     bad = _event_payload(reward={"name": "Golden Crown", "kind": "treasure"})

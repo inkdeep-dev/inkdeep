@@ -103,6 +103,21 @@ def _event_prompt(floor: int) -> str:
     return f"{EVENT_GENERATION_JSON}\nFloor: {floor} of 15"
 
 
+def test_fake_model_returns_a_riddle_for_a_riddle_cue() -> None:
+    prompt = (
+        _event_prompt(6)
+        + "\nKind of trouble: a riddle, puzzle, or inscription."
+        + "\nOpening shape: challenge: something addresses the hero."
+    )
+    event = json.loads(FakeModel().get_response(prompt))
+
+    assert event["type"] == "text"
+    assert event["options"] == []
+    assert '"' in event["description"]
+    assert "?" in event["description"]
+    assert event["answer"]
+
+
 def test_fake_model_encounters_change_between_floors() -> None:
     model = FakeModel()
 
