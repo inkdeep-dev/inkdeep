@@ -64,6 +64,9 @@ const makeContext = (overrides: Partial<GameContextType> = {}): GameContextType 
   rerollCheck: vi.fn().mockResolvedValue(true),
   purchaseItem: vi.fn().mockResolvedValue(true),
   useItem: vi.fn().mockResolvedValue(true),
+  recentRuns: [],
+  continueRun: vi.fn().mockResolvedValue(true),
+  forgetRun: vi.fn(),
   startOver: vi.fn(),
   ...overrides,
 });
@@ -299,6 +302,56 @@ describe('LandingScreen demo vigil', () => {
     );
     expect(screen.getByTestId('vigil-status')).toBe(status);
     expect(getBudget).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('LandingScreen recent runs', () => {
+  beforeEach(() => {
+    context.game = null;
+    getBudget.mockReset();
+    getBudget.mockResolvedValue(budget());
+  });
+
+  const runs = [
+    {
+      uuid: '11111111-1111-4111-8111-111111111111',
+      heroName: 'Mira',
+      mode: 'fantasy' as const,
+      currentFloor: 3,
+      maxFloors: 15,
+      updatedAt: 20,
+    },
+    {
+      uuid: '22222222-2222-4222-8222-222222222222',
+      heroName: 'Bo',
+      mode: 'fun' as const,
+      currentFloor: 1,
+      maxFloors: 15,
+      updatedAt: 10,
+    },
+  ];
+
+  it('lists recent runs with Continue and Forget controls', async () => {
+    const continueRun = vi.fn().mockResolvedValue(true);
+    const forgetRun = vi.fn();
+    renderScreen({ recentRuns: runs, continueRun, forgetRun });
+
+    const section = await screen.findByRole('region', { name: 'Recent runs' });
+    expect(section).toHaveTextContent('Mira');
+    expect(section).toHaveTextContent('Fantasy · Floor 3 of 15');
+    expect(section).toHaveTextContent('Bo');
+    expect(section).toHaveTextContent('Fun · Floor 1 of 15');
+
+    fireEvent.click(screen.getByRole('button', { name: "Continue Mira's run" }));
+    expect(continueRun).toHaveBeenCalledWith(runs[0].uuid);
+    fireEvent.click(screen.getByRole('button', { name: "Forget Bo's run" }));
+    expect(forgetRun).toHaveBeenCalledWith(runs[1].uuid);
+  });
+
+  it('hides the list when there are no recent runs', async () => {
+    renderScreen({ recentRuns: [] });
+    await screen.findByTestId('vigil-status');
+    expect(screen.queryByRole('region', { name: 'Recent runs' })).not.toBeInTheDocument();
   });
 });
 

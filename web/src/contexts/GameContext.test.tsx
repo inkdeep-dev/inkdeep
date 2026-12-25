@@ -25,6 +25,7 @@ vi.mock("@/hooks/use-toast", () => ({ toast: vi.fn() }));
 
 const UUID = "3f1b2c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
 const GAME_ID_STORAGE_KEY = "inkdeep.gameId";
+const RECENT_RUNS_KEY = "inkdeep.recentRuns";
 
 const state = (overrides: Partial<GameState> = {}): GameState => ({
   uuid: UUID,
@@ -57,6 +58,7 @@ async function renderGame() {
 
 beforeEach(() => {
   window.sessionStorage.clear();
+  window.localStorage.clear();
   window.sessionStorage.setItem(GAME_ID_STORAGE_KEY, UUID);
   api.createGame.mockReset();
   api.getGame.mockReset();
@@ -72,6 +74,7 @@ beforeEach(() => {
 
 afterEach(() => {
   window.sessionStorage.clear();
+  window.localStorage.clear();
   vi.restoreAllMocks();
 });
 
@@ -183,6 +186,90 @@ describe("GameContext item use", () => {
 
     expect(used).toBe(false);
     expect(console.error).toHaveBeenCalled();
+  });
+});
+
+describe("GameContext recent runs", () => {
+  const recent = (overrides: Partial<Record<string, unknown>> = {}) => ({
+    uuid: UUID,
+    heroName: "Mira",
+    mode: "fantasy",
+    currentFloor: 2,
+    maxFloors: 10,
+    updatedAt: 100,
+    ...overrides,
+  });
+
+  it("continues a recent run through GET and routes to its screen", async () => {
+    window.localStorage.setItem(RECENT_RUNS_KEY, JSON.stringify([recent()]));
+    api.getGame.mockResolvedValue(
+      state({ characterDescription: "A patient archivist.", currentFloor: 3 }),
+    );
+    const { result } = await renderGame();
+
+    expect(result.current.recentRuns).toHaveLength(1);
+    let continued!: boolean;
+    await act(async () => {
+      continued = await result.current.continueRun(UUID);
+    });
+
+    expect(continued).toBe(true);
+    expect(api.getGame).toHaveBeenCalledWith(UUID, 5_000, null);
+    expect(result.current.currentScreen).toBe("adventure");
+    expect(result.current.gameState?.currentFloor).toBe(3);
+    expect(JSON.parse(window.localStorage.getItem(RECENT_RUNS_KEY) ?? "[]")[0]).toMatchObject({
+      uuid: UUID,
+      currentFloor: 3,
+    });
+  });
+
+  it("removes a missing recent run and explains it is gone", async () => {
+    window.localStorage.setItem(RECENT_RUNS_KEY, JSON.stringify([recent()]));
+    window.sessionStorage.removeItem(GAME_ID_STORAGE_KEY);
+    api.getGame.mockRejectedValue(Object.assign(new Error("missing"), { status: 404 }));
+    const { result } = renderHook(() => useGame(), { wrapper });
+
+    let continued!: boolean;
+    await act(async () => {
+      continued = await result.current.continueRun(UUID);
+    });
+
+    expect(continued).toBe(false);
+    expect(result.current.currentScreen).toBe("landing");
+    expect(result.current.recentRuns).toEqual([]);
+    expect(window.localStorage.getItem(RECENT_RUNS_KEY)).toBe("[]");
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Saved adventure not found" }),
+    );
+  });
+
+  it("keeps a recent run on a network failure so the player can retry", async () => {
+    window.localStorage.setItem(RECENT_RUNS_KEY, JSON.stringify([recent()]));
+    window.sessionStorage.removeItem(GAME_ID_STORAGE_KEY);
+    api.getGame.mockRejectedValue(new Error("Offline"));
+    const { result } = renderHook(() => useGame(), { wrapper });
+
+    await act(async () => {
+      await result.current.continueRun(UUID);
+    });
+
+    expect(result.current.currentScreen).toBe("landing");
+    expect(result.current.recentRuns).toHaveLength(1);
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Could not resume adventure" }),
+    );
+  });
+
+  it("forgets a local run without touching the server", async () => {
+    window.localStorage.setItem(RECENT_RUNS_KEY, JSON.stringify([recent()]));
+    const { result } = await renderGame();
+    api.getGame.mockClear();
+
+    act(() => result.current.forgetRun(UUID));
+
+    expect(result.current.recentRuns).toEqual([]);
+    expect(JSON.parse(window.localStorage.getItem(RECENT_RUNS_KEY) ?? "[]")).toEqual([]);
+    expect(api.getGame).not.toHaveBeenCalled();
   });
 });
 
