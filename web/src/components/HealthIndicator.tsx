@@ -4,6 +4,8 @@ import { HeartPulse } from 'lucide-react';
 interface HealthIndicatorProps {
   health?: number;
   maxHealth?: number;
+  /** Health lost on the last resolved failure, if any. */
+  lastDamage?: number | null;
   className?: string;
   /** Background tint for the indicator, from the screen's theme tokens. */
   pillClassName?: string;
@@ -21,13 +23,18 @@ interface HealthIndicatorProps {
 export const HealthIndicator: React.FC<HealthIndicatorProps> = ({
   health = 0,
   maxHealth = 0,
+  lastDamage = null,
   className = '',
   pillClassName = 'bg-black/15',
   iconClassName = '',
 }) => (
   <div
     role="img"
-    aria-label={`Health ${health} of ${maxHealth}`}
+    aria-label={`Health ${health} of ${maxHealth}${
+      typeof lastDamage === 'number' && lastDamage > 0
+        ? `. Lost ${lastDamage} health on the last failure.`
+        : ''
+    }`}
     data-testid="health-indicator"
     className={`inline-flex items-center gap-1.5 px-3 py-2 text-sm font-semibold leading-none ${pillClassName} ${className}`.trim()}
   >

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { InventoryList } from './InventoryList';
+import { RulesDialog } from './RulesDialog';
 import { StatBlock } from './StatBlock';
 import type { GameTheme } from '../theme/gameTheme';
 import type { Item, Stats } from '../types/game';
@@ -90,6 +91,11 @@ export const HeroSheet: React.FC<HeroSheetProps> = ({
               layoutClassName="grid-cols-2"
               theme={theme}
             />
+            {theme && (
+              <div className="flex justify-end">
+                <RulesDialog theme={theme} />
+              </div>
+            )}
           </section>
         )}
         <section className="min-w-0 space-y-2.5">

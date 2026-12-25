@@ -56,6 +56,23 @@ describe("RollIndicator", () => {
     ).toBeInTheDocument();
   });
 
+  it.each([
+    [roll({ total: 16, success: true }), "16 meets or beats DC 12."],
+    [roll({ die: 3, total: 5, success: false }), "5 falls short of DC 12."],
+    [
+      roll({ die: 20, total: 22, success: true, critical: true }),
+      "Natural 20 always succeeds.",
+    ],
+    [
+      roll({ die: 1, total: 3, success: false, critical: true }),
+      "Natural 1 always fails.",
+    ],
+  ])("explains the verdict in words (%#)", (result, expected) => {
+    render(<RollIndicator roll={result} />);
+
+    expect(screen.getByTestId("roll-explanation")).toHaveTextContent(expected);
+  });
+
   it("uses a minus sign for negative modifiers", () => {
     render(
       <RollIndicator roll={roll({ modifier: -1, total: 13, success: true })} />,

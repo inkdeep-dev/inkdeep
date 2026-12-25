@@ -291,6 +291,14 @@ describe("AdventureScreen hero sheet", () => {
     expect(screen.queryByLabelText("Ability scores")).toBeNull();
   });
 
+  it("offers the rules reference from the hero sheet", () => {
+    renderScreen({ stats: statBlock });
+
+    expect(
+      screen.getByRole("button", { name: "How checks work" }),
+    ).toBeInTheDocument();
+  });
+
   it("lists carried items in the same panel", () => {
     renderScreen({
       stats: statBlock,

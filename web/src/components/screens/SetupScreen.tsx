@@ -7,6 +7,7 @@ import { useGame } from '../../contexts/GameContext';
 import { GameMode, GameOptions } from '../../types/game';
 import { StaticScreenBackground } from '../StaticScreenBackground';
 import { ByokPanel } from '../ByokPanel';
+import { RulesDialog } from '../RulesDialog';
 import { useSharedBudget } from '../../hooks/useSharedBudget';
 import { gameTheme } from '../../theme/gameTheme';
 
@@ -126,6 +127,9 @@ export const SetupScreen: React.FC = () => {
               className={`h-11 rounded-sm border-2 focus:ring-2 ${classes.field}`}
               maxLength={30}
             />
+            <div className="flex justify-end">
+              <RulesDialog theme={classes} />
+            </div>
           </div>
 
           {showProviderPanel && (

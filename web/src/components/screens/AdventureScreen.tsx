@@ -421,6 +421,7 @@ export const AdventureScreen: React.FC = () => {
               <HealthIndicator
                 health={healthNow}
                 maxHealth={healthMax}
+                lastDamage={gameState.encounterResolved ? gameState.lastDamage : null}
                 className={`${isHealthLow ? classes.critical : classes.text} flex-1 justify-center`}
                 pillClassName=""
                 iconClassName={isHealthLow ? classes.critical : classes.accent}
