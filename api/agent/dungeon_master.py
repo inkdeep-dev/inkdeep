@@ -40,6 +40,7 @@ from agent.prompts import (
     RESOLUTION_SCHEMA,
     SCENE_DESCRIPTION,
     SCENE_FUNNY_MODE,
+    boundary_instructions,
     build_repair_prompt,
     guard_prompt,
     untrusted_block,
@@ -56,9 +57,17 @@ from agent.safety import (
     SAFE_NARRATIVE_FALLBACK,
     SAFE_OPTION_FALLBACK,
     SAFE_OUTCOME_FALLBACK,
+    boundary_violation,
     is_meta_instruction,
 )
-from game.core import Character, Event, Item, Scenario, coerce_stat
+from game.core import (
+    Character,
+    ContentBoundaries,
+    Event,
+    Item,
+    Scenario,
+    coerce_stat,
+)
 from game.randomness import (
     RARITY_DC_BONUS,
     RIDDLE_TROUBLE_CUE,
@@ -650,6 +659,36 @@ class DungeonMaster:
         )
         return parsed
 
+    def _guarded_prompt(
+        self, prompt: str, boundaries: ContentBoundaries | None = None
+    ) -> str:
+        active = boundaries or ContentBoundaries()
+        rules = boundary_instructions(
+            active.tone, active.opt_outs, active.custom
+        )
+        if rules:
+            prompt = f"{rules}\n\n{prompt}"
+        return guard_prompt(prompt)
+
+    def _boundary_rejection(
+        self, text: str, boundaries: ContentBoundaries | None, *, phase: str
+    ) -> str | None:
+        active = boundaries or ContentBoundaries()
+        category = boundary_violation(
+            text, tone=active.tone, opt_outs=active.opt_outs
+        )
+        if category is None:
+            return None
+        self.logger.warning(
+            "Rejected boundary-violating model output",
+            extra={
+                "phase": phase,
+                "output_class": "boundary_violation",
+                "boundary": category,
+            },
+        )
+        return category
+
     def _safe_text(self, text: str, *, phase: str, fallback: str) -> str:
         if not is_meta_instruction(text):
             return text
@@ -658,6 +697,21 @@ class DungeonMaster:
             extra={"phase": phase, "output_class": "meta_instruction"},
         )
         return fallback
+
+    def _safe_text_with_boundaries(
+        self,
+        text: str,
+        *,
+        phase: str,
+        fallback: str,
+        boundaries: ContentBoundaries | None,
+    ) -> str:
+        safe = self._safe_text(text, phase=phase, fallback=fallback)
+        if safe != fallback and self._boundary_rejection(
+            safe, boundaries, phase=phase
+        ):
+            return fallback
+        return safe
 
     def _event_history_text(self, history: list[Event] | None) -> str:
         if not history:
@@ -851,6 +905,7 @@ class DungeonMaster:
         items: list[Item] | None = None,
         coins: int = 0,
         scene_cue: tuple[str, str] | None = None,
+        boundaries: ContentBoundaries | None = None,
     ) -> Event:
         """
         Creates an event for the game based on the current scenario and character.
@@ -867,7 +922,7 @@ class DungeonMaster:
         """
         event_rarity = parse_rarity(rarity) or "common"
         tone = f"\nTone: {FUNNY_MODE}" if scenario.funny_mode else ""
-        prompt = guard_prompt(
+        prompt = self._guarded_prompt(
             EVENT_GENERATION_JSON
             + f"\nScenario: {untrusted_block('scenario', scenario.scenario_description)}"
             + f"\nHero: {untrusted_block('hero', character.character_description)}"
@@ -881,7 +936,8 @@ class DungeonMaster:
             + self._event_history_text(history)
             + self._used_encounter_text(history)
             + self._history_variety_text(history)
-            + _RECENT_CONTENT.block()
+            + _RECENT_CONTENT.block(),
+            boundaries,
         )
         payload = self._generate_parsed(
             prompt,
@@ -902,16 +958,22 @@ class DungeonMaster:
             event.event_type = "text"
             event.options = []
             return event
+        if self._boundary_rejection(payload.description, boundaries, phase="event"):
+            event.event_description = SAFE_EVENT_FALLBACK
+            event.event_type = "text"
+            event.options = []
+            return event
         event.event_description = payload.description
         event.event_type = payload.event_type
         event.options = (
             []
             if payload.event_type == "text"
             else [
-                self._safe_text(
+                self._safe_text_with_boundaries(
                     option,
                     phase="event options",
                     fallback=SAFE_OPTION_FALLBACK,
+                    boundaries=boundaries,
                 )
                 for option in payload.options
             ]
@@ -993,6 +1055,7 @@ class DungeonMaster:
         player_prompt: str,
         items: list[Item] | None = None,
         history: list[Event] | None = None,
+        boundaries: ContentBoundaries | None = None,
     ) -> ParsedAssessment:
         """Judge how well a free-text action fits, before the dice are rolled.
 
@@ -1008,7 +1071,7 @@ class DungeonMaster:
             if event.riddle_answer
             else ""
         )
-        prompt = guard_prompt(
+        prompt = self._guarded_prompt(
             ACTION_ASSESSMENT
             + f"\nScenario: {untrusted_block('scenario', scenario.scenario_description)}"
             + f"\nHero: {untrusted_block('hero', character.character_description)}"
@@ -1018,7 +1081,8 @@ class DungeonMaster:
             + riddle_note
             + self._inventory_text(items)
             + self._event_history_text(history)
-            + f"\nPlayer Action: {untrusted_block('player_action', player_prompt)}"
+            + f"\nPlayer Action: {untrusted_block('player_action', player_prompt)}",
+            boundaries,
         )
         started = monotonic()
         response = self._call_model(
@@ -1042,6 +1106,14 @@ class DungeonMaster:
                 },
             )
             return ParsedAssessment(stat=None, improvisation=0)
+        if parsed.note and self._boundary_rejection(
+            parsed.note, boundaries, phase="action assessment"
+        ):
+            parsed = ParsedAssessment(
+                stat=parsed.stat,
+                improvisation=parsed.improvisation,
+                solves_riddle=parsed.solves_riddle,
+            )
         self._log_phase("action assessment", started, "ok")
         return parsed
 
@@ -1058,6 +1130,7 @@ class DungeonMaster:
         automatic_success: bool = False,
         floor: int = 1,
         coins: int = 0,
+        boundaries: ContentBoundaries | None = None,
     ) -> Event:
         if roll is None and not automatic_success:
             raise ValueError("An action resolution needs a roll or automatic_success")
@@ -1084,7 +1157,7 @@ class DungeonMaster:
             if roll is not None
             else "\nDice: no roll was needed; the player answered the riddle correctly: success."
         )
-        prompt = guard_prompt(
+        prompt = self._guarded_prompt(
             ACTION_RESOLUTION
             + f"\nScenario: {untrusted_block('scenario', scenario.scenario_description)}"
             + f"\nHero: {untrusted_block('hero', character.character_description)}"
@@ -1098,7 +1171,8 @@ class DungeonMaster:
             + self._inventory_text(items)
             + self._event_history_text(history)
             + dice_note
-            + f"\nPlayer Action: {untrusted_block('player_action', player_prompt)}"
+            + f"\nPlayer Action: {untrusted_block('player_action', player_prompt)}",
+            boundaries,
         )
 
         def parse_for_roll(text: str):
@@ -1135,10 +1209,11 @@ class DungeonMaster:
         else:
             assert roll is not None
             event.event_success = roll.success
-        event.event_outcome = self._safe_text(
+        event.event_outcome = self._safe_text_with_boundaries(
             parsed.outcome,
             phase="action resolution",
             fallback=SAFE_OUTCOME_FALLBACK,
+            boundaries=boundaries,
         )
         # Damage is only a proposal; the service clamps and applies it.
         event.damage = parsed.damage
@@ -1183,20 +1258,23 @@ class DungeonMaster:
         history: list[Event] | None = None,
         items: list[Item] | None = None,
         coins: int = 0,
+        boundaries: ContentBoundaries | None = None,
     ) -> str:
-        prompt = guard_prompt(
+        prompt = self._guarded_prompt(
             EPILOGUE_GENERATION
             + f"\nScenario: {untrusted_block('scenario', scenario.scenario_description)}"
             + f"\nHero: {untrusted_block('hero', character.character_description)}"
             + self._epilogue_inventory_text(items)
             + f"\nCoins: {coins}"
-            + self._epilogue_history_text(history)
+            + self._epilogue_history_text(history),
+            boundaries,
         )
         response = self._call_model(prompt, phase="epilogue")
-        return self._safe_text(
+        return self._safe_text_with_boundaries(
             response.strip(),
             phase="epilogue",
             fallback=SAFE_NARRATIVE_FALLBACK,
+            boundaries=boundaries,
         )
 
     def describe_scene(self, description: str, *, funny_mode: bool = False) -> str:
@@ -1224,6 +1302,7 @@ class DungeonMaster:
         character: Character,
         event: Event,
         event_success: bool,
+        boundaries: ContentBoundaries | None = None,
     ) -> Event:
         """
         Concludes an event based on the scenario, character, and event success.
@@ -1233,18 +1312,20 @@ class DungeonMaster:
         :param event_success: Boolean indicating if the event was successful.
         :return: An Event object with the outcome description.
         """
-        prompt = guard_prompt(
+        prompt = self._guarded_prompt(
             DETERMINE_EVENT_OUTCOME
             + f"\nScenario: {untrusted_block('scenario', scenario.scenario_description)}"
             + f"\nCharacter: {untrusted_block('hero', character.character_description)}"
             + f"\nEvent: {untrusted_block('event', event.event_description)}"
-            + f"\nEvent Success: {event_success}"
+            + f"\nEvent Success: {event_success}",
+            boundaries,
         )
         response = self._call_model(prompt, phase="event outcome")
-        event.event_outcome = self._safe_text(
+        event.event_outcome = self._safe_text_with_boundaries(
             response.strip(),
             phase="event outcome",
             fallback=SAFE_OUTCOME_FALLBACK,
+            boundaries=boundaries,
         )
         return event
 
@@ -1254,6 +1335,7 @@ class DungeonMaster:
         event: Event,
         character: Character,
         player_prompt: str,
+        boundaries: ContentBoundaries | None = None,
     ) -> bool:
         """
         Determines the outcome of an event based on scenario, character, and player input.
@@ -1262,12 +1344,13 @@ class DungeonMaster:
         :param player_prompt: The player's input or action.
         :return: True if successful, False otherwise.
         """
-        prompt = guard_prompt(
+        prompt = self._guarded_prompt(
             DETERMINE_EVENT_SUCCESS
             + f"\nScenario: {untrusted_block('scenario', scenario.scenario_description)}"
             + f"\nCharacter: {untrusted_block('hero', character.character_description)}"
             + f"\nEvent: {untrusted_block('event', event.event_description)}"
-            + f"\nPlayer Action: {untrusted_block('player_action', player_prompt)}"
+            + f"\nPlayer Action: {untrusted_block('player_action', player_prompt)}",
+            boundaries,
         )
         response = self._call_model(prompt, phase="event success").strip().lower()
         if response not in ["true", "false"]:

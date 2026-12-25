@@ -122,7 +122,7 @@ All game endpoints return the same `GameStateResponse` shape.
 
 | Method | Path | Request | Purpose |
 | --- | --- | --- | --- |
-| `POST` | `/api/games` | `{ "mode": "fantasy"\|"fun", "heroName": "..." }` | Create a game at the fixed dungeon premise with three hero options; returns `201` |
+| `POST` | `/api/games` | `{ "mode": "fantasy"\|"fun", "heroName": "...", "boundaries": { "tone": "standard", "optOuts": [], "custom": "" } }` | Create a game at the fixed dungeon premise with three hero options; optional content boundaries default to standard and empty; returns `201` |
 | `GET` | `/api/games/{uuid}` | — | Fetch current state |
 | `POST` | `/api/games/{uuid}/reroll-characters` | — | Retired; always returns `409` (removed after one release) |
 | `POST` | `/api/games/{uuid}/select-character` | `{ "index": 0, "optionSetId": "..." }` | Select a hero and start floor 1 |
@@ -141,6 +141,7 @@ Important response fields:
 
 - `uuid`, `mode`, `heroName`, `currentFloor`, `maxFloors`, `maxRerolls`, `currentRerolls`, `canReroll`. `currentRerolls` counts adventure spend, and `canReroll` is the server's answer to whether `reroll-check` would succeed.
 - `scenarioDescription`, `characterDescription`.
+- `boundaries` — the chosen tone (`family-friendly`, `standard`, or `dark`), opt-outs (`graphic-violence`, `horror`, `romance`), and optional short custom note. The adventure sidebar confirms them during play; older snapshots default to standard with no opt-outs.
 - `characters`, `characterOptionSetId`. `characterStats` holds the ability scores for each hero option, aligned by index with `characters`, so the choice can be compared before selecting.
 - `stats` — the selected hero's ability scores (`strength`, `dexterity`, `constitution`, `intelligence`, `wisdom`, `charisma`); `null` before a hero is chosen.
 - `adventureText`, `encounterType`, `options`, `optionStats`, `encounterResolved`. `options` stays a list of strings; `optionStats` is aligned by index and uses `null` for untagged options or free-text events.
@@ -221,6 +222,7 @@ Screens whose layout never changes do not go through the matcher. Landing, setup
 - Dynamic text in prompts is wrapped with `untrusted_block`, which JSON-encodes the value and escapes `<` and `>` so it cannot close its tag. `guard_prompt` prepends rules telling the model to treat tagged text as fiction, not instructions.
 - The API and service strip Unicode control characters, trim and collapse whitespace, and enforce the hero-name and choice length limits before any model call. Oversized requests return `422`; direct service calls raise `GameStateError`.
 - `agent/safety.py` detects prompt leakage, role-play-as-system text, instruction overrides, and attempts to change game state. Detected event descriptions are replaced with a safe text encounter; unsafe outcomes and options use neutral fallbacks. Logs record the phase and output class, never the raw output.
+- Player content boundaries (`tone`, opt-outs, and an optional short note) are stored with the game and passed as trusted rules on every game model call. The custom note is clearly framed as untrusted context that may only narrow the rules; it is JSON-encoded in a `player_boundary` tag so it cannot close its delimiter. A narrow keyword backstop replaces clearly explicit graphic-violence, horror, or romance output with a neutral fallback and logs `output_class=boundary_violation` and the boundary class; this is defense-in-depth, not moderation or a guarantee.
 - Parsers copy only known output fields, so extra JSON keys such as `coins`, `inventory`, `health`, or `phase` are ignored.
 - These checks are defense-in-depth, not a guarantee. A model can still produce unsafe fictional content or subtly misleading narration. There is no moderation provider or formal jailbreak benchmark in this project.
 

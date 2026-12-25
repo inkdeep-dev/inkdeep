@@ -302,6 +302,20 @@ describe("AdventureScreen hero sheet", () => {
     ).toBeInTheDocument();
   });
 
+  it("confirms the active content boundaries in the hero sidebar", () => {
+    renderScreen({
+      boundaries: {
+        tone: "family-friendly",
+        optOuts: ["horror", "romance"],
+        custom: "no spiders",
+      },
+    });
+
+    expect(screen.getByTestId("content-boundaries")).toHaveTextContent(
+      "Tone: Family-friendly · Avoiding: horror, romance · Note: no spiders",
+    );
+  });
+
   it("lists carried items in the same panel", () => {
     renderScreen({
       stats: statBlock,

@@ -29,6 +29,7 @@ from game.core import (
     MIN_IMPROVISATION,
     STATS,
     Character,
+    ContentBoundaries,
     Event,
     Game,
     Item,
@@ -239,6 +240,7 @@ class GameService:
                 items=list(game.player.inventory),
                 coins=game.player.coins,
                 scene_cue=game.event_scene_cue(target_floor),
+                boundaries=game.boundaries,
             ),
             "the next encounter",
         )
@@ -308,7 +310,12 @@ class GameService:
             for archetype in draw_archetypes(rng, count=3)
         ]
 
-    def create_game(self, mode: str, hero_name: str) -> Game:
+    def create_game(
+        self,
+        mode: str,
+        hero_name: str,
+        boundaries: ContentBoundaries | None = None,
+    ) -> Game:
         if mode not in {"fantasy", "fun"}:
             raise GameStateError("Mode must be either 'fantasy' or 'fun'")
         hero_name = sanitize_player_text(hero_name)
@@ -323,6 +330,7 @@ class GameService:
             max_floors=self.max_floors,
             max_rerolls=self.max_rerolls,
             scenario=build_scenario(mode == "fun"),
+            boundaries=boundaries or ContentBoundaries(),
         )
         if self.rng_seed is not None:
             game.rng_seed = self.rng_seed
@@ -367,6 +375,7 @@ class GameService:
                 items=list(game.player.inventory),
                 coins=game.player.coins,
                 scene_cue=game.event_scene_cue(1),
+                boundaries=game.boundaries,
             ),
             "the first encounter",
         )
@@ -442,6 +451,7 @@ class GameService:
                     player_prompt=player_choice,
                     items=list(game.player.inventory),
                     history=game.event_history,
+                    boundaries=game.boundaries,
                 ),
                 "the action assessment",
             )
@@ -490,6 +500,7 @@ class GameService:
                 automatic_success=solves_riddle,
                 floor=game.current_floor,
                 coins=game.player.coins,
+                boundaries=game.boundaries,
             ),
             "the action outcome",
         )
@@ -632,6 +643,7 @@ class GameService:
                 history=game.event_history,
                 floor=game.current_floor,
                 coins=game.player.coins,
+                boundaries=game.boundaries,
             ),
             "the action outcome",
         )
@@ -739,6 +751,7 @@ class GameService:
                     history=game.event_history,
                     items=list(game.player.inventory),
                     coins=game.player.coins,
+                    boundaries=game.boundaries,
                 ),
                 "the epilogue",
             )
@@ -784,6 +797,11 @@ class GameService:
                 "scenarioDescription": (
                     game.scenario.scenario_description if game.scenario else ""
                 ),
+                "boundaries": {
+                    "tone": game.boundaries.tone,
+                    "optOuts": list(game.boundaries.opt_outs),
+                    "custom": game.boundaries.custom,
+                },
                 "characterDescription": (
                     game.player.player_character.character_description
                     if game.player.player_character
