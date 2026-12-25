@@ -304,9 +304,6 @@ def game_to_dict(game: Game) -> dict[str, Any]:
             "current_rerolls": game.current_rerolls,
             "current_floor": game.current_floor,
             "turn_count": game.turn_count,
-            "scenario_options": [
-                _scenario_to_dict(scenario) for scenario in game.scenario_options
-            ],
             "character_options": [
                 _character_to_dict(character) for character in game.character_options
             ],
@@ -356,9 +353,6 @@ def game_from_dict(payload: dict[str, Any]) -> Game:
         current_rerolls=current_rerolls,
         current_floor=int(data.get("current_floor", 1)),
         turn_count=int(data.get("turn_count", 0)),
-        scenario_options=[
-            _scenario_from_dict(scenario) for scenario in data.get("scenario_options", [])
-        ],
         character_options=[
             _character_from_dict(character)
             for character in data.get("character_options", [])

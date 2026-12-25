@@ -27,8 +27,9 @@ def test_adventure_api_flow(client: TestClient) -> None:
     assert body["heroName"] == "Bo"
     assert body["mode"] == "fun"
     # The dungeon premise is fixed, so there is nothing to choose at setup.
-    assert body["scenarios"] == []
     assert body["scenarioDescription"]
+    assert "scenarioOptionSetId" not in body
+    assert "scenarios" not in body
     assert len(body["characters"]) == 3
     game_id = body["uuid"]
 
@@ -163,14 +164,3 @@ def test_api_rejects_stale_option_set(client: TestClient) -> None:
     ).status_code == 422
 
 
-@pytest.mark.parametrize("path", ["select-scenario", "reroll-scenarios"])
-def test_scenario_routes_report_a_fixed_dungeon(
-    client: TestClient, path: str
-) -> None:
-    body = client.post("/api/games", json={"heroName": "Mira"}).json()
-    game_id = body["uuid"]
-    response = client.post(
-        f"/api/games/{game_id}/{path}",
-        json={"index": 0, "optionSetId": body["scenarioOptionSetId"]},
-    )
-    assert response.status_code == 409
