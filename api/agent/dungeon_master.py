@@ -7,6 +7,7 @@ from agent.clients import (
     ModelClient,
     ModelClientError,
     ModelEmptyResponseError,
+    ModelRateLimitError,
     ModelResponseError,
 )
 from agent.parsing import (
@@ -44,6 +45,7 @@ from agent.request_context import (
     check_generation_budget,
     generation_budget,
     request_id,
+    wait_for_retry,
 )
 from agent.safety import (
     SAFE_EVENT_FALLBACK,
@@ -112,6 +114,11 @@ MAX_SCENE_LENGTH = 400
 # prompt short even on the deepest floor.
 RECENT_HISTORY_LIMIT = 3
 MAX_USED_ENCOUNTERS = 12
+# A shared provider key can briefly rate-limit a burst while its per-minute
+# token window refills. Absorb short cooldowns without locking the player out;
+# long or exhausted quotas still surface as 429.
+MAX_RATE_LIMIT_RETRIES = 2
+MAX_RATE_LIMIT_RETRY_WAIT_SECONDS = 30
 
 
 def _riddle_layout_problem(payload) -> str | None:
@@ -252,6 +259,7 @@ class DungeonMaster:
         # Providers can return an empty completion when reasoning or output
         # hits the token budget. Retry once before failing the whole turn.
         retried = False
+        rate_limit_retries = 0
         while True:
             try:
                 check_generation_budget()
@@ -277,6 +285,36 @@ class DungeonMaster:
                     "Model returned an empty response; retrying once",
                     extra=details,
                 )
+            except ModelRateLimitError as exc:
+                can_retry = (
+                    exc.scope == "provider"
+                    and rate_limit_retries < MAX_RATE_LIMIT_RETRIES
+                    and exc.retry_after <= MAX_RATE_LIMIT_RETRY_WAIT_SECONDS
+                )
+                if can_retry and wait_for_retry(exc.retry_after):
+                    rate_limit_retries += 1
+                    self.logger.warning(
+                        "Provider rate limited; retrying after a short wait",
+                        extra={
+                            "request_id": request_id.get(),
+                            "phase": phase,
+                            "attempt": attempt,
+                            "retry_attempt": rate_limit_retries,
+                            "retry_after": exc.retry_after,
+                            "error_class": type(exc).__name__,
+                        },
+                    )
+                    continue
+                self.logger.error(
+                    "Model request failed",
+                    extra={
+                        "request_id": request_id.get(),
+                        "phase": phase,
+                        "attempt": attempt,
+                        "error_class": type(exc).__name__,
+                    },
+                )
+                raise
             except ModelClientError as exc:
                 self.logger.error(
                     "Model request failed",

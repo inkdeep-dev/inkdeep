@@ -147,6 +147,13 @@ The per-IP cap has to exceed one run's cost as well. The demo's 40 calls handle 
 free-text run (31 calls) and leave nine for rerolls and repairs, while a 15-floor run needed 46 and
 could never finish (#168).
 
+The tighter free-tier ceiling is the provider's **8,000 tokens per minute**. GPT-OSS spends hidden
+reasoning tokens on every reply, so at the default effort one encounter plus one resolution could
+exhaust the minute window and lock out a player on floor 3. The client therefore requests
+`reasoning_effort: "low"` for GPT-OSS models, and the dungeon master retries a transient `429` after
+its short `Retry-After` wait (up to twice, at most 30 seconds) instead of immediately returning a
+lockout. Long cooldowns and quota exhaustion still arrive as `429` with `Retry-After`.
+
 The server also divides the provider's remaining requests by the same per-run estimate, so
 `GET /api/budget` reports full runs and never promises more than the request window can pay for.
 
@@ -209,7 +216,9 @@ Restore the path afterwards so the demo stays warm.
 
 ### Model and budget behavior to verify live
 
-- A provider rate limit reaches the browser as `429` with `Retry-After`, never as `502`.
+- A short transient provider rate limit is absorbed by a server-side retry after its `Retry-After`
+  wait; a persistent or long provider rate limit still reaches the browser as `429` with
+  `Retry-After`, never as `502`.
 - A bad provider key returns `401` "The provider rejected this key." for BYOK, without echoing the
   key; a broken shared key is a deploy error, not a visitor error.
 - `GET /api/budget` reports the provider's own request quota, the full runs it still pays for

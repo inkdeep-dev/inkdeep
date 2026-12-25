@@ -68,7 +68,7 @@ The browser owns presentation and screen navigation. The API owns game state and
 - `DungeonMaster` builds prompts, calls the model, and parses encounter, resolution, action-assessment, and epilogue output.
 - `agent/prompts.py` contains prompt templates. The assessment prompt asks for one of the six abilities, a bounded improvisation score, and a short, dry, witty note. `agent/parsing.py` tolerates JSON fences, embedded JSON, and a few plain-text fallbacks.
 - `agent/factory.py` prefers OpenAI when `OPENAI_API_KEY` is set and falls back to Gemini when `GOOGLE_API_KEY` is set. If neither is present, the API returns `503`.
-- `OpenAIClient` uses the standard-library HTTP client, rejects redirects, requires HTTPS except for loopback HTTP endpoints, and defaults to a 120-second timeout and 4,000 max tokens; an empty completion is retried once, and the error names the provider's `finish_reason`.
+- `OpenAIClient` uses the standard-library HTTP client, rejects redirects, requires HTTPS except for loopback HTTP endpoints, and defaults to a 120-second timeout and 4,000 max tokens; an empty completion is retried once, and the error names the provider's `finish_reason`. GPT-OSS models are sent with `reasoning_effort: "low"`, because hidden reasoning at the default effort can spend most of the free tier's shared per-minute token window on a single short JSON reply.
 
 ### Persistence: `api/db/`
 
@@ -210,6 +210,7 @@ Screens whose layout never changes do not go through the matcher. Landing, setup
 - Action-resolution prompts include the same recent history, including each event's outcome and the player's own words (`Player action:`), so the next scene can pay off what the hero actually did.
 - Action-resolution prompts also include a bounded inventory (up to 20 items with truncated descriptions) plus rules for owned and unowned item references; an empty inventory is stated plainly.
 - Parse and schema failures get one repair call containing the validation problem, the invalid output, and the expected schema. Transport, provider, authentication, and configuration errors are not repaired. A failed repair returns `502` before any game state changes. Both the initial call and the repair attempt count against the rate limiter.
+- A transient provider rate limit (HTTP `429` that is not an exhausted quota) is retried up to twice after its `Retry-After` wait, capped at 30 seconds and skipped when the remaining generation budget cannot fit the wait plus another call. This lets a shared per-minute token window refill without surfacing a countdown lockout. Each retry counts against the rate limiter. Quota exhaustion and longer cooldowns still return `429` with `Retry-After`.
 
 ## Prompt and input safety
 

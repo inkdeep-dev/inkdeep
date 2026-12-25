@@ -69,6 +69,19 @@ class _NoRedirects(HTTPRedirectHandler):
         return None
 
 
+def _reasoning_effort(model: str) -> str | None:
+    """Keep reasoning models fast and inside low per-minute token windows.
+
+    GPT-OSS on Groq reasons at medium effort by default, which can spend more
+    tokens than the prompt and reply together. The structured replies here are
+    short, so low effort keeps latency and provider token usage down.
+    """
+
+    if "gpt-oss" in model.casefold():
+        return "low"
+    return None
+
+
 DEFAULT_RETRY_AFTER = 60
 
 
@@ -311,6 +324,9 @@ class OpenAIClient(ModelClient):
             "temperature": self.temperature if temperature is None else temperature,
             "max_tokens": self.max_tokens if max_tokens is None else max_tokens,
         }
+        reasoning_effort = _reasoning_effort(self.model)
+        if reasoning_effort is not None:
+            payload["reasoning_effort"] = reasoning_effort
         request = Request(
             f"{self.base_url}/chat/completions",
             data=json.dumps(payload).encode("utf-8"),

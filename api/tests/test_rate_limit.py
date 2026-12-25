@@ -761,7 +761,11 @@ def test_api_per_game_limit(client: TestClient) -> None:
     assert int(limited.headers["Retry-After"]) >= 1
 
 
-def test_api_provider_rate_limit_maps_to_429(client: TestClient) -> None:
+def test_api_provider_rate_limit_maps_to_429(
+    client: TestClient, monkeypatch
+) -> None:
+    monkeypatch.setattr("agent.dungeon_master.wait_for_retry", lambda _: True)
+
     class LimitedModel(FakeModel):
         def get_response(self, prompt: str) -> str:
             raise ModelRateLimitError(
@@ -789,6 +793,50 @@ def test_api_provider_rate_limit_maps_to_429(client: TestClient) -> None:
     assert response.headers["Retry-After"] == "17"
     assert response.headers["X-Rate-Limit-Scope"] == "provider"
     assert "rate limited" in response.json()["detail"]
+
+
+def test_api_absorbs_short_transient_provider_rate_limit(
+    client: TestClient, monkeypatch
+) -> None:
+    waits: list[float] = []
+    monkeypatch.setattr(
+        "agent.dungeon_master.wait_for_retry",
+        lambda seconds: waits.append(seconds) or True,
+    )
+
+    class FlakyModel(FakeModel):
+        failed = False
+
+        def get_response(self, prompt: str) -> str:
+            if not self.failed:
+                self.failed = True
+                raise ModelRateLimitError(
+                    "The shared demo key is temporarily rate limited. "
+                    "Try again shortly.",
+                    7,
+                )
+            return super().get_response(prompt)
+
+    service = GameService(
+        repository=InMemoryRepository(),
+        dungeon_master=DungeonMaster(FlakyModel()),
+        max_floors=2,
+        max_rerolls=1,
+    )
+    previous_override = app.dependency_overrides[get_game_service]
+    app.dependency_overrides[get_game_service] = lambda: service
+    try:
+        created = client.post("/api/games", json={"heroName": "Mira"}).json()
+        response = client.post(
+            f"/api/games/{created['uuid']}/select-character",
+            json={"index": 0, "optionSetId": created["characterOptionSetId"]},
+        )
+    finally:
+        app.dependency_overrides[get_game_service] = previous_override
+
+    assert response.status_code == 200
+    assert response.json()["currentFloor"] == 1
+    assert waits == [7]
 
 
 def test_api_provider_quota_reports_its_own_scope(client: TestClient) -> None:
