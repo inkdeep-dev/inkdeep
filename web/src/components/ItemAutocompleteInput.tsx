@@ -10,6 +10,7 @@ interface ItemAutocompleteInputProps {
   onSubmit: () => void;
   items: Item[];
   placeholder?: string;
+  ariaLabel?: string;
   disabled?: boolean;
   /** Input element classes for the current game mode. */
   className?: string;
@@ -44,6 +45,7 @@ export const ItemAutocompleteInput: React.FC<ItemAutocompleteInputProps> = ({
   onSubmit,
   items,
   placeholder,
+  ariaLabel = 'Describe your action',
   disabled = false,
   className = '',
   popupClassName = '',
@@ -136,6 +138,7 @@ export const ItemAutocompleteInput: React.FC<ItemAutocompleteInputProps> = ({
         ref={inputRef}
         type="text"
         role="combobox"
+        aria-label={ariaLabel}
         aria-expanded={isOpen}
         aria-controls={listId}
         aria-autocomplete="list"

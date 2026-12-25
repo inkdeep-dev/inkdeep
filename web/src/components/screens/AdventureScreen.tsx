@@ -922,6 +922,7 @@ export const AdventureScreen: React.FC = () => {
                         onChange={setTextInput}
                         onSubmit={handleTextSubmit}
                         items={inventory}
+                        ariaLabel={hasOptions ? 'Describe your own action' : 'What do you do?'}
                         placeholder={
                           hasOptions
                             ? 'Describe something else you want to try...'

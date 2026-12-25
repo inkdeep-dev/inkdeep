@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ArrowRight, Moon, Palette } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { useGame } from '../../contexts/GameContext';
 import { GameMode, GameOptions } from '../../types/game';
 import { StaticScreenBackground } from '../StaticScreenBackground';
@@ -70,9 +70,9 @@ export const SetupScreen: React.FC = () => {
           <p className={`text-[10px] font-medium uppercase tracking-[0.3em] ${classes.accent}`}>
             Setup
           </p>
-          <CardTitle className={`text-3xl font-medium leading-tight ${classes.display}`}>
+          <h1 className={`text-3xl font-medium leading-tight ${classes.display}`}>
             Prepare Your Journey
-          </CardTitle>
+          </h1>
           <p className={`text-sm leading-relaxed ${classes.muted}`}>
             Choose your adventure style and name your hero
           </p>

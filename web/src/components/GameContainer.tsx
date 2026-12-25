@@ -1,5 +1,5 @@
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useGame } from '../contexts/GameContext';
 import { LandingScreen } from './screens/LandingScreen';
 import { SetupScreen } from './screens/SetupScreen';
@@ -10,6 +10,14 @@ import { DefeatScreen } from './screens/DefeatScreen';
 
 export const GameContainer: React.FC = () => {
   const { currentScreen, gameMode } = useGame();
+  const mainRef = useRef<HTMLElement | null>(null);
+  const previousScreen = useRef(currentScreen);
+
+  useEffect(() => {
+    if (previousScreen.current === currentScreen) return;
+    previousScreen.current = currentScreen;
+    mainRef.current?.focus({ preventScroll: true });
+  }, [currentScreen]);
 
   const getModeClasses = () => {
     return gameMode === 'fantasy' 
@@ -37,8 +45,12 @@ export const GameContainer: React.FC = () => {
   };
 
   return (
-    <div className={`min-h-screen w-full transition-all duration-500 ${getModeClasses()}`}>
+    <main
+      ref={mainRef}
+      tabIndex={-1}
+      className={`min-h-screen w-full outline-none transition-all duration-500 motion-reduce:transition-none ${getModeClasses()}`}
+    >
       {renderScreen()}
-    </div>
+    </main>
   );
 };
