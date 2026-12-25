@@ -207,6 +207,7 @@ def test_event_prompt_carries_inventory_rules_and_coins() -> None:
     assert EVENT_INVENTORY_RULES in prompt
     assert "Rusted Key" in prompt
     assert "Coins: 7" in prompt
+    assert "neither in the description nor owned" in prompt
 
 
 def test_event_prompt_with_empty_inventory_says_carries_nothing() -> None:
