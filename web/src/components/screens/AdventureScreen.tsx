@@ -215,6 +215,22 @@ export const AdventureScreen: React.FC = () => {
   }
 
   const classes = gameTheme(gameMode);
+  const boundaryLabels = gameState.boundaries
+    ? {
+        tone:
+          gameState.boundaries.tone === 'family-friendly'
+            ? 'Family-friendly'
+            : gameState.boundaries.tone === 'dark'
+              ? 'Dark'
+              : 'Standard',
+        optOuts: gameState.boundaries.optOuts.map((optOut) =>
+          optOut === 'graphic-violence'
+            ? 'graphic violence'
+            : optOut
+        ),
+        custom: gameState.boundaries.custom,
+      }
+    : null;
   const outcomeVisible =
     resolutionKey === null ||
     (reveal.key === resolutionKey && reveal.step >= FINAL_REVEAL_STEP);
@@ -504,6 +520,17 @@ export const AdventureScreen: React.FC = () => {
             >
               {gameState.characterDescription}
             </p>
+            {boundaryLabels && (
+              <p
+                data-testid="content-boundaries"
+                className={`mt-2 break-words text-[11px] leading-relaxed ${classes.muted}`}
+              >
+                Tone: {boundaryLabels.tone}
+                {boundaryLabels.optOuts.length > 0 &&
+                  ` · Avoiding: ${boundaryLabels.optOuts.join(', ')}`}
+                {boundaryLabels.custom && ` · Note: ${boundaryLabels.custom}`}
+              </p>
+            )}
           </section>
           <HeroSheet
             stats={gameState.stats}

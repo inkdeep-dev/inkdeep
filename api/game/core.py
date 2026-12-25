@@ -15,6 +15,17 @@ from game.randomness import (
     scene_cues,
 )
 
+ContentTone = Literal["family-friendly", "standard", "dark"]
+ContentOptOut = Literal["graphic-violence", "horror", "romance"]
+
+CONTENT_TONES: tuple[ContentTone, ...] = ("family-friendly", "standard", "dark")
+CONTENT_OPT_OUTS: tuple[ContentOptOut, ...] = (
+    "graphic-violence",
+    "horror",
+    "romance",
+)
+MAX_BOUNDARY_TEXT_LENGTH = 200
+
 ItemKind = Literal["tool", "weapon", "scroll", "treasure"]
 
 ITEM_KINDS: tuple[ItemKind, ...] = ("tool", "weapon", "scroll", "treasure")
@@ -325,6 +336,24 @@ def clamp_damage(
 
 
 @dataclass
+class ContentBoundaries:
+    """Player content tone, opt-outs, and an optional untrusted note."""
+
+    tone: ContentTone = "standard"
+    opt_outs: list[ContentOptOut] = field(default_factory=list)
+    custom: str = ""
+
+    def __post_init__(self) -> None:
+        if self.tone not in CONTENT_TONES:
+            self.tone = "standard"
+        selected = set(self.opt_outs or [])
+        self.opt_outs = [opt for opt in CONTENT_OPT_OUTS if opt in selected]
+        self.custom = " ".join(str(self.custom or "").split())[
+            :MAX_BOUNDARY_TEXT_LENGTH
+        ]
+
+
+@dataclass
 class Scenario:
     """
     Class object holding basic scenario information.
@@ -605,6 +634,7 @@ class Game:
     mode: str = "fantasy"
     player: Player = field(default_factory=lambda: Player(player_name="Hero"))
     scenario: Scenario | None = None
+    boundaries: ContentBoundaries = field(default_factory=ContentBoundaries)
     max_rerolls: int = 3
     max_floors: int = 15
     current_rerolls: int = 0
