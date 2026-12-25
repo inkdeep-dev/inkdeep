@@ -35,6 +35,23 @@ function plainText(value) {
   return value.replace(/\s+/g, " ").trim();
 }
 
+function stripHtmlComments(value) {
+  let result = "";
+  let index = 0;
+  while (index < value.length) {
+    const start = value.indexOf("<!--", index);
+    if (start === -1) {
+      result += value.slice(index);
+      break;
+    }
+    result += value.slice(index, start);
+    const end = value.indexOf("-->", start + 4);
+    if (end === -1) break;
+    index = end + 3;
+  }
+  return result;
+}
+
 export function parseReleaseNotes(body) {
   let source = typeof body === "string" ? body : "";
   let highlights = null;
@@ -45,7 +62,7 @@ export function parseReleaseNotes(body) {
   }
 
   const groups = new Map();
-  for (const rawLine of source.replace(/<!--[\s\S]*?-->/g, "").split(/\r?\n/)) {
+  for (const rawLine of stripHtmlComments(source).split(/\r?\n/)) {
     const match = rawLine.match(BULLET_RE);
     if (!match) continue;
     const line = match[1].trim();
