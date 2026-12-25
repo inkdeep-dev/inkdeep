@@ -80,6 +80,10 @@ while the repository is private and Pages is unavailable.
 
 `release.yml` also passes the release tag to the Pages build as `VITE_APP_VERSION`, so the landing
 screen links that tag to its release notes. A manual `Pages` run has no tag and hides the line.
+Before building, the workflow runs `pnpm --dir web fetch:releases` to snapshot published `v0.*`
+releases from GitHub into `web/src/generated/releases.json` for the landing release chronicle. The
+token stays in CI; if the fetch fails the script writes an empty list and the build still deploys
+without the chronicle. Local builds without the script use the committed empty list.
 
 The project site lives under `/inkdeep/`, so the build sets a non-root `base`. `BrowserRouter`
 uses `import.meta.env.BASE_URL` as its `basename`; without it, `/inkdeep/` falls through to the

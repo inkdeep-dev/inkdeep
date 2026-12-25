@@ -6,9 +6,11 @@ import { StaticScreenBackground } from '../StaticScreenBackground';
 import { RepoLink } from '../RepoLink';
 import { ByokPanel, type ProviderMode } from '../ByokPanel';
 import { DemoVigil } from '../DemoVigil';
+import { ReleaseScroll, type ReleaseEntry } from '../ReleaseScroll';
 import { useSharedBudget } from '../../hooks/useSharedBudget';
 import { resolveRepoUrl } from '../../utils/repoUrl';
 import { gameTheme } from '../../theme/gameTheme';
+import releaseData from '../../generated/releases.json';
 
 /**
  * The title screen is the brand's front door, so it keeps the dark editorial
@@ -48,6 +50,7 @@ export const LandingScreen: React.FC = () => {
   const releaseUrl = appVersion && repoUrl
     ? `${repoUrl}/releases/tag/${encodeURIComponent(appVersion)}`
     : null;
+  const chronicle = releaseData as ReleaseEntry[];
 
   return (
     <div
@@ -123,21 +126,24 @@ export const LandingScreen: React.FC = () => {
           {appVersion && (
             // The tag keeps its exact case (`v0.4.1`); uppercasing the line
             // would display `V0.4.1` and stop matching the release.
-            <p className={`text-[11px] tracking-[0.18em] ${classes.muted}`}>
-              {releaseUrl ? (
-                <a
-                  href={releaseUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`Release ${appVersion}`}
-                  className={`rounded-sm ${classes.link}`}
-                >
-                  {appVersion}
-                </a>
-              ) : (
-                appVersion
-              )}
-            </p>
+            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+              <p className={`text-[11px] tracking-[0.18em] ${classes.muted}`}>
+                {releaseUrl ? (
+                  <a
+                    href={releaseUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Release ${appVersion}`}
+                    className={`rounded-sm ${classes.link}`}
+                  >
+                    {appVersion}
+                  </a>
+                ) : (
+                  appVersion
+                )}
+              </p>
+              <ReleaseScroll releases={chronicle} theme={classes} />
+            </div>
           )}
         </footer>
       </div>

@@ -12,7 +12,8 @@
     "test:watch": "vitest",
     "preview": "vite preview",
     "test:e2e": "playwright test",
-    "test:e2e:headed": "playwright test --headed"
+    "test:e2e:headed": "playwright test --headed",
+    "fetch:releases": "node scripts/fetch-releases.mjs"
   },
   "dependencies": {
     "@radix-ui/react-alert-dialog": "^1.2.4",

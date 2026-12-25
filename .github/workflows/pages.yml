@@ -60,11 +60,13 @@ jobs:
           VITE_BASE_PATH: ${{ vars.VITE_BASE_PATH || '/' }}
           VITE_REPO_URL: ${{ vars.VITE_REPO_URL || 'https://github.com/inkdeep-dev/inkdeep' }}
           VITE_APP_VERSION: ${{ inputs.version }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           if [ -z "$VITE_API_URL" ]; then
             echo "::error::Set the VITE_API_URL repository variable to the deployed API origin."
             exit 1
           fi
+          pnpm --dir web fetch:releases
           pnpm --dir web build
           # Pages serves 404.html for unknown paths; without it GitHub shows a
           # plain 404 instead of the app's NotFound screen.
