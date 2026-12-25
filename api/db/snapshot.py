@@ -6,6 +6,7 @@ from game.core import (
     MAX_RIDDLE_ANSWER_LENGTH,
     MIN_IMPROVISATION,
     Character,
+    ContentBoundaries,
     Event,
     Game,
     Item,
@@ -296,6 +297,11 @@ def game_to_dict(game: Game) -> dict[str, Any]:
             "scenario": (
                 _scenario_to_dict(game.scenario) if game.scenario is not None else None
             ),
+            "boundaries": {
+                "tone": game.boundaries.tone,
+                "opt_outs": list(game.boundaries.opt_outs),
+                "custom": game.boundaries.custom,
+            },
             "max_rerolls": game.max_rerolls,
             "max_floors": game.max_floors,
             # Marks that ``current_rerolls`` is adventure spend. Snapshots
@@ -334,6 +340,16 @@ def game_from_dict(payload: dict[str, Any]) -> Game:
 
     data = payload["game"]
     scenario_data = data.get("scenario")
+    boundary_data = data.get("boundaries")
+    boundaries = (
+        ContentBoundaries(
+            tone=boundary_data.get("tone", "standard"),
+            opt_outs=boundary_data.get("opt_outs", []),
+            custom=boundary_data.get("custom", ""),
+        )
+        if isinstance(boundary_data, dict)
+        else ContentBoundaries()
+    )
     current_event_data = data.get("current_event")
     # Legacy snapshots may have spent the budget rerolling heroes, which no
     # longer exists. Load them with a full adventure budget; new snapshots mark
@@ -348,6 +364,7 @@ def game_from_dict(payload: dict[str, Any]) -> Game:
         scenario=(
             _scenario_from_dict(scenario_data) if scenario_data is not None else None
         ),
+        boundaries=boundaries,
         max_rerolls=int(data.get("max_rerolls", 3)),
         max_floors=int(data.get("max_floors", 15)),
         current_rerolls=current_rerolls,
