@@ -163,17 +163,6 @@ def get_game(
 
 
 @router.post(
-    "/games/{game_id}/reroll-scenarios",
-    response_model=GameStateResponse,
-)
-def reroll_scenarios(
-    game_id: UUID,
-    service: GameService = Depends(get_game_service),
-) -> GameStateResponse:
-    return _respond(service, lambda: service.reroll_scenarios(game_id))
-
-
-@router.post(
     "/games/{game_id}/reroll-characters",
     response_model=GameStateResponse,
 )
@@ -195,21 +184,6 @@ def reroll_check(
     service: GameService = Depends(get_game_service),
 ) -> GameStateResponse:
     return _respond(service, lambda: service.reroll_check(game_id))
-
-
-@router.post(
-    "/games/{game_id}/select-scenario",
-    response_model=GameStateResponse,
-)
-def select_scenario(
-    game_id: UUID,
-    request: SelectIndexRequest,
-    service: GameService = Depends(get_game_service),
-) -> GameStateResponse:
-    return _respond(
-        service,
-        lambda: service.select_scenario(game_id, request.index, request.option_set_id),
-    )
 
 
 @router.post(

@@ -139,9 +139,7 @@ export interface GameState {
   currentRerolls: number;
   /** True when the server will accept a reroll of the failed check. */
   canReroll: boolean;
-  scenarioOptionSetId: string;
   characterOptionSetId: string;
-  scenarios?: string[];
   characters?: string[];
   /** Ability scores per hero option, index-aligned with `characters`. */
   characterStats?: Stats[];

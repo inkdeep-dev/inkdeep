@@ -307,26 +307,22 @@ def test_nested_duplicate_verdict_does_not_override_top_level():
 
 
 def test_snapshot_pairs_option_ids_with_captured_descriptions(game_service):
-    from game.core import Character, Scenario
+    from game.core import Character
     from game.service import _option_set_id
 
     game = game_service.create_game("fantasy", "Mira")
     game.character_options = [Character(character_description="Original hero")]
-    scenarios, characters = game.scenario_options, game.character_options
-    expected_scenarios = _option_set_id(scenarios)
+    characters = game.character_options
     expected_characters = _option_set_id(characters)
 
     def replace_lists(options):
         # Deterministically interleave replacement between hashing and rendering.
-        game.scenario_options = [Scenario(scenario_description="Replacement scenario")]
         game.character_options = [Character(character_description="Replacement hero")]
         return _option_set_id(options)
 
     with patch("game.service._option_set_id", side_effect=replace_lists):
         snapshot = game_service.snapshot(game)
-    assert snapshot["scenarioOptionSetId"] == expected_scenarios
     assert snapshot["characterOptionSetId"] == expected_characters
-    assert snapshot["scenarios"] == [option.scenario_description for option in scenarios]
     assert snapshot["characters"] == [option.character_description for option in characters]
 
 

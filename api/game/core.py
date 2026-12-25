@@ -610,7 +610,6 @@ class Game:
     current_rerolls: int = 0
     current_floor: int = 1
     turn_count: int = 0
-    scenario_options: list[Scenario] = field(default_factory=list)
     character_options: list[Character] = field(default_factory=list)
     current_event: Event | None = None
     event_history: list[Event] = field(default_factory=list)

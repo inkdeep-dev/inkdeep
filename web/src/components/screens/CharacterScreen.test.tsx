@@ -28,7 +28,6 @@ const gameState = (overrides: Partial<GameState> = {}): GameState => ({
   items: [],
   maxRerolls: 3,
   currentRerolls: 3,
-  scenarioOptionSetId: "scenarios",
   characterOptionSetId: "characters",
   characters: ["A patient archivist.", "A retired duelist."],
   characterStats: [statsFor(8, 15), statsFor(16, 8)],

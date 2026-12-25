@@ -103,7 +103,7 @@ create game
 State rules enforced by `GameService`:
 
 - A game starts in the fixed dungeon premise with no hero chosen, floor 1, and an adventure reroll budget (default 3). Creating the game calls no model.
-- Hero rerolls are retired: `/reroll-characters` always returns `409` for one release. The retired scenario reroll and select routes behave the same way.
+- Hero rerolls are retired: `/reroll-characters` always returns `409` for one release.
 - Selecting a character generates the first encounter, clears character options, and starts the hero at full health. The full reroll budget belongs to the adventure.
 - A choice requires an active, unresolved encounter. Resolving it updates the current event and appends it to history. A fatal outcome ends the run. A choice may set `useFlourish` to spend one held charge; with none held the request returns `409`.
 - A failed check keeps a pending-check record so `reroll-check` can restore the state before the attempt, reroll the same d20 with the next deterministic attempt seed, and resolve the same action again through the model. The second result stands: there is no advantage and no keep-best. One reroll is allowed per check, and it spends one point of the budget. The web HUD keeps the remaining budget visible for the whole run, and the reroll action sits beside the failed roll.
@@ -111,7 +111,7 @@ State rules enforced by `GameService`:
 - `next-floor` requires a resolved encounter. At the final floor it generates the epilogue, marks the game complete, and clears the active event.
 - A completed game rejects further choices and floor advances. A defeated game rejects choices, floor advances, and purchases.
 
-Option-set IDs are SHA-256 hashes of the option identities. The frontend sends the ID it rendered with a selection; a mismatch returns `409` so a stale tab cannot select from an outdated list.
+Option-set IDs are SHA-256 hashes of the option identities. The frontend sends the ID it rendered with a selection; a mismatch returns `409` so a stale tab cannot select from an outdated list. The scenario selection routes and `scenarios`/`scenarioOptionSetId` fields were deprecated in v0.4 after the fixed dungeon replaced the picker and removed in v0.5. `scenarioDescription` remains the run's fixed premise/label.
 
 ## API contract
 
@@ -121,9 +121,7 @@ All game endpoints return the same `GameStateResponse` shape.
 | --- | --- | --- | --- |
 | `POST` | `/api/games` | `{ "mode": "fantasy"\|"fun", "heroName": "..." }` | Create a game at the fixed dungeon premise with three hero options; returns `201` |
 | `GET` | `/api/games/{uuid}` | — | Fetch current state |
-| `POST` | `/api/games/{uuid}/reroll-scenarios` | — | Retired; always returns `409` |
 | `POST` | `/api/games/{uuid}/reroll-characters` | — | Retired; always returns `409` (removed after one release) |
-| `POST` | `/api/games/{uuid}/select-scenario` | `{ "index": 0, "optionSetId": "..." }` | Retired; always returns `409` |
 | `POST` | `/api/games/{uuid}/select-character` | `{ "index": 0, "optionSetId": "..." }` | Select a hero and start floor 1 |
 | `POST` | `/api/games/{uuid}/choice` | `{ "choice": "...", "useFlourish": false }` | Resolve the active encounter; `useFlourish` spends one held charge for 2d20 keep-best |
 | `POST` | `/api/games/{uuid}/reroll-check` | — | Reroll the failed check; `409` when no reroll is offered or the budget is spent |
@@ -140,7 +138,7 @@ Important response fields:
 
 - `uuid`, `mode`, `heroName`, `currentFloor`, `maxFloors`, `maxRerolls`, `currentRerolls`, `canReroll`. `currentRerolls` counts adventure spend, and `canReroll` is the server's answer to whether `reroll-check` would succeed.
 - `scenarioDescription`, `characterDescription`.
-- `scenarios`, `scenarioOptionSetId`, `characters`, `characterOptionSetId`. `scenarios` is always empty and `scenarioOptionSetId` is a stable hash of that empty list, because the premise is fixed; the fields stay in the contract for older clients. `characterStats` holds the ability scores for each hero option, aligned by index with `characters`, so the choice can be compared before selecting.
+- `characters`, `characterOptionSetId`. `characterStats` holds the ability scores for each hero option, aligned by index with `characters`, so the choice can be compared before selecting.
 - `stats` — the selected hero's ability scores (`strength`, `dexterity`, `constitution`, `intelligence`, `wisdom`, `charisma`); `null` before a hero is chosen.
 - `adventureText`, `encounterType`, `options`, `optionStats`, `encounterResolved`. `options` stays a list of strings; `optionStats` is aligned by index and uses `null` for untagged options or free-text events.
 - `eventRarity`, `difficulty`, `lastRoll`, `rerolledFrom` — the server draws the encounter rarity (common, uncommon, rare, epic, legendary); rarer encounters raise the difficulty class by 0–4, and deeper floors add a further `+1` every three floors up to `+4`. The dice roll against that value. `lastRoll` carries `die`, `modifier`, `total`, `dc`, `success`, and `critical`, plus the receipt fields `stat`, `improvisation`, `rolls`, `flourish`, and `note`. `modifier` always includes the ability and improvisation parts, and `total` is always `die + modifier`; `rolls` holds both dice when a Flourish granted advantage, and `stat`/`note` may be `null`/empty when nothing was assessed. `lastRoll` is `null` before a choice, after the adventure ends, and when a correct riddle answer succeeded without a roll. After a check reroll, `rerolledFrom` holds the discarded roll with the same shape, so the UI can show both dice; it is `null` otherwise. The hidden riddle answer is never exposed in the API response.

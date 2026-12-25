@@ -70,7 +70,7 @@ pnpm test:e2e
 
 ## API contract
 
-Keep `src/types/game.ts` aligned with `../api/api/schemas.py` and `../docs/architecture.md`. In particular, do not rename camelCase fields or drop `scenarioOptionSetId` / `characterOptionSetId`; stale selections are rejected with `409`.
+Keep `src/types/game.ts` aligned with `../api/api/schemas.py` and `../docs/architecture.md`. In particular, do not rename camelCase fields or drop `characterOptionSetId`; stale selections are rejected with `409`.
 
 ## Notes
 

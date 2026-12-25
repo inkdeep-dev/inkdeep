@@ -40,8 +40,8 @@ function provider(initial, api, rateLimitedUntil = undefined) {
 }
 
 const initial = {
-  uuid: 'game-1', scenarios: ['old scenario'], characters: ['old character'],
-  scenarioOptionSetId: 'scenarios-1', characterOptionSetId: 'characters-1',
+  uuid: 'game-1', characters: ['old character'],
+  characterOptionSetId: 'characters-1',
   currentRerolls: 0, maxRerolls: 3,
 };
 

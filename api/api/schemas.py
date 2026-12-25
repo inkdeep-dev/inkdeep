@@ -177,9 +177,7 @@ class GameStateResponse(ApiModel):
     # Server-authoritative: true only while a first failed check has budget left
     # and the second result has not been taken yet.
     can_reroll: bool = False
-    scenario_option_set_id: str
     character_option_set_id: str
-    scenarios: list[str] = Field(default_factory=list)
     characters: list[str] = Field(default_factory=list)
     character_stats: list[dict[StatName, int]] = Field(default_factory=list)
     stats: dict[StatName, int] | None = None

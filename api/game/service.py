@@ -87,11 +87,8 @@ class ItemNotFound(GameServiceError):
     pass
 
 
-def _option_set_id(options: list[Scenario] | list[Character]) -> str:
-    identities = [
-        str(option.scenario_id if isinstance(option, Scenario) else option.character_id)
-        for option in options
-    ]
+def _option_set_id(options: list[Character]) -> str:
+    identities = [str(option.character_id) for option in options]
     return hashlib.sha256(json.dumps(identities).encode()).hexdigest()
 
 
@@ -338,21 +335,6 @@ class GameService:
         game = self._find(game_id)
         with game.mutation_lock:
             return game
-
-    @_serialize_mutation
-    def reroll_scenarios(self, game_id: UUID) -> Game:
-        # The premise is the same dungeon for every run now, so there is nothing
-        # to reroll. The route stays for older clients and answers 409.
-        self._find(game_id)
-        raise GameStateError("The dungeon is fixed; there are no scenarios to reroll")
-
-    @_serialize_mutation
-    def select_scenario(self, game_id: UUID, index: int, option_set_id: str) -> Game:
-        # Kept only so a stale client gets a clear conflict instead of a 404.
-        self._find(game_id)
-        raise GameStateError(
-            "The dungeon is fixed; choose a hero instead of a scenario"
-        )
 
     @_serialize_mutation
     def reroll_characters(self, game_id: UUID) -> Game:
@@ -774,7 +756,6 @@ class GameService:
     @staticmethod
     def snapshot(game: Game) -> dict:
         with game.mutation_lock:
-            scenario_options = game.scenario_options
             character_options = game.character_options
             event = game.current_event
             is_complete = game.is_game_complete
@@ -811,12 +792,7 @@ class GameService:
                 "maxRerolls": game.max_rerolls,
                 "currentRerolls": game.current_rerolls,
                 "canReroll": can_reroll,
-                "scenarioOptionSetId": _option_set_id(scenario_options),
                 "characterOptionSetId": _option_set_id(character_options),
-                "scenarios": [
-                    scenario.scenario_description or ""
-                    for scenario in scenario_options
-                ],
                 "characters": [
                     character.character_description or ""
                     for character in character_options
