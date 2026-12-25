@@ -221,6 +221,23 @@ def test_resolution_unearned_loot_is_repaired() -> None:
     assert "no reward" in model.calls[1]
 
 
+def test_resolution_coin_claim_is_repaired_even_with_an_item_reward() -> None:
+    model = ScriptedModel(
+        json.dumps(
+            {
+                "success": True,
+                "outcome": "Inside you find a small sack of gold coins.",
+            }
+        ),
+        json.dumps({"success": True, "outcome": "The door opens."}),
+    )
+    event = _resolve(model, reward=Item(name="Golden Crown"))
+
+    assert event.event_outcome == "The door opens."
+    assert len(model.calls) == 2
+    assert "coins are not an encounter reward" in model.calls[1]
+
+
 def test_resolution_damage_number_is_repaired() -> None:
     model = ScriptedModel(
         json.dumps({"success": True, "outcome": "The door opens. You take 1 damage."}),

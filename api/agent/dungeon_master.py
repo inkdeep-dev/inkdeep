@@ -257,6 +257,8 @@ def _unearned_loot_problem(outcome: str, event: Event, success: bool) -> str | N
         )
     allowed = set(_WORD_RE.findall(event.reward.name.casefold()))
     for claimed in claims:
+        if claimed in {"coin", "coins", "gold"}:
+            return "coins are not an encounter reward; do not say the hero acquires coins"
         stem = claimed.rstrip("s")
         if claimed in allowed or stem in allowed or any(
             len(word) >= 3 and (word.startswith(stem) or stem.startswith(word))
