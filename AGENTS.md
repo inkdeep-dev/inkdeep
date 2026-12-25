@@ -73,11 +73,19 @@ The web app runs at `http://localhost:8080` and proxies `/api` to `http://127.0.
 - Tests must not call real model providers.
 - Do not commit, push, or open a pull request unless the user asks.
 
+## Prompt design
+
+- Prompts exist to enable a fun, creative, surprising, non-repetitive story first. Keep that goal ahead of mechanical compliance.
+- Solve prompt issues with the smallest lever. Prefer tighter existing wording, scene cues, deterministic normalization or fallback, and tests over appending more rules, banned-word lists, or formatting micro-rules.
+- When a prompt rule is genuinely needed, replace or consolidate existing text instead of growing the prompt. Do not add long restriction lists unless a measured failure cannot be fixed elsewhere.
+- Reserve strict validation for safety, state integrity, and structural contracts. Stylistic preferences should not trigger extra repair calls or hard-fail a run.
+- Validate prompt changes with unit tests and, when practical, a short live run against a model comparable to the live demo.
+
 ## Commit policy
 
-Human-authored commits use Tim Adams as author.
+Human-authored commits use the repository owner's configured Git identity as author and committer.
 
-AI-generated commits use the dedicated machine account as author, Tim Adams as committer, and both accountability trailers. Run the identity checks first:
+AI-generated commits use the dedicated machine account as author and the repository owner's configured Git identity as committer, with both accountability trailers. Run the identity checks first:
 
 ```bash
 git var GIT_AUTHOR_IDENT
@@ -89,17 +97,17 @@ Then commit with explicit environment variables:
 ```bash
 GIT_AUTHOR_NAME="inkdeep-agent" \
 GIT_AUTHOR_EMAIL="356970495+inkdeep-agent@users.noreply.github.com" \
-GIT_COMMITTER_NAME="Tim Adams" \
-GIT_COMMITTER_EMAIL="tim-adams@gmx.net" \
+GIT_COMMITTER_NAME="$(git config user.name)" \
+GIT_COMMITTER_EMAIL="$(git config user.email)" \
 git commit \
   -m "type(scope): subject" \
   -m "Assisted-by: opencode" \
-  -m "Signed-off-by: Tim Adams <tim-adams@gmx.net>"
+  -m "Signed-off-by: $(git config user.name) <$(git config user.email)>"
 ```
 
 Use Conventional Commits: `feat`, `fix`, `docs`, `chore`, `test`, `refactor`, `build`, `ci`, `style`, `perf`, `revert`, or `deps`. Keep the subject lowercase, imperative, and under about 72 characters.
 
-GitHub-created squash or rebase merge commits use GitHub as the committer. Do not rewrite merged history to force Tim into that field; the local commit rule applies to commits created in this checkout.
+GitHub-created squash or rebase merge commits use GitHub as the committer. Do not rewrite merged history to change its committer; the local commit rule applies to commits created in this checkout.
 
 ## GitHub
 

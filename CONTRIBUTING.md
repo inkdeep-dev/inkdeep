@@ -35,10 +35,10 @@ Allowed types: `feat`, `fix`, `docs`, `chore`, `test`, `refactor`, `build`, `ci`
 
 This repository distinguishes human-authored and AI-generated commits:
 
-- Human-authored commits use Tim Adams as author and committer.
-- AI-generated commits use the project machine account as author, Tim Adams as committer, and the accountability trailers.
+- Human-authored commits use the repository owner's configured Git identity as author and committer.
+- AI-generated commits use the project machine account as author and the repository owner's configured Git identity as committer, with the accountability trailers.
 
-See the exact command and identities in `AGENTS.md`. Do not invent a generic bot identity. Never rewrite already-merged commits to change their committer.
+See the exact command in `AGENTS.md`. Do not invent a generic bot identity. Never rewrite already-merged commits to change their committer.
 
 Only commit, push, or open a pull request when the work is ready and you have permission to do so.
 

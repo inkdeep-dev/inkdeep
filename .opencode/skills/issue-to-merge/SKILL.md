@@ -85,12 +85,12 @@ git add -A
 git status
 GIT_AUTHOR_NAME="inkdeep-agent" \
 GIT_AUTHOR_EMAIL="356970495+inkdeep-agent@users.noreply.github.com" \
-GIT_COMMITTER_NAME="Tim Adams" \
-GIT_COMMITTER_EMAIL="tim-adams@gmx.net" \
+GIT_COMMITTER_NAME="$(git config user.name)" \
+GIT_COMMITTER_EMAIL="$(git config user.email)" \
 git commit \
   -m "<type>(<scope>): <subject>" \
   -m "Assisted-by: opencode" \
-  -m "Signed-off-by: Tim Adams <tim-adams@gmx.net>"
+  -m "Signed-off-by: $(git config user.name) <$(git config user.email)>"
 ```
 
 Subject lowercase, imperative, under about 72 characters. Several focused commits are fine; no caches, generated files, or secrets.
