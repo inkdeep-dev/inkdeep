@@ -173,7 +173,7 @@ export const ByokPanel: React.FC<ByokPanelProps> = ({
           type="button"
           aria-pressed={mode === 'free'}
           onClick={selectFree}
-          className={`flex flex-col items-start gap-1 rounded-sm border bg-transparent px-3 py-2 text-left transition-[background-color,border-color,color] duration-200 motion-reduce:transition-none ${
+          className={`flex min-w-0 flex-col items-start gap-1 whitespace-normal rounded-sm border bg-transparent px-3 py-2 text-left transition-[background-color,border-color,color] duration-200 motion-reduce:transition-none ${
             mode === 'free' ? theme.selected : theme.secondary
           }`}
         >
@@ -194,7 +194,7 @@ export const ByokPanel: React.FC<ByokPanelProps> = ({
           type="button"
           aria-pressed={mode === 'own'}
           onClick={selectOwn}
-          className={`flex flex-col items-start gap-1 rounded-sm border bg-transparent px-3 py-2 text-left transition-[background-color,border-color,color] duration-200 motion-reduce:transition-none ${
+          className={`flex min-w-0 flex-col items-start gap-1 whitespace-normal rounded-sm border bg-transparent px-3 py-2 text-left transition-[background-color,border-color,color] duration-200 motion-reduce:transition-none ${
             mode === 'own' ? theme.selected : theme.secondary
           }`}
         >

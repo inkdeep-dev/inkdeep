@@ -26,7 +26,12 @@ export const LoadingScreen: React.FC = () => {
     >
       <StaticScreenBackground screen="loading" mode={gameMode} />
       <div aria-hidden="true" className={`pointer-events-none fixed inset-0 z-0 ${classes.scrim}`} />
-      <div className={`relative z-10 space-y-8 px-6 text-center motion-reduce:animate-none animate-fade-in ${classes.text}`}>
+      <div
+        role="status"
+        aria-live="polite"
+        aria-busy="true"
+        className={`relative z-10 space-y-8 px-6 text-center motion-reduce:animate-none animate-fade-in ${classes.text}`}
+      >
         {/* A slow gold ring instead of a spinning glyph: motion that suggests
             progress without the arcade energy of the old spinner. */}
         <div
@@ -35,9 +40,9 @@ export const LoadingScreen: React.FC = () => {
         />
 
         <div className="space-y-3">
-          <h2 className={`text-3xl font-medium tracking-tight md:text-4xl ${classes.display}`}>
+          <h1 className={`text-3xl font-medium tracking-tight md:text-4xl ${classes.display}`}>
             {gameMode === 'fantasy' ? 'Weaving Your Destiny' : 'Mixing Magic & Fun'}
-          </h2>
+          </h1>
           <p className={`mx-auto max-w-md text-sm leading-relaxed md:text-base ${classes.muted} loading-dots`}>
             {gameMode === 'fantasy'
               ? 'The arcane forces are aligning your adventure'

@@ -229,6 +229,18 @@ describe("ShopDrawer", () => {
     expect(screen.getByTestId("shop-trigger")).toHaveFocus();
   });
 
+  it("keeps Tab focus inside the open drawer", () => {
+    renderDrawer();
+    const drawer = screen.getByRole("dialog");
+    const close = screen.getByRole("button", { name: "Close shop" });
+    close.focus();
+
+    fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
+
+    expect(drawer.contains(document.activeElement)).toBe(true);
+    expect(close).not.toHaveFocus();
+  });
+
   it("explains an empty catalog", () => {
     renderDrawer({ items: [] });
 

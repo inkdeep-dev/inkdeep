@@ -400,6 +400,23 @@ The Playwright config starts every process the suite needs. Stop local servers o
 
 When the CI job fails, download the `playwright-results` artifact for the traces and screenshots of the failed attempts.
 
+### Accessibility checks
+
+`web/e2e/accessibility.spec.ts` runs automatically with the Playwright suite. It walks the core flow with
+the keyboard alone, checks that every enabled control has an accessible name on landing, setup, hero
+selection, and adventure, verifies reduced-motion durations, and checks 320 px / 200%-zoom-equivalent
+layouts for horizontal overflow.
+
+Manual spot check when changing shared controls or layout:
+
+- Tab through landing, setup, hero selection, adventure, shop, rules, and defeat; every control has a
+  visible focus ring and a readable name, and modals/drawers trap focus and return it on close.
+- Complete one floor with Enter/Space only.
+- Enable reduced motion and confirm dice, cards, resource pulses, and transitions do not animate.
+- Check success, failure, health, rarity, and coin states with colour ignored; text or labels carry the
+  meaning.
+- At 320 px and 200% zoom, no screen scrolls horizontally and the primary action stays reachable.
+
 CI also builds the Compose stack with `docker compose up --build --wait` and creates a game through the web proxy.
 
 Run all checks before committing. `build` performs the Vite production build.
