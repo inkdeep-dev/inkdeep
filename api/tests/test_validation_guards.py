@@ -173,6 +173,47 @@ def test_event_option_for_unowned_crossbow_is_repaired() -> None:
     assert "option references crossbow" in model.calls[1]
 
 
+def test_place_name_and_type_repetition_are_repaired() -> None:
+    scenario, character = _actors()
+    previous = Event()
+    previous.event_description = "Inside the Echoing Grotto, water drips from the roof."
+    history = [previous]
+    bad = _event_payload(
+        description="Inside the Silent Grotto, a bell rings once.",
+    )
+    good = _event_payload(
+        description="Inside the Cobalt Library, a bell rings once.",
+    )
+    model = ScriptedModel(bad, good)
+    event = DungeonMaster(model).create_event(scenario, character, history=history)
+
+    assert event.event_description == "Inside the Cobalt Library, a bell rings once."
+    assert "place type repeats" in model.calls[1]
+
+
+def test_recent_riddles_and_places_are_carried_across_runs() -> None:
+    scenario, character = _actors()
+    first = _event_payload(
+        description=(
+            'Inside the Echoing Grotto, a tablet asks: "I show your face but keep '
+            'no memory. What am I?"'
+        ),
+        answer="mirror",
+    )
+    second = _event_payload(description="A quiet amber corridor waits ahead.")
+    first_model = ScriptedModel(first)
+    second_model = ScriptedModel(second)
+
+    DungeonMaster(first_model).create_event(scenario, character)
+    DungeonMaster(second_model).create_event(scenario, character)
+
+    prompt = second_model.calls[0]
+    assert "Recent across runs:" in prompt
+    assert "Echoing Grotto" in prompt
+    assert "mirror" in prompt
+    assert "I show your face" in prompt
+
+
 def test_reward_offer_is_capped_after_floor_one() -> None:
     from game.randomness import derive_seed
 

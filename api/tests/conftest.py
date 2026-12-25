@@ -1,6 +1,6 @@
 import pytest
 
-from agent.dungeon_master import DungeonMaster
+from agent.dungeon_master import DungeonMaster, reset_recent_content
 from agent.fake import FakeModel
 from agent.provider_quota import reset_provider_quota
 from api.main import app
@@ -14,6 +14,13 @@ def clear_provider_quota():
     reset_provider_quota()
     yield
     reset_provider_quota()
+
+
+@pytest.fixture(autouse=True)
+def clear_recent_content():
+    reset_recent_content()
+    yield
+    reset_recent_content()
 
 
 @pytest.fixture(autouse=True)
