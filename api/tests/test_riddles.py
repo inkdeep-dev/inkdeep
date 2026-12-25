@@ -154,6 +154,7 @@ def test_riddle_rules_restrict_riddles_to_riddle_cues() -> None:
     assert "quoted question ending with a question mark" in RIDDLE_ANSWER_RULES
     assert "clever and original" in RIDDLE_ANSWER_RULES
     assert "never ask the player to guess" in RIDDLE_ANSWER_RULES
+    assert "speak-without-a-mouth echo riddle" in RIDDLE_ANSWER_RULES
     assert "accept it even if the expected answer differs" in RIDDLE_ASSESSMENT_RULES
 
 

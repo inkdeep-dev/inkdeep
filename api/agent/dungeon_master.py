@@ -16,6 +16,7 @@ from agent.clients import (
 )
 from agent.parsing import (
     ParsedAssessment,
+    ParsedEvent,
     ParsedReward,
     parse_action_assessment,
     parse_event,
@@ -107,6 +108,20 @@ _PLACE_NAME_RE = re.compile(
     r"\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\s+"
     r"(Grotto|Library|Hall|Chamber|Breakroom|Arcade|Vault|Tunnel|Corridor|"
     r"Cavern|Cellar|Gallery|Sanctum|Shrine|Tower|Keep|Bastion|Crypt|Wing|Quarter)\b"
+)
+_FALLBACK_RIDDLES: tuple[tuple[str, str], ...] = (
+    (
+        'A slate tablet stands beside a narrow door, its frame warm to the touch. '
+        'The tablet reads: "Feed me and I grow, pour water on me and I die. What '
+        'am I?" A small iron striker hangs on a chain below the tablet.',
+        "fire",
+    ),
+    (
+        'A brass dial waits under a glass dome on a basalt pillar. Scratched into '
+        'the base is the question: "The more of me you take, the more you leave '
+        'behind. What am I?" A small brass pin lies beside the dial.',
+        "footsteps",
+    ),
 )
 _OPTION_EQUIPMENT_RE = re.compile(
     r"\b(?:warhammer|hammer|axe|sword|longsword|shortsword|greatsword|dagger|"
@@ -814,6 +829,30 @@ class DungeonMaster:
                     "quotes ending with a question mark and an answer"
                 )
             raise ValueError(f"Invalid encounter: {problem}")
+        if skip_quality_checks and _CLASSIC_RIDDLE_RE.search(
+            payload.description or ""
+        ):
+            # A small model can repeat the classic riddle through the repair
+            # call; use a fresh fallback rather than showing the stock riddle.
+            used_answers = {
+                (event.riddle_answer or "").strip().casefold()
+                for event in history or []
+            }
+            choices = [
+                (description, answer)
+                for description, answer in _FALLBACK_RIDDLES
+                if answer.casefold() not in used_answers
+            ] or list(_FALLBACK_RIDDLES)
+            description, answer = choices[0]
+            return ParsedEvent(
+                description=description,
+                event_type="text",
+                options=[],
+                difficulty=payload.difficulty,
+                stat=payload.stat,
+                rarity=payload.rarity,
+                riddle_answer=answer,
+            )
         return payload
 
     def _history_variety_text(self, history: list[Event] | None) -> str:
