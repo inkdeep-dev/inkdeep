@@ -48,11 +48,32 @@ def test_openai_client_sends_chat_completion(mock_urlopen: MagicMock) -> None:
     payload = json.loads(request.data)
     assert payload["model"] == "test-model"
     assert payload["max_tokens"] == DEFAULT_OPENAI_MAX_TOKENS
+    assert "reasoning_effort" not in payload
     assert payload["messages"][0]["role"] == "system"
     assert payload["messages"][1] == {
         "role": "user",
         "content": "Describe a tower.",
     }
+
+
+@patch("agent.clients.build_opener")
+def test_openai_client_uses_low_reasoning_effort_for_gpt_oss(
+    mock_urlopen: MagicMock,
+) -> None:
+    mock_urlopen.return_value.open.return_value = _response(
+        {"choices": [{"message": {"content": "A dark tower."}}]}
+    )
+    client = OpenAIClient(
+        api_key="<REDACTED:credential>",
+        base_url="https://api.groq.com/openai/v1",
+        model="openai/gpt-oss-20b",
+    )
+
+    client.get_response("Describe a tower.")
+
+    request = mock_urlopen.return_value.open.call_args.args[0]
+    payload = json.loads(request.data)
+    assert payload["reasoning_effort"] == "low"
 
 
 def test_openai_client_requires_api_key() -> None:
