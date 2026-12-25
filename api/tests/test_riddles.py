@@ -153,6 +153,8 @@ def test_riddle_rules_restrict_riddles_to_riddle_cues() -> None:
     assert "include the actual riddle text" in RIDDLE_ANSWER_RULES
     assert "quoted question ending with a question mark" in RIDDLE_ANSWER_RULES
     assert "clever and original" in RIDDLE_ANSWER_RULES
+    assert "never ask the player to guess" in RIDDLE_ANSWER_RULES
+    assert "accept it even if the expected answer differs" in RIDDLE_ASSESSMENT_RULES
 
 
 def test_parse_event_keeps_and_bounds_the_hidden_answer() -> None:
