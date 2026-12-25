@@ -13,6 +13,7 @@ from agent.prompts import (
     ENCOUNTER_SCENE_RULES,
     EVENT_GENERATION,
     EVENT_GENERATION_JSON,
+    PLAIN_LANGUAGE_RULES,
 )
 from game.core import Character, Event, Scenario
 
@@ -50,25 +51,36 @@ def test_scene_rules_demand_a_self_contained_concrete_scene() -> None:
         assert phrase in ENCOUNTER_SCENE_RULES
 
 
-def test_scene_rules_forbid_the_repeated_sensory_formula() -> None:
+def test_scene_rules_demand_context_and_the_full_riddle() -> None:
     for phrase in (
-        "only when it matters to the scene",
-        "not as decoration",
-        "Never describe what the air smells or tastes like",
-        "decorative materials",
-        "change what is happening, not the adjectives",
+        "enough context",
+        "three or four short sentences",
+        "what is wrong or threatening",
+        "quoting its exact words and question",
     ):
         assert phrase in ENCOUNTER_SCENE_RULES
-    assert "at least two concrete sensory details" not in ENCOUNTER_SCENE_RULES
+    assert "one or two short sentences" not in ENCOUNTER_SCENE_RULES
+    assert "one or two clear, dramatic sentences" not in EVENT_GENERATION_JSON
 
 
-def test_scene_rules_leave_trouble_rotation_to_the_service_cue() -> None:
+def test_scene_rules_encourage_creative_problems() -> None:
     for phrase in (
-        "Do not reuse a room type",
-        "stock fantasy imagery",
-        "glowing eyes",
+        "surprising and specific",
+        "twist, dilemma, or unusual feature",
+        "think or improvise",
     ):
         assert phrase in ENCOUNTER_SCENE_RULES
+    assert "vivid image or simple metaphor" in PLAIN_LANGUAGE_RULES
+
+
+def test_scene_rules_leave_detail_and_variety_open_to_the_model() -> None:
+    for phrase in (
+        "vary the details from floor to floor",
+        "repeating stock scenery or fantasy clichés",
+    ):
+        assert phrase in ENCOUNTER_SCENE_RULES
+    assert "Never describe what the air smells or tastes like" not in ENCOUNTER_SCENE_RULES
+    assert "decorative materials" not in ENCOUNTER_SCENE_RULES
     assert "Rotate the kind of trouble" not in ENCOUNTER_SCENE_RULES
 
 
