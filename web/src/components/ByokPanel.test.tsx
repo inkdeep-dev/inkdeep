@@ -46,6 +46,9 @@ const stored = (): ByokSettings => ({
 
 const budget = (overrides: Partial<Budget> = {}): Budget => ({
   enabled: true,
+  configured: true,
+  capped: true,
+  byok: { required: false, accepted: true },
   source: 'server',
   limit: 10,
   used: 2,
@@ -135,6 +138,26 @@ describe('ByokPanel', () => {
 
     expect(screen.getByTestId('free-provider-status')).toHaveTextContent(
       'No demo capacity left until midnight'
+    );
+  });
+
+  it('reports an uncapped shared key as active', () => {
+    const game = makeContext();
+    context.game = game;
+    render(
+      <ByokPanel
+        theme={theme}
+        budget={budget({
+          enabled: false,
+          configured: true,
+          capped: false,
+          remaining: null,
+        })}
+      />
+    );
+
+    expect(screen.getByTestId('free-provider-status')).toHaveTextContent(
+      'Shared demo key active'
     );
   });
 

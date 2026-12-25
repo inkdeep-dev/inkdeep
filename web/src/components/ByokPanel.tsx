@@ -65,7 +65,12 @@ function freeBudgetStatus(budget?: Budget | null): {
     return { text: 'Shared daily budget, reported after the first turn', exhausted: false };
   }
   if (budget && !budget.enabled) {
-    return { text: 'No shared demo budget configured', exhausted: false };
+    return {
+      text: budget.configured
+        ? 'Shared demo key active'
+        : 'No shared demo key configured',
+      exhausted: false,
+    };
   }
   return { text: 'Shared, limited daily budget', exhausted: false };
 }

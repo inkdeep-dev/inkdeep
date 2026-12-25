@@ -170,6 +170,9 @@ function spentTokenVigil(tokens: TokenBudget): Vigil | null {
 }
 
 function readVigil(budget: Budget): Vigil | null {
+  // Nothing capped means there is no shared budget to display.
+  if (!budget.capped) return null;
+
   // A spent token backstop fails every call, so it outranks the other figures.
   const spent = spentTokenVigil(budget.tokens);
   if (spent) return spent;

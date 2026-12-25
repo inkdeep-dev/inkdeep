@@ -44,6 +44,9 @@ describe("SetupScreen hero name", () => {
     getBudget.mockReset();
     getBudget.mockResolvedValue({
       enabled: true,
+      configured: true,
+      capped: true,
+      byok: { required: false, accepted: true },
       source: "server",
       limit: 5,
       used: 2,
@@ -75,6 +78,9 @@ describe("SetupScreen hero name", () => {
   it("opens the personal-key form when the shared budget is spent", async () => {
     getBudget.mockResolvedValue({
       enabled: true,
+      configured: true,
+      capped: true,
+      byok: { required: false, accepted: true },
       source: "server",
       limit: 5,
       used: 5,

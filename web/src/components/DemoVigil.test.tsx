@@ -18,6 +18,9 @@ const tokens = (overrides: Partial<TokenBudget> = {}): TokenBudget => ({
 
 const budget = (overrides: Partial<Budget> = {}): Budget => ({
   enabled: true,
+  configured: true,
+  capped: true,
+  byok: { required: false, accepted: true },
   source: 'server',
   limit: 20,
   used: 0,
@@ -199,13 +202,12 @@ describe('DemoVigil', () => {
     expect(screen.queryByTestId('vigil-candles')).not.toBeInTheDocument();
   });
 
-  it('names a missing shared budget without inventing a share', () => {
-    renderVigil(ready(budget({ enabled: false, remaining: null })));
-
-    expect(screen.getByTestId('vigil-statement')).toHaveTextContent(
-      'No shared demo budget is kept on this server.'
+  it('renders nothing when no daily limit is enforced', () => {
+    const { container } = renderVigil(
+      ready(budget({ enabled: false, capped: false, remaining: null }))
     );
-    expect(screen.queryByTestId('vigil-candles')).not.toBeInTheDocument();
+
+    expect(container).toBeEmptyDOMElement();
   });
 
   it('still warns when the local token backstop is spent', () => {
