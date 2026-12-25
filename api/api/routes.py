@@ -1,4 +1,6 @@
 from collections.abc import Callable
+from ipaddress import ip_address
+from urllib.parse import urlsplit
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -9,6 +11,7 @@ from agent.settings import get_settings
 from api.dependencies import get_game_service
 from api.schemas import (
     BudgetResponse,
+    ByokBudgetResponse,
     ChoiceRequest,
     CreateGameRequest,
     GameStateResponse,
@@ -71,6 +74,33 @@ def _respond(
     return GameStateResponse.model_validate(service.snapshot(game))
 
 
+def _server_model_configured(settings: object) -> bool:
+    """Whether the server itself can reach a model for the shared path."""
+    model = str(getattr(settings, "model", "auto") or "auto")
+    if model == "fake":
+        return True
+    if model == "openai":
+        return bool(getattr(settings, "openai_api_key", None))
+    if model == "gemini":
+        return bool(getattr(settings, "google_api_key", None))
+    return bool(
+        getattr(settings, "openai_api_key", None)
+        or getattr(settings, "google_api_key", None)
+    )
+
+
+def _is_local_base_url(base_url: object) -> bool:
+    if not isinstance(base_url, str) or not base_url.strip():
+        return False
+    host = (urlsplit(base_url).hostname or "").lower()
+    if host == "localhost":
+        return True
+    try:
+        return ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
 @router.get("/budget", response_model=BudgetResponse)
 def get_budget(request: Request, response: Response) -> BudgetResponse:
     """Report the shared daily budget without spending a model call."""
@@ -83,6 +113,12 @@ def get_budget(request: Request, response: Response) -> BudgetResponse:
     quota = latest_provider_quota()
     settings = get_settings()
     fake_model = settings.model == "fake"
+    configured = _server_model_configured(settings)
+    local_model = fake_model or _is_local_base_url(
+        getattr(settings, "openai_base_url", "")
+    )
+    byok_accepted = not local_model
+    byok_required = not configured
     # The provider's request window is the ceiling the demo really lives under,
     # so the landing page translates it into full runs instead of only the
     # request count. Flooring the division keeps the promise conservative.
@@ -123,10 +159,17 @@ def get_budget(request: Request, response: Response) -> BudgetResponse:
 
     token_status = limiter.token_budget() if limiter is not None else None
     tokens_enabled = not fake_model and bool(token_status and token_status.enabled)
+    capped = not fake_model and (server_enabled or tokens_enabled)
 
     return BudgetResponse(
         enabled=not fake_model
         and (server_enabled or provider is not None or tokens_enabled),
+        configured=configured,
+        capped=capped,
+        byok=ByokBudgetResponse(
+            required=byok_required,
+            accepted=byok_accepted,
+        ),
         source=source,
         limit=status.limit if status else 0,
         used=status.used if status else 0,

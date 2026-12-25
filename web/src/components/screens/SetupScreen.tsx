@@ -28,6 +28,8 @@ export const SetupScreen: React.FC = () => {
     (budget?.tokens.enabled && budget.tokens.remaining === 0) ||
       (!budget?.tokens.enabled && budget?.enabled && budget.remaining === 0)
   );
+  const showProviderPanel =
+    !budget || budget.byok.required || budget.byok.accepted;
 
   useEffect(() => {
     if (!isRateLimited) return;
@@ -126,11 +128,13 @@ export const SetupScreen: React.FC = () => {
             />
           </div>
 
-          <ByokPanel
-            theme={classes}
-            budget={budget}
-            defaultOpen={exhausted || Boolean(quotaNotice?.recoverable)}
-          />
+          {showProviderPanel && (
+            <ByokPanel
+              theme={classes}
+              budget={budget}
+              defaultOpen={exhausted || Boolean(quotaNotice?.recoverable)}
+            />
+          )}
 
           {isRateLimited && (
             <div

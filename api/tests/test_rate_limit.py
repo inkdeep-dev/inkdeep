@@ -736,6 +736,93 @@ def test_api_budget_endpoint_is_disabled_for_the_fake_model(
 
     assert body["enabled"] is False
     assert body["tokens"]["enabled"] is False
+    assert body["configured"] is True
+    assert body["capped"] is False
+    assert body["byok"] == {"required": False, "accepted": False}
+
+
+def _budget_settings(**overrides):
+    values = {
+        "model": "openai",
+        "max_floors": 15,
+        "openai_api_key": "synthetic-key",
+        "google_api_key": None,
+        "openai_base_url": "https://api.openai.com/v1",
+    }
+    values.update(overrides)
+    return SimpleNamespace(**values)
+
+
+def test_api_budget_reports_a_capped_shared_demo(
+    client: TestClient, monkeypatch
+) -> None:
+    _set_limiter(
+        RateLimitConfig(
+            calls_per_minute=0, calls_per_game=0, daily_calls=5, games_per_hour=0
+        )
+    )
+    monkeypatch.setattr(
+        "api.routes.get_settings", lambda: _budget_settings()
+    )
+
+    body = client.get("/api/budget").json()
+
+    assert body["configured"] is True
+    assert body["capped"] is True
+    assert body["byok"] == {"required": False, "accepted": True}
+    assert body["enabled"] is True
+
+
+def test_api_budget_reports_an_uncapped_shared_key(
+    client: TestClient, monkeypatch
+) -> None:
+    _set_limiter(RateLimitConfig(calls_per_minute=0, calls_per_game=0))
+    monkeypatch.setattr(
+        "api.routes.get_settings", lambda: _budget_settings()
+    )
+
+    body = client.get("/api/budget").json()
+
+    assert body["configured"] is True
+    assert body["capped"] is False
+    assert body["byok"] == {"required": False, "accepted": True}
+    assert body["enabled"] is False
+
+
+def test_api_budget_reports_a_server_without_a_key(
+    client: TestClient, monkeypatch
+) -> None:
+    _set_limiter(RateLimitConfig(calls_per_minute=0, calls_per_game=0))
+    monkeypatch.setattr(
+        "api.routes.get_settings",
+        lambda: _budget_settings(
+            model="auto", openai_api_key=None, google_api_key=None
+        ),
+    )
+
+    body = client.get("/api/budget").json()
+
+    assert body["configured"] is False
+    assert body["capped"] is False
+    assert body["byok"] == {"required": True, "accepted": True}
+    assert body["enabled"] is False
+
+
+def test_api_budget_reports_a_local_model(
+    client: TestClient, monkeypatch
+) -> None:
+    _set_limiter(RateLimitConfig(calls_per_minute=0, calls_per_game=0))
+    monkeypatch.setattr(
+        "api.routes.get_settings",
+        lambda: _budget_settings(openai_base_url="http://localhost:11434/v1"),
+    )
+
+    body = client.get("/api/budget").json()
+
+    assert body["configured"] is True
+    assert body["capped"] is False
+    assert body["byok"] == {"required": False, "accepted": False}
+    assert body["enabled"] is False
 
 
 def test_api_per_game_limit(client: TestClient) -> None:

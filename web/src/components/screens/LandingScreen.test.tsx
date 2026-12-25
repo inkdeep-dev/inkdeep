@@ -17,6 +17,9 @@ vi.mock('../../utils/api', () => ({
 
 const budget = (overrides: Partial<Budget> = {}): Budget => ({
   enabled: true,
+  configured: true,
+  capped: true,
+  byok: { required: false, accepted: true },
   source: 'server',
   limit: 5,
   used: 2,
@@ -151,18 +154,101 @@ describe('LandingScreen demo vigil', () => {
     expect(status).not.toHaveTextContent('midnight');
   });
 
-  it('names a missing shared budget without inventing a share', async () => {
-    getBudget.mockResolvedValue(budget({ enabled: false, remaining: null }));
+  it('shows only the provider card when the server has no key', async () => {
+    getBudget.mockResolvedValue(
+      budget({
+        enabled: false,
+        configured: false,
+        capped: false,
+        byok: { required: true, accepted: true },
+        remaining: null,
+      })
+    );
 
     renderScreen();
 
-    expect(await screen.findByTestId('vigil-statement')).toHaveTextContent(
-      'No shared demo budget is kept on this server.'
+    await waitFor(() =>
+      expect(screen.queryByTestId('demo-vigil')).not.toBeInTheDocument()
     );
+    expect(screen.getByTestId('byok-panel')).toBeVisible();
     expect(screen.queryByTestId('vigil-candles')).not.toBeInTheDocument();
-    expect(screen.getByTestId('vigil-status')).toHaveTextContent(
-      'Use your own key below.'
+  });
+
+  it('hides the budget meter on an uncapped shared key without claiming it is missing', async () => {
+    getBudget.mockResolvedValue(
+      budget({
+        enabled: false,
+        configured: true,
+        capped: false,
+        byok: { required: false, accepted: true },
+        remaining: null,
+      })
     );
+
+    renderScreen();
+
+    await waitFor(() =>
+      expect(screen.queryByTestId('demo-vigil')).not.toBeInTheDocument()
+    );
+    expect(screen.getByTestId('free-provider-status')).toHaveTextContent(
+      'Shared demo key active'
+    );
+    expect(screen.queryByText(/No shared demo budget/)).not.toBeInTheDocument();
+  });
+
+  it('shows neither the meter nor the key card on a local model', async () => {
+    getBudget.mockResolvedValue(
+      budget({
+        enabled: false,
+        configured: true,
+        capped: false,
+        byok: { required: false, accepted: false },
+        remaining: null,
+      })
+    );
+
+    renderScreen();
+
+    await waitFor(() =>
+      expect(screen.queryByTestId('demo-vigil')).not.toBeInTheDocument()
+    );
+    expect(screen.queryByTestId('byok-panel')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('byok-exhausted-note')).not.toBeInTheDocument();
+  });
+
+  it('keeps the key card when a capped demo has no personal-key option', async () => {
+    getBudget.mockResolvedValue(
+      budget({
+        enabled: true,
+        configured: true,
+        capped: true,
+        byok: { required: false, accepted: false },
+      })
+    );
+
+    renderScreen();
+
+    expect(await screen.findByTestId('vigil-statement')).toBeInTheDocument();
+    expect(screen.queryByTestId('byok-panel')).not.toBeInTheDocument();
+  });
+
+  it('shows the key card alone when a personal key is required but not capped', async () => {
+    getBudget.mockResolvedValue(
+      budget({
+        enabled: false,
+        configured: true,
+        capped: false,
+        byok: { required: true, accepted: true },
+        remaining: null,
+      })
+    );
+
+    renderScreen();
+
+    await waitFor(() =>
+      expect(screen.queryByTestId('demo-vigil')).not.toBeInTheDocument()
+    );
+    expect(screen.getByTestId('byok-panel')).toBeVisible();
   });
 
   it('renders nothing after a failed request and still lets the player enter', async () => {

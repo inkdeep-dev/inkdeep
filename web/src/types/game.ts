@@ -71,8 +71,20 @@ export interface ProviderBudget {
   estimatedRuns: number | null;
 }
 
+export interface BudgetByok {
+  /** True when the server has no shared model arrangement. */
+  required: boolean;
+  /** False when the installation ignores personal keys, such as a local model. */
+  accepted: boolean;
+}
+
 export interface Budget {
   enabled: boolean;
+  /** True when the server has a shared, operator, or local model. */
+  configured: boolean;
+  /** True when a daily call or token limit is enforced. */
+  capped: boolean;
+  byok: BudgetByok;
   source: 'server' | 'provider' | 'both';
   limit: number;
   used: number;

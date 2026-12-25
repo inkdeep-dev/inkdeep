@@ -29,12 +29,17 @@ export const LandingScreen: React.FC = () => {
       (budget?.tokens.enabled && budget.tokens.remaining === 0) ||
       (!budget?.tokens.enabled && budget?.enabled && budget.remaining === 0)
   );
+  // While the budget read is in flight, keep showing the status so the layout
+  // does not jump; once it arrives, only a capped installation shows a meter.
+  const budgetCapped = budget ? budget.capped : true;
+  const showProviderPanel =
+    !budget || budget.byok.required || budget.byok.accepted;
 
   // The shared pool is the demo key's business. A player on their own key does
   // not draw on it, and a spent pool stays visible because that is why the
   // personal-key form opened.
   const showDemoStatus =
-    !byok && (providerMode === 'free' || exhausted);
+    budgetCapped && !byok && (providerMode === 'free' || exhausted);
 
   // The release workflow bakes its tag in. A local or manual build has no tag,
   // so the colophon disappears rather than rendering an empty or broken line.
@@ -90,7 +95,7 @@ export const LandingScreen: React.FC = () => {
           <DemoVigil read={budgetRead} theme={classes} className="mx-auto max-w-md" />
         )}
 
-        {exhausted && (
+        {showProviderPanel && exhausted && (
           <p
             data-testid="byok-exhausted-note"
             className={`text-[11px] leading-relaxed ${classes.muted}`}
@@ -99,13 +104,15 @@ export const LandingScreen: React.FC = () => {
           </p>
         )}
 
-        <ByokPanel
-          theme={classes}
-          budget={budget}
-          defaultOpen={exhausted || Boolean(quotaNotice?.recoverable)}
-          onModeChange={setProviderMode}
-          className="mx-auto max-w-xl"
-        />
+        {showProviderPanel && (
+          <ByokPanel
+            theme={classes}
+            budget={budget}
+            defaultOpen={exhausted || Boolean(quotaNotice?.recoverable)}
+            onModeChange={setProviderMode}
+            className="mx-auto max-w-xl"
+          />
+        )}
 
         <footer className="space-y-2">
           <RepoLink

@@ -50,10 +50,25 @@ class TokenBudgetResponse(ApiModel):
     remaining: int | None
 
 
+class ByokBudgetResponse(ApiModel):
+    """Whether this installation needs a personal key, and accepts one."""
+
+    required: bool
+    accepted: bool
+
+
 class BudgetResponse(ApiModel):
     """Process-wide daily model-call budget for the landing-page indicator."""
 
     enabled: bool
+    # ``enabled`` stays for older clients. The fields below let the UI tell a
+    # capped demo apart from an uncapped shared key, a local model, and a
+    # server with no key configured.
+    configured: bool = False
+    capped: bool = False
+    byok: ByokBudgetResponse = Field(
+        default_factory=lambda: ByokBudgetResponse(required=False, accepted=True)
+    )
     source: Literal["server", "provider", "both"]
     limit: int
     used: int
