@@ -21,7 +21,7 @@ from api.schemas import (
     TokenBudgetResponse,
     UseItemRequest,
 )
-from game.core import Game
+from game.core import ContentBoundaries, Game
 from game.rate_limit import (
     RateLimitExceeded,
     estimated_calls_per_run,
@@ -192,7 +192,12 @@ def create_game(
 ) -> GameStateResponse:
     def operation() -> Game:
         reserve_game_creation()
-        return service.create_game(request.mode, request.hero_name)
+        boundaries = ContentBoundaries(
+            tone=request.boundaries.tone,
+            opt_outs=list(request.boundaries.opt_outs),
+            custom=request.boundaries.custom,
+        )
+        return service.create_game(request.mode, request.hero_name, boundaries=boundaries)
 
     return _respond(service, operation)
 

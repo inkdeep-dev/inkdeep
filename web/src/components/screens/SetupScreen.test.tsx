@@ -133,12 +133,38 @@ describe("SetupScreen hero name", () => {
     expect(screen.getByRole("button", { name: "Embark on Adventure" })).toBeEnabled();
   });
 
-  it("starts the game with the prefilled name", () => {
+  it("starts the game with the prefilled name and default boundaries", () => {
     const game = renderScreen();
 
     fireEvent.click(screen.getByRole("button", { name: "Embark on Adventure" }));
 
-    expect(game.startGame).toHaveBeenCalledWith({ mode: "fantasy", heroName: "Hero" });
+    expect(game.startGame).toHaveBeenCalledWith({
+      mode: "fantasy",
+      heroName: "Hero",
+      boundaries: { tone: "standard", optOuts: [], custom: "" },
+    });
+  });
+
+  it("sends chosen content boundaries", () => {
+    const game = renderScreen();
+
+    fireEvent.change(screen.getByLabelText("Tone"), { target: { value: "family-friendly" } });
+    fireEvent.click(screen.getByLabelText("Horror"));
+    fireEvent.click(screen.getByLabelText("Romance"));
+    fireEvent.change(screen.getByLabelText("Boundary note (optional)"), {
+      target: { value: "  no spiders  " },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Embark on Adventure" }));
+
+    expect(game.startGame).toHaveBeenCalledWith({
+      mode: "fantasy",
+      heroName: "Hero",
+      boundaries: {
+        tone: "family-friendly",
+        optOuts: ["horror", "romance"],
+        custom: "no spiders",
+      },
+    });
   });
 
   it("still requires a name when the field is cleared", () => {

@@ -42,9 +42,19 @@ export interface ShopItem {
   owned: boolean;
 }
 
+export type ContentTone = 'family-friendly' | 'standard' | 'dark';
+export type ContentOptOut = 'graphic-violence' | 'horror' | 'romance';
+
+export interface ContentBoundaries {
+  tone: ContentTone;
+  optOuts: ContentOptOut[];
+  custom: string;
+}
+
 export interface GameOptions {
   mode: GameMode;
   heroName: string;
+  boundaries?: ContentBoundaries;
 }
 
 /** Providers the Inkdeep API will proxy a caller-supplied key to. */
@@ -130,6 +140,7 @@ export interface GameState {
   heroName: string;
   scenarioDescription: string;
   characterDescription: string;
+  boundaries?: ContentBoundaries;
   items: Item[];
   coins?: number;
   health?: number;

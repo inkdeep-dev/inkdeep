@@ -2,7 +2,15 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from game.core import FLAIR_PER_FLOURISH, MAX_FLAIR, MAX_FLOURISHES, ItemKind
+from game.core import (
+    FLAIR_PER_FLOURISH,
+    MAX_BOUNDARY_TEXT_LENGTH,
+    MAX_FLAIR,
+    MAX_FLOURISHES,
+    ContentOptOut,
+    ContentTone,
+    ItemKind,
+)
 from game.input import (
     MAX_CHOICE_LENGTH,
     MAX_HERO_NAME_LENGTH,
@@ -78,9 +86,34 @@ class BudgetResponse(ApiModel):
     tokens: TokenBudgetResponse
 
 
+class ContentBoundariesRequest(ApiModel):
+    """Optional content boundaries chosen before the run starts."""
+
+    tone: ContentTone = "standard"
+    opt_outs: list[ContentOptOut] = Field(default_factory=list, max_length=3)
+    custom: str = Field(default="", max_length=MAX_BOUNDARY_TEXT_LENGTH)
+
+    @field_validator("custom")
+    @classmethod
+    def normalize_custom(cls, value: str) -> str:
+        normalized = sanitize_player_text(value)
+        if len(normalized) > MAX_BOUNDARY_TEXT_LENGTH:
+            raise ValueError("Boundary note is too long")
+        return normalized
+
+
+class ContentBoundariesResponse(ApiModel):
+    tone: ContentTone = "standard"
+    opt_outs: list[ContentOptOut] = Field(default_factory=list)
+    custom: str = ""
+
+
 class CreateGameRequest(ApiModel):
     mode: Literal["fantasy", "fun"] = "fantasy"
     hero_name: str = Field(min_length=1, max_length=MAX_HERO_NAME_LENGTH)
+    boundaries: ContentBoundariesRequest = Field(
+        default_factory=ContentBoundariesRequest
+    )
 
     @field_validator("hero_name")
     @classmethod
@@ -174,6 +207,9 @@ class GameStateResponse(ApiModel):
     hero_name: str
     scenario_description: str = ""
     character_description: str = ""
+    boundaries: ContentBoundariesResponse = Field(
+        default_factory=ContentBoundariesResponse
+    )
     items: list[ItemResponse] = Field(default_factory=list)
     coins: int = 0
     # Flair is the improvisation score the run has banked; Flourishes are the
