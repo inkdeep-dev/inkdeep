@@ -83,6 +83,10 @@ class ShopItemNotFound(GameServiceError):
     pass
 
 
+class ItemNotFound(GameServiceError):
+    pass
+
+
 def _option_set_id(options: list[Scenario] | list[Character]) -> str:
     identities = [
         str(option.scenario_id if isinstance(option, Scenario) else option.character_id)
@@ -92,12 +96,15 @@ def _option_set_id(options: list[Scenario] | list[Character]) -> str:
 
 
 def _item_payload(item: Item) -> dict:
+    effect = item.effect
     return {
         "id": str(item.item_id),
         "name": item.name,
         "description": item.description,
         "rarity": item.rarity,
         "kind": item.kind,
+        "usable": effect is not None,
+        "effect": {"kind": effect.kind, "amount": effect.amount} if effect else None,
     }
 
 
@@ -693,6 +700,38 @@ class GameService:
         ):
             game.current_event.pending_check = None
         # Purchases are not model calls, so they skip the generation budget.
+        self.repository.save_game(game)
+        return game
+
+    @_serialize_mutation
+    def use_item(self, game_id: UUID, item_id: str) -> Game:
+        """Consume one usable inventory item, freeing the turn from a reroll."""
+        game = self._find(game_id)
+        if game.is_game_complete:
+            raise GameStateError("The adventure is already complete")
+        if game.is_game_over:
+            raise GameStateError("The adventure is over")
+        item = game.player.find_item(item_id)
+        if item is None:
+            if find_shop_item(item_id) is not None:
+                raise GameStateError("You do not own that item")
+            raise ItemNotFound("That item is not in your inventory")
+        if item.effect is None:
+            raise GameStateError(f"{item.name} cannot be used")
+        if game.player.health is None or game.player.health >= game.max_health:
+            raise GameStateError("Your health is already full")
+        if item.effect.kind == "heal":
+            healed = game.player.heal(item.effect.amount, game.max_health)
+            if healed <= 0:
+                raise GameStateError("Your health is already full")
+        game.player.inventory.remove(item)
+        # Using an item is a decision to move on, so a failed check's reroll
+        # window closes just as it does for a purchase.
+        if (
+            game.current_event is not None
+            and game.current_event.pending_check is not None
+        ):
+            game.current_event.pending_check = None
         self.repository.save_game(game)
         return game
 

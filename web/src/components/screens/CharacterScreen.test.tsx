@@ -59,6 +59,7 @@ const renderScreen = (state: Partial<GameState>) => {
     makeChoice: vi.fn().mockResolvedValue(true),
     nextFloor: vi.fn().mockResolvedValue(true),
     purchaseItem: vi.fn().mockResolvedValue(true),
+    useItem: vi.fn().mockResolvedValue(true),
     startOver: vi.fn(),
   };
   context.game = game;

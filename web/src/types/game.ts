@@ -15,12 +15,20 @@ export type Stat =
 
 export type Stats = Record<Stat, number>;
 
+export interface ItemEffect {
+  kind: 'heal';
+  amount: number;
+}
+
 export interface Item {
   id: string;
   name: string;
   description: string;
   rarity: Rarity;
   kind: ItemKind;
+  /** True when the server can apply this item's effect. */
+  usable?: boolean;
+  effect?: ItemEffect | null;
 }
 
 export interface ShopItem {
@@ -201,5 +209,7 @@ export interface GameContextType {
   rerollCheck: () => Promise<boolean>;
   /** Buy a catalog item by its id; resolves false when the purchase is rejected. */
   purchaseItem: (itemId: string) => Promise<boolean>;
+  /** Use an owned item by its id; resolves false when the use is rejected. */
+  useItem: (itemId: string) => Promise<boolean>;
   startOver: () => void;
 }

@@ -189,6 +189,14 @@ export const gameApi = {
     return post<GameState>(`/api/games/${uuid}/shop/purchase`, { itemId }, byok);
   },
 
+  useItem(
+    uuid: string,
+    itemId: string,
+    byok?: ByokSettings | null
+  ): Promise<GameState> {
+    return post<GameState>(`/api/games/${uuid}/items/use`, { itemId }, byok);
+  },
+
   nextFloor(uuid: string, byok?: ByokSettings | null): Promise<GameState> {
     return post<GameState>(`/api/games/${uuid}/next-floor`, undefined, byok);
   },

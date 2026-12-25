@@ -16,6 +16,7 @@ from api.schemas import (
     PurchaseRequest,
     SelectIndexRequest,
     TokenBudgetResponse,
+    UseItemRequest,
 )
 from game.core import Game
 from game.rate_limit import (
@@ -28,6 +29,7 @@ from game.service import (
     GameNotFound,
     GameService,
     GameStateError,
+    ItemNotFound,
     ShopItemNotFound,
 )
 
@@ -60,7 +62,7 @@ def _respond(
         ) from exc
     except GameNotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except ShopItemNotFound as exc:
+    except (ShopItemNotFound, ItemNotFound) as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except GameStateError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -251,6 +253,21 @@ def purchase_item(
     return _respond(
         service,
         lambda: service.purchase_item(game_id, request.item_id),
+    )
+
+
+@router.post(
+    "/games/{game_id}/items/use",
+    response_model=GameStateResponse,
+)
+def use_item(
+    game_id: UUID,
+    request: UseItemRequest,
+    service: GameService = Depends(get_game_service),
+) -> GameStateResponse:
+    return _respond(
+        service,
+        lambda: service.use_item(game_id, request.item_id),
     )
 
 

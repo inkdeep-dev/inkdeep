@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
   purchaseItem: vi.fn(),
   rerollCheck: vi.fn(),
   selectCharacter: vi.fn(),
+  useItem: vi.fn(),
 }));
 
 vi.mock("../utils/api", async (importOriginal) => {
@@ -64,6 +65,7 @@ beforeEach(() => {
   api.purchaseItem.mockReset();
   api.rerollCheck.mockReset();
   api.selectCharacter.mockReset();
+  api.useItem.mockReset();
   api.getGame.mockResolvedValue(state());
   vi.mocked(toast).mockClear();
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -131,6 +133,56 @@ describe("GameContext shop", () => {
     expect(bought).toBe(false);
     expect(result.current.gameState?.coins).toBe(3);
     expect(result.current.gameState?.shop?.[0].owned).toBe(false);
+    expect(console.error).toHaveBeenCalled();
+  });
+});
+
+describe("GameContext item use", () => {
+  it("uses an item and applies the healed state", async () => {
+    api.getGame.mockResolvedValue(
+      state({
+        health: 3,
+        maxHealth: 6,
+        items: [
+          {
+            id: "draught-1",
+            name: "Healing Draught",
+            description: "A bitter tonic.",
+            rarity: "common",
+            kind: "treasure",
+            usable: true,
+            effect: { kind: "heal", amount: 2 },
+          },
+        ],
+      }),
+    );
+    api.useItem.mockResolvedValue(state({ health: 5, maxHealth: 6, items: [] }));
+    const { result } = await renderGame();
+
+    let used!: boolean;
+    await act(async () => {
+      used = await result.current.useItem("draught-1");
+    });
+
+    expect(used).toBe(true);
+    expect(api.useItem).toHaveBeenCalledWith(UUID, "draught-1", null);
+    expect(result.current.gameState?.health).toBe(5);
+    expect(result.current.gameState?.items).toEqual([]);
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ description: "Healing Draught restored 2 health." }),
+    );
+  });
+
+  it("reports a rejected item use without changing the state", async () => {
+    api.useItem.mockRejectedValue(new Error("Your health is already full"));
+    const { result } = await renderGame();
+
+    let used!: boolean;
+    await act(async () => {
+      used = await result.current.useItem("draught-1");
+    });
+
+    expect(used).toBe(false);
     expect(console.error).toHaveBeenCalled();
   });
 });

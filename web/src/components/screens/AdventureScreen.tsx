@@ -86,6 +86,7 @@ export const AdventureScreen: React.FC = () => {
     nextFloor,
     rerollCheck,
     purchaseItem,
+    useItem,
     startOver,
     rateLimitedUntil,
     quotaNotice,
@@ -428,6 +429,14 @@ export const AdventureScreen: React.FC = () => {
             mutedTextClassName={classes.muted}
             dividerClassName={classes.divider}
             theme={classes}
+            onUseItem={useItem}
+            canUseItems={
+              !isComplete &&
+              !gameState.isGameOver &&
+              !isSubmitting &&
+              !isRerolling &&
+              !isBlocked
+            }
           />
         </aside>
 

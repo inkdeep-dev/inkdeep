@@ -1,5 +1,5 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import { InventoryList } from "./InventoryList";
 import type { Item } from "../types/game";
@@ -51,5 +51,43 @@ describe("InventoryList", () => {
 
     expect(container.querySelector("details")).toBeNull();
     expect(container.querySelector("summary")).toBeNull();
+  });
+
+  it("offers Use only for usable items", () => {
+    const onUseItem = vi.fn().mockResolvedValue(true);
+    const draught: Item = {
+      id: "item-3",
+      name: "Healing Draught",
+      description: "A bitter tonic.",
+      rarity: "common",
+      kind: "treasure",
+      usable: true,
+      effect: { kind: "heal", amount: 2 },
+    };
+    render(<InventoryList items={[draught, ...ITEMS]} onUseItem={onUseItem} />);
+
+    expect(screen.queryByRole("button", { name: "Use Rusted Key" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Use Healing Draught" }));
+    expect(onUseItem).toHaveBeenCalledWith("item-3");
+  });
+
+  it("disables Use while the run is inactive", () => {
+    const draught: Item = {
+      id: "item-3",
+      name: "Healing Draught",
+      description: "",
+      rarity: "common",
+      kind: "treasure",
+      usable: true,
+    };
+    render(
+      <InventoryList
+        items={[draught]}
+        onUseItem={vi.fn()}
+        canUseItems={false}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Use Healing Draught" })).toBeDisabled();
   });
 });

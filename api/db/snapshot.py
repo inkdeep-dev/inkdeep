@@ -12,6 +12,7 @@ from game.core import (
     PendingCheck,
     Player,
     Scenario,
+    coerce_item_effect,
     coerce_stat,
     normalize_stats,
 )
@@ -68,6 +69,11 @@ def _item_to_dict(item: Item) -> dict[str, Any]:
         "description": item.description,
         "rarity": item.rarity,
         "kind": item.kind,
+        "effect": (
+            {"kind": item.effect.kind, "amount": item.effect.amount}
+            if item.effect is not None
+            else None
+        ),
     }
 
 
@@ -79,6 +85,7 @@ def _item_from_dict(data: dict[str, Any]) -> Item:
         rarity=data.get("rarity", "common"),
         kind=data.get("kind", "treasure"),
         item_id=UUID(str(raw_id)) if raw_id else uuid4(),
+        effect=coerce_item_effect(data.get("effect")),
     )
 
 
