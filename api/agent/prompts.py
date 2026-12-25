@@ -47,8 +47,10 @@ ENCOUNTER_SCENE_RULES = (
     "specific: give it a twist, dilemma, or unusual feature so the hero must think "
     "or improvise. A mood or gesture without an objective is not an encounter. A "
     "text encounter must show a visible target or mechanism, or ask a clear "
-    "question. Vary the opening sentence from recent floors and avoid repeating "
-    "stock scenery or fantasy clichés. In funny mode, stay absurd but concrete."
+    "question. Vary the opening sentence shape from recent floors: name the place "
+    "or start with the trouble instead of a repeated You enter/step/arrive frame. "
+    "Avoid repeating stock scenery or fantasy clichés, or a favourite adjective. "
+    "In funny mode, stay absurd but concrete."
 )
 
 # The service draws one trouble cue and one opening shape per floor from the
@@ -80,8 +82,8 @@ ENCOUNTER_SCENE_EXAMPLES = (
 ENCOUNTER_NOVELTY_RULE = (
     "All encounters already used in this run are listed above. Make this floor "
     "clearly different: a new place, a new threat, and a new problem. Do not reuse "
-    "a creature, object, place, opening phrase, riddle, or answer from an earlier "
-    "floor."
+    "a creature, object, place, opening phrase, favourite adjective, riddle, or "
+    "answer from an earlier floor."
 )
 
 # Riddle answers are generated with the encounter but kept hidden from the
