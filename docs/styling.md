@@ -24,6 +24,7 @@ The enforceable companion to the visual language in [Vision](vision.md). It cove
 - Touch feedback uses `active:` with a small tint; cards may use `active:translate-y-0`, buttons `active:translate-y-px`. Do not scale on press.
 - Focus is always visible: `focus-visible:ring-<accent> focus-visible:ring-offset-0`, or `focus-visible:border-…` on fields. Never remove an outline.
 - Transitions are `duration-200 ease-out` for colour, border, and transform, and carry `motion-reduce:transition-none`. The floor-progress width may take `duration-500`. The only looping motion is the loading spinner.
+- The resolved encounter stages its reveal at `300ms` per step (die, modifier, verdict, then outcome). A click, tap, or keypress reveals the final state at once, and `prefers-reduced-motion` skips the staged reveal entirely.
 
 ## Typography
 

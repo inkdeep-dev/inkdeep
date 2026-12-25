@@ -1,7 +1,7 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AdventureScreen } from "./AdventureScreen";
+import { AdventureScreen, REVEAL_STEP_MS } from "./AdventureScreen";
 import type { GameContextType, GameState, Rarity, RollResult } from "../../types/game";
 
 const context = vi.hoisted(() => ({ game: null as unknown }));
@@ -673,6 +673,131 @@ describe("AdventureScreen resource feedback", () => {
     expect(screen.queryByTestId("health-delta")).toBeNull();
     expect(screen.queryByTestId("coin-delta")).toBeNull();
     expect(screen.queryByTestId("flair-gain")).toBeNull();
+  });
+});
+
+describe("AdventureScreen staged reveal", () => {
+  beforeEach(() => {
+    context.game = null;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const transitionTo = (overrides: Partial<GameState> = {}) => {
+    const initial = contextFor({});
+    context.game = initial;
+    const view = render(<AdventureScreen />);
+    const next = {
+      ...initial,
+      gameState: {
+        ...initial.gameState!,
+        encounterResolved: true,
+        options: [],
+        lastChoice: "Cross carefully",
+        lastOutcome: "The door opens.",
+        lastOutcomeSuccess: true,
+        lastRoll: roll(17, true),
+        lastDamage: 0,
+        ...overrides,
+      },
+    };
+    context.game = next;
+    view.rerender(<AdventureScreen />);
+    return { game: next, view };
+  };
+
+  it("reveals the roll receipt before the outcome", () => {
+    vi.useFakeTimers();
+    transitionTo();
+
+    const group = screen.getByRole("group", { name: /Dice roll/ });
+    expect(within(group).getByText("17")).toBeInTheDocument();
+    expect(within(group).queryByText(/d20 17/)).toBeNull();
+    expect(within(group).queryByTestId("roll-verdict")).toBeNull();
+    expect(screen.queryByText("The door opens.")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Success" })).toBeNull();
+
+    act(() => vi.advanceTimersByTime(REVEAL_STEP_MS));
+    expect(within(group).getByText("d20 17 +3 = 20 vs DC 15")).toBeInTheDocument();
+    expect(within(group).queryByTestId("roll-verdict")).toBeNull();
+
+    act(() => vi.advanceTimersByTime(REVEAL_STEP_MS));
+    expect(within(group).getByTestId("roll-verdict")).toHaveTextContent("Success");
+    expect(screen.queryByText("The door opens.")).toBeNull();
+
+    act(() => vi.advanceTimersByTime(REVEAL_STEP_MS));
+    expect(screen.getByRole("heading", { name: "Success" })).toBeVisible();
+    expect(screen.getByText("The door opens.")).toBeVisible();
+    expect(screen.getByTestId("outcome-announcement")).toHaveTextContent(
+      "Success. The door opens.",
+    );
+    expect(screen.getByRole("button", { name: /Continue to Next Floor/ })).toBeEnabled();
+  });
+
+  it("reveals the discarded die before the replacement on a reroll", () => {
+    vi.useFakeTimers();
+    const failed = transitionTo({
+      lastOutcomeSuccess: false,
+      lastRoll: roll(4, false),
+      canReroll: true,
+      currentRerolls: 0,
+    });
+    context.game = {
+      ...failed.game,
+      gameState: {
+        ...failed.game.gameState!,
+        lastOutcomeSuccess: true,
+        lastRoll: roll(17, true),
+        rerolledFrom: roll(4, false),
+        canReroll: false,
+        currentRerolls: 1,
+      },
+    };
+    failed.view.rerender(<AdventureScreen />);
+
+    const group = screen.getByRole("group", { name: /Dice roll/ });
+    expect(within(group).getByTestId("discarded-die")).toHaveTextContent("Discarded die: 4");
+    expect(within(group).queryByText(/d20 17/)).toBeNull();
+
+    act(() => vi.advanceTimersByTime(REVEAL_STEP_MS));
+    act(() => vi.advanceTimersByTime(REVEAL_STEP_MS));
+    expect(within(group).getByTestId("roll-rerolled")).toHaveTextContent("Rerolled: 4 → 17");
+  });
+
+  it("skips the staged reveal on a keypress without sending a duplicate request", () => {
+    vi.useFakeTimers();
+    const { game } = transitionTo();
+
+    expect(screen.queryByText("The door opens.")).toBeNull();
+    fireEvent.keyDown(window, { key: "Enter" });
+
+    expect(screen.getByText("The door opens.")).toBeVisible();
+    expect(game.makeChoice).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(REVEAL_STEP_MS * 4));
+    expect(screen.getByText("The door opens.")).toBeVisible();
+  });
+
+  it("skips the staged reveal under reduced motion", () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockReturnValue({
+        matches: true,
+        media: "(prefers-reduced-motion: reduce)",
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }),
+    );
+
+    transitionTo();
+
+    expect(screen.getByText("The door opens.")).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Success" })).toBeVisible();
   });
 });
 
