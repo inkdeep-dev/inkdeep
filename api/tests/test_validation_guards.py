@@ -117,6 +117,21 @@ def test_event_repeated_opening_is_repaired() -> None:
     assert "opening repeats" in model.calls[1]
 
 
+def test_event_repeated_opening_frame_is_repaired() -> None:
+    scenario, character = _actors()
+    history = []
+    previous = Event()
+    previous.event_description = "You step into the cold stone hall."
+    history.append(previous)
+    bad = _event_payload(description="You step into a warm stone room.")
+    good = _event_payload(description="A warm stone room waits beyond the arch.")
+    model = ScriptedModel(bad, good)
+    event = DungeonMaster(model).create_event(scenario, character, history=history)
+
+    assert event.event_description == "A warm stone room waits beyond the arch."
+    assert "opening repeats" in model.calls[1]
+
+
 def test_event_classic_riddle_is_repaired() -> None:
     scenario, character = _actors()
     bad = _event_payload(

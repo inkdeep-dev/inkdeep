@@ -74,6 +74,8 @@ def test_scene_rules_encourage_creative_problems() -> None:
 
 def test_scene_rules_leave_detail_and_variety_open_to_the_model() -> None:
     assert "repeating stock scenery or fantasy clichés" in ENCOUNTER_SCENE_RULES
+    assert "You enter/step/arrive frame" in ENCOUNTER_SCENE_RULES
+    assert "favourite adjective" in ENCOUNTER_NOVELTY_RULE
     assert "Never describe what the air smells or tastes like" not in ENCOUNTER_SCENE_RULES
     assert "decorative materials" not in ENCOUNTER_SCENE_RULES
     assert "Rotate the kind of trouble" not in ENCOUNTER_SCENE_RULES

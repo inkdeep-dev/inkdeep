@@ -230,13 +230,29 @@ def _event_validation_problem(payload, history, items) -> str | None:
                         "or the hero's inventory"
                     )
     if history:
-        opening = tuple(_WORD_RE.findall(description.casefold())[:4])
+        opening_words = _WORD_RE.findall(description.casefold())
+        opening = tuple(opening_words[:4])
+        opening_after_you = (
+            tuple(opening_words[1:3]) if opening_words[:1] == ["you"] else ()
+        )
         if opening:
             for event in history:
-                previous = tuple(
-                    _WORD_RE.findall((event.event_description or "").casefold())[:4]
+                previous_words = _WORD_RE.findall(
+                    (event.event_description or "").casefold()
+                )
+                previous = tuple(previous_words[:4])
+                previous_after_you = (
+                    tuple(previous_words[1:3])
+                    if previous_words[:1] == ["you"]
+                    else ()
                 )
                 if previous and previous == opening:
+                    return "the opening repeats an earlier floor"
+                if (
+                    opening_after_you
+                    and previous_after_you
+                    and opening_after_you == previous_after_you
+                ):
                     return "the opening repeats an earlier floor"
         answer = (payload.riddle_answer or "").strip().casefold()
         if answer:
