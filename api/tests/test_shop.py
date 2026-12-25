@@ -149,6 +149,18 @@ def test_non_unique_items_can_be_bought_again(game_service: GameService) -> None
     ]
 
 
+def test_purchase_rejects_a_completed_adventure(game_service: GameService) -> None:
+    price = price_of(UNIQUE_ITEM_ID)
+    game = make_game(game_service, coins=price)
+    game.is_game_complete = True
+
+    with pytest.raises(GameStateError, match="already complete"):
+        game_service.purchase_item(game.game_id, UNIQUE_ITEM_ID)
+
+    assert game.player.coins == price
+    assert game.player.inventory == []
+
+
 def test_purchase_rejects_an_unknown_item(game_service: GameService) -> None:
     game = make_game(game_service, coins=100)
 
@@ -251,6 +263,25 @@ def test_purchase_endpoint_rejects_a_duplicate(
     assert second.status_code == 409
     assert second.json()["detail"]
     assert len(client.get(f"/api/games/{created['uuid']}").json()["items"]) == 1
+
+
+def test_purchase_endpoint_rejects_a_completed_adventure(
+    client: TestClient, game_service: GameService
+) -> None:
+    created = client.post("/api/games", json={"heroName": "Mira"}).json()
+    fund_game(game_service, created["uuid"], price_of(UNIQUE_ITEM_ID))
+    game = game_service.repository.find_game(UUID(created["uuid"]))
+    assert game is not None
+    game.is_game_complete = True
+    game_service.repository.save_game(game)
+
+    response = client.post(
+        f"/api/games/{created['uuid']}/shop/purchase",
+        json={"itemId": UNIQUE_ITEM_ID},
+    )
+
+    assert response.status_code == 409
+    assert "already complete" in response.json()["detail"]
 
 
 def test_purchase_endpoint_returns_404_for_an_unknown_item(

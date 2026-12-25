@@ -670,6 +670,8 @@ class GameService:
         balance or is turned away as already in progress.
         """
         game = self._find(game_id)
+        if game.is_game_complete:
+            raise GameStateError("The adventure is already complete")
         if game.is_game_over:
             raise GameStateError("The adventure is over")
         shop_item = find_shop_item(item_id)
