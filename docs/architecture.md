@@ -29,8 +29,10 @@ The browser owns presentation and screen navigation. The API owns game state and
 
 - `src/pages/Index.tsx` mounts the game.
 - `src/theme/gameTheme.ts` is the single source of colour, surface, and typography classes for every screen. [Styling](styling.md) covers the interaction and layout rules built on those tokens.
-- `src/contexts/GameContext.tsx` holds `gameState`, `gameMode`, and `currentScreen`. It calls `gameApi` and advances screens after successful responses.
-- `src/components/GameContainer.tsx` renders one of `LandingScreen`, `SetupScreen`, `LoadingScreen`, `CharacterScreen`, `AdventureScreen`, or `DefeatScreen`.
+- `src/contexts/GameContext.tsx` holds `gameState`, `gameMode`, `currentScreen`, BYOK state, and a capped local recent-runs list. It calls `gameApi` and advances screens after successful responses.
+- `src/components/GameContainer.tsx` renders one of `LandingScreen`, `SetupScreen`, `LoadingScreen`, `CharacterScreen`, `AdventureScreen`, or `DefeatScreen` inside the main landmark and moves focus there when the screen changes.
+- `src/components/RulesDialog.tsx` is the keyboard-accessible `How checks work` reference reachable from setup and the hero sheet.
+- `src/components/screens/AdventureScreen.tsx` stages the roll and outcome reveal, shows content boundaries in the hero sidebar, and confirms resource changes after the server response lands.
 - `src/components/HeroSheet.tsx` combines the hero's ability scores and inventory in one panel. On `lg` and wider it is always expanded in the adventure sidebar; below that, both sections sit behind a single `Hero sheet` toggle that starts collapsed, so the encounter and its actions stay above the fold. `src/components/InventoryList.tsx` renders the items without a toggle, and `src/components/ItemAutocompleteInput.tsx` suggests owned item names while the player types an action.
 - `src/components/StatBlock.tsx` lists six ability scores with their scores and a labelled `d20 +N` roll bonus, and is used both per hero option on the character screen and in the hero sheet; `src/components/StatBadge.tsx` names the ability a suggested option checks.
 - `src/components/CoinIndicator.tsx` shows the coin balance on the adventure screen and in the shop drawer.
@@ -110,7 +112,7 @@ State rules enforced by `GameService`:
 - A failed check keeps a pending-check record so `reroll-check` can restore the state before the attempt, reroll the same d20 with the next deterministic attempt seed, and resolve the same action again through the model. The second result stands: there is no advantage and no keep-best. One reroll is allowed per check, and it spends one point of the budget. The web HUD keeps the remaining budget visible for the whole run, and the reroll action sits beside the failed roll.
 - A fatal failed check remains rerollable. If the reroll succeeds, health is restored from the pre-attempt state, `isGameOver` clears, and the run continues. Otherwise the defeat is final once the offer is gone.
 - `next-floor` requires a resolved encounter. At the final floor it generates the epilogue, marks the game complete, and clears the active event.
-- A completed game rejects further choices and floor advances. A defeated game rejects choices, floor advances, and purchases.
+- A completed game rejects further choices, floor advances, purchases, and item use. A defeated game rejects the same actions.
 
 Option-set IDs are SHA-256 hashes of the option identities. The frontend sends the ID it rendered with a selection; a mismatch returns `409` so a stale tab cannot select from an outdated list. The scenario selection routes and `scenarios`/`scenarioOptionSetId` fields were deprecated in v0.4 after the fixed dungeon replaced the picker and removed in v0.5. `scenarioDescription` remains the run's fixed premise/label.
 

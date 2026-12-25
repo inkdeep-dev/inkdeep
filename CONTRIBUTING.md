@@ -111,7 +111,7 @@ Use the issue templates where possible. Maintainers apply the final labels.
 | `area: frontend` | React, UI, client state |
 | `area: agent` | Prompts, model clients, parsing |
 | `area: infra` | CI, tooling, repository setup |
-| `area: content` | Scenarios, copy, game text |
+| `area: content` | Encounter and prompt content, copy, game text |
 | `status: needs-triage` | Not yet scoped or prioritized |
 | `status: ready` | Scoped and available to work on |
 | `status: blocked` | Waiting on a dependency or decision |
@@ -124,6 +124,12 @@ vX.Y.Z --generate-notes --target main`. `.github/release.yml` omits dependency u
 (Dependabot and the dependency labels) and any PR labelled `no-changelog`. Add that
 label to CI-only, repository setup, or documentation housekeeping changes that a player
 does not need to hear about.
+
+## Keeping docs true
+
+A change that alters the game loop, API contract, screens, or backlog priority must update the matching
+document and this guide in the same pull request. Prefer short, verifiable statements over design
+aspirations, and leave old issues in place rather than rewriting history.
 
 ## Definition of done
 
