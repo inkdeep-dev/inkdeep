@@ -118,6 +118,16 @@ _DAMAGE_NUMBER_RE = re.compile(
     r"(?:point|points)?\s*(?:of\s+)?damage\b",
     re.IGNORECASE,
 )
+_SUCCESS_CONTRADICTION_RE = re.compile(
+    r"\b(?:your|the)\s+(?:answer|guess|response|code)\s+(?:is|was)\s+"
+    r"(?:wrong|incorrect)\b"
+    r"|\b(?:you\s+(?:are|were)|that\s+is)\s+wrong\b"
+    r"|\b(?:door|gate|way|path|lid|chest|lock|hatch)\s+"
+    r"(?:stays?|remains?)\s+(?:closed|shut|locked|sealed)\b"
+    r"|\bdoes\s+not\s+(?:open|move|budge|work|ring|unlock)\b"
+    r"|\bnothing\s+happens\b",
+    re.IGNORECASE,
+)
 _WORD_RE = re.compile(r"[a-z0-9']+")
 MAX_SCENE_LENGTH = 400
 
@@ -960,6 +970,11 @@ class DungeonMaster:
             if roll is None and parsed.success is not True:
                 raise ValueError("Resolution for a solved riddle must report success")
             success = automatic_success or (roll is not None and roll.success)
+            if success and _SUCCESS_CONTRADICTION_RE.search(parsed.outcome):
+                raise ValueError(
+                    "A successful outcome must not describe the action failing or "
+                    "the way staying closed"
+                )
             loot_problem = _unearned_loot_problem(parsed.outcome, event, success)
             if loot_problem:
                 raise ValueError(loot_problem)

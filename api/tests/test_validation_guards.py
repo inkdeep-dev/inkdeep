@@ -209,6 +209,23 @@ def test_reward_offer_is_capped_after_floor_one() -> None:
     assert dropped_event.reward is None
 
 
+def test_resolution_success_cannot_describe_a_closed_way() -> None:
+    model = ScriptedModel(
+        json.dumps(
+            {
+                "success": True,
+                "outcome": "Your answer is wrong. The door stays closed.",
+            }
+        ),
+        json.dumps({"success": True, "outcome": "The door opens."}),
+    )
+    event = _resolve(model)
+
+    assert event.event_outcome == "The door opens."
+    assert len(model.calls) == 2
+    assert "successful outcome" in model.calls[1]
+
+
 def test_resolution_unearned_loot_is_repaired() -> None:
     model = ScriptedModel(
         json.dumps({"success": True, "outcome": "You take the coin from the floor."}),
