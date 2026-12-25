@@ -26,19 +26,92 @@ MAX_ASSESSMENT_NOTE_LENGTH = 80
 REWARD_KEYS: tuple[str, ...] = ("reward", "item_reward", "itemReward", "item")
 
 
-def normalize_semicolons(text: str) -> str:
-    """Turn semicolons into sentence breaks without spending a repair call."""
-    if ";" not in text:
+MAX_SENTENCE_WORDS = 30
+_SENTENCE_SPLIT_PATTERNS = (
+    ", and then ",
+    ", and the ",
+    ", and a ",
+    ", and you ",
+    " and then ",
+    " and you ",
+    " and the ",
+    " and a ",
+    ", but ",
+    ", so ",
+)
+
+
+def _split_long_sentence(sentence: str) -> list[str]:
+    if len(sentence.split()) <= MAX_SENTENCE_WORDS:
+        return [sentence]
+    # Keep quoted questions and inscriptions intact, even when they are long.
+    if any(mark in sentence for mark in ('"', '“', '”')):
+        return [sentence]
+    for pattern in _SENTENCE_SPLIT_PATTERNS:
+        index = sentence.find(pattern)
+        if index == -1:
+            continue
+        left = sentence[:index].strip()
+        right = sentence[index + len(pattern) :].strip()
+        if len(left.split()) < 8 or len(right.split()) < 8:
+            continue
+        if not left.endswith((".", "!", "?")):
+            left += "."
+        right = right[0].upper() + right[1:]
+        return [left, *_split_long_sentence(right)]
+    return [sentence]
+
+
+def _split_long_sentences(text: str) -> str:
+    if len(text.split()) <= MAX_SENTENCE_WORDS:
         return text
-    parts = [part.strip() for part in text.split(";") if part.strip()]
-    if not parts:
-        return ""
-    result = parts[0]
-    for part in parts[1:]:
-        if result and not result.endswith((".", "!", "?")):
-            result += "."
-        result += " " + part[0].upper() + part[1:]
-    return result
+    sentences = [
+        part
+        for part in re.split(r"(?<=[.!?])\s+", text.strip())
+        if part
+    ]
+    lines: list[str] = []
+    for sentence in sentences:
+        lines.extend(_split_long_sentence(sentence))
+    return " ".join(lines)
+
+
+def normalize_semicolons(text: str) -> str:
+    """Break semicolons and long run-ons without spending a repair call.
+
+    Semicolons inside quoted speech or riddles are left untouched so an
+    inscription keeps its wording.
+    """
+    result = text
+    if ";" in text:
+        parts: list[str] = []
+        buffer: list[str] = []
+        in_quotes = False
+        for character in text:
+            if character == '"':
+                in_quotes = not in_quotes
+            elif character == "“":
+                in_quotes = True
+            elif character == "”":
+                in_quotes = False
+            if character == ";" and not in_quotes:
+                part = "".join(buffer).strip()
+                if part:
+                    parts.append(part)
+                buffer = []
+            else:
+                buffer.append(character)
+        tail = "".join(buffer).strip()
+        if tail:
+            parts.append(tail)
+        if not parts:
+            return ""
+        result = parts[0]
+        for part in parts[1:]:
+            if result and not result.endswith((".", "!", "?")):
+                result += "."
+            result += " " + part[0].upper() + part[1:]
+    return _split_long_sentences(result)
 
 
 def _strip_code_fences(text: str) -> str:

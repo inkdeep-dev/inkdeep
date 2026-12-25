@@ -23,7 +23,8 @@ PLAIN_LANGUAGE_RULES = (
     "fewer, common everyday words, and one main idea per sentence. Name concrete "
     "things. A vivid image or simple metaphor is welcome when it helps the player "
     "picture the scene; avoid rare words and long chains of metaphors. Keep "
-    "invented names short and explain unusual terms in plain words. The story may "
+    "invented names short and explain unusual terms in plain words. Do not use "
+    "semicolons, and reread each sentence for grammar and logic. The story may "
     "be strange, funny, or dramatic; the language should stay easy to read."
 )
 
