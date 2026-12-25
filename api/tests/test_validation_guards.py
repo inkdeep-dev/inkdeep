@@ -75,6 +75,33 @@ def test_event_semicolon_is_normalized_without_a_repair_call() -> None:
     assert len(model.calls) == 1
 
 
+def test_quoted_semicolon_is_preserved_without_a_repair_call() -> None:
+    scenario, character = _actors()
+    quoted = 'The plaque reads: "One; two; three." The hall is quiet.'
+    model = ScriptedModel(_event_payload(description=quoted))
+    event = DungeonMaster(model).create_event(scenario, character)
+
+    assert event.event_description == quoted
+    assert len(model.calls) == 1
+
+
+def test_long_description_is_split_without_a_repair_call() -> None:
+    scenario, character = _actors()
+    description = (
+        "The vaulted hallway is lined with slick black stone and the air smells "
+        "of sour mold and you hear the frantic chitter of a massive centipede "
+        "crawling over a broken copper lantern toward the only door."
+    )
+    model = ScriptedModel(_event_payload(description=description))
+    event = DungeonMaster(model).create_event(scenario, character)
+
+    assert len(model.calls) == 1
+    assert event.event_description is not None
+    assert len(event.event_description.split(". ")) >= 2
+    for sentence in event.event_description.split(". "):
+        assert len(sentence.split()) <= 30
+
+
 def test_event_repeated_opening_is_repaired() -> None:
     scenario, character = _actors()
     history = []
