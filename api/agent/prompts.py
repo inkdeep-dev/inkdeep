@@ -125,8 +125,9 @@ EVENT_INVENTORY_RULES = (
     "The Inventory section below lists everything the hero truly owns. If the "
     "inventory is empty, the hero has no weapon or tool. Options and rewards must "
     "use only objects named in the description or items in the hero's inventory. "
-    "Never write an option that assumes a weapon, tool, or item the hero does not "
-    "own. If the hero has no weapon, offer bare-handed or environment actions."
+    "Never write an option that assumes a weapon, tool, or mechanism that is "
+    "neither in the description nor owned. If the hero has no weapon, offer "
+    "bare-handed or environment actions."
 )
 
 

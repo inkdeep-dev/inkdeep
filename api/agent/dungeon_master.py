@@ -93,8 +93,10 @@ _CLASSIC_RIDDLE_RE = re.compile(
     re.IGNORECASE,
 )
 _OPTION_EQUIPMENT_RE = re.compile(
-    r"\b(?:warhammer|hammer|axe|sword|dagger|knife|blade|mace|staff|wand|bow|"
-    r"arrow|spear|club|sickle|pickaxe|shovel|wrench|pistol|gun|katana)\b",
+    r"\b(?:warhammer|hammer|axe|sword|longsword|shortsword|greatsword|dagger|"
+    r"knife|blade|mace|staff|wand|bow|longbow|shortbow|crossbow|arrow|spear|"
+    r"halberd|pike|club|sickle|pickaxe|shovel|wrench|pistol|rifle|revolver|"
+    r"gun|katana|cutlass|rapier)\b",
     re.IGNORECASE,
 )
 _GENERIC_REWARD_WORDS = frozenset(

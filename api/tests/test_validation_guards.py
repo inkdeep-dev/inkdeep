@@ -154,6 +154,25 @@ def test_event_option_for_unowned_weapon_is_repaired() -> None:
     assert "option references axe" in model.calls[1]
 
 
+def test_event_option_for_unowned_crossbow_is_repaired() -> None:
+    scenario, character = _actors()
+    bad = _event_payload(
+        description="A goblin snarls in the corridor.",
+        type="combat",
+        options=["Shoot the crossbow", "Dodge", "Call for help"],
+    )
+    good = _event_payload(
+        description="A goblin snarls in the corridor.",
+        type="combat",
+        options=["Punch the goblin", "Dodge", "Call for help"],
+    )
+    model = ScriptedModel(bad, good)
+    event = DungeonMaster(model).create_event(scenario, character)
+
+    assert event.options[0] == "Punch the goblin"
+    assert "option references crossbow" in model.calls[1]
+
+
 def test_reward_offer_is_capped_after_floor_one() -> None:
     from game.randomness import derive_seed
 
