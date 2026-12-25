@@ -26,6 +26,21 @@ MAX_ASSESSMENT_NOTE_LENGTH = 80
 REWARD_KEYS: tuple[str, ...] = ("reward", "item_reward", "itemReward", "item")
 
 
+def normalize_semicolons(text: str) -> str:
+    """Turn semicolons into sentence breaks without spending a repair call."""
+    if ";" not in text:
+        return text
+    parts = [part.strip() for part in text.split(";") if part.strip()]
+    if not parts:
+        return ""
+    result = parts[0]
+    for part in parts[1:]:
+        if result and not result.endswith((".", "!", "?")):
+            result += "."
+        result += " " + part[0].upper() + part[1:]
+    return result
+
+
 def _strip_code_fences(text: str) -> str:
     cleaned = text.strip()
     if cleaned.startswith("```"):
@@ -153,7 +168,11 @@ def parse_event(text: str) -> ParsedEvent:
         description = _strip_code_fences(text)
         if not description:
             raise ValueError("Model response did not contain an event")
-        return ParsedEvent(description=description, event_type="text", options=[])
+        return ParsedEvent(
+            description=normalize_semicolons(description),
+            event_type="text",
+            options=[],
+        )
 
     if not isinstance(data, dict):
         raise ValueError("Event response must be a JSON object")
@@ -194,7 +213,7 @@ def parse_event(text: str) -> ParsedEvent:
     )
 
     return ParsedEvent(
-        description=description.strip(),
+        description=normalize_semicolons(description.strip()),
         event_type=event_type,
         options=options,
         difficulty=_coerce_difficulty(data.get("difficulty")),
@@ -242,7 +261,7 @@ def parse_resolution_detail(text: str) -> ParsedResolution:
     if verdict:
         return ParsedResolution(
             success=verdict.group(1).lower() in {"true", "success"},
-            outcome=outcome,
+            outcome=normalize_semicolons(outcome),
         )
 
     data = json.loads(outcome, object_pairs_hook=_ResolutionObject)
@@ -258,7 +277,7 @@ def parse_resolution_detail(text: str) -> ParsedResolution:
         if isinstance(outcome, str) and outcome.strip():
             return ParsedResolution(
                 success=data["success"],
-                outcome=outcome.strip(),
+                outcome=normalize_semicolons(outcome.strip()),
                 damage=damage,
             )
     raise ValueError("Model response did not contain an outcome")

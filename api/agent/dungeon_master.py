@@ -73,7 +73,16 @@ _WHITESPACE_RE = re.compile(r"\s+")
 _QUOTED_TEXT_RE = re.compile(r'["“][^"”]{8,}["”]')
 _QUOTED_QUESTION_RE = re.compile(r'["“][^"”]*\?["”]')
 _RIDDLE_CUE_RE = re.compile(r"\b(?:riddle|inscription|plaque|puzzle|question)\b", re.IGNORECASE)
-_RIDDLE_THEME_RE = re.compile(r"\b(?:riddle|inscription|puzzle)\b", re.IGNORECASE)
+_RIDDLE_LOOKALIKE_RE = re.compile(
+    r"\b(?:riddle|puzzle|inscription|enigma|conundrum)\b"
+    r"|\b(?:etched|carved|written|painted|scratched)\b[^.]{0,80}"
+    r"\b(?:phrase|message|question|riddle|puzzle|code|words?|symbols?|runes?|writing)\b"
+    r"|\b(?:phrase|message|words?|writing|symbols?|runes?|tablet|plaque)\b[^.]{0,60}"
+    r"\b(?:solve|answer|decipher|unravel|read aloud)\b"
+    r"|\b(?:solve|answer|decipher|unravel)\b[^.]{0,30}"
+    r"\b(?:it|this|the (?:phrase|message|riddle|puzzle|inscription|code|tablet))\b",
+    re.IGNORECASE,
+)
 _CLASSIC_RIDDLE_RE = re.compile(
     r"\bspeak without a mouth\b|\bhear without ears\b|\bI have cities\b|"
     r"\bcities,? but no houses\b|\bkeys? (?:but|and) (?:no locks|open no doors)\b|"
@@ -133,7 +142,10 @@ def _riddle_layout_problem(payload) -> str | None:
             "an encounter with a hidden answer must quote a question ending with "
             "a question mark"
         )
-    if _RIDDLE_CUE_RE.search(description) and not has_question and not has_quote:
+    if (
+        _RIDDLE_CUE_RE.search(description)
+        or _RIDDLE_LOOKALIKE_RE.search(description)
+    ) and not has_question and not has_quote:
         return (
             "the description mentions a riddle or inscription without quoting the "
             "question"
@@ -154,7 +166,7 @@ def _scene_cue_problem(payload, scene_cue) -> str | None:
     if (
         payload.riddle_answer
         or _QUOTED_QUESTION_RE.search(description)
-        or _RIDDLE_THEME_RE.search(description)
+        or _RIDDLE_LOOKALIKE_RE.search(description)
     ):
         return (
             f"this floor's kind of trouble is {trouble}, not a riddle; "
@@ -166,8 +178,6 @@ def _scene_cue_problem(payload, scene_cue) -> str | None:
 def _event_validation_problem(payload, history, items) -> str | None:
     """Return a deterministic validation problem for an encounter payload."""
     description = payload.description or ""
-    if ";" in description:
-        return "the description must not use semicolons"
     if _CLASSIC_RIDDLE_RE.search(description):
         return "do not reuse a classic echo, map, or keys riddle"
     description_lower = description.casefold()
@@ -785,8 +795,6 @@ class DungeonMaster:
                 raise ValueError(loot_problem)
             if _DAMAGE_NUMBER_RE.search(parsed.outcome):
                 raise ValueError("Do not write a damage number in the outcome")
-            if ";" in parsed.outcome:
-                raise ValueError("the outcome must not use semicolons")
             return parsed
 
         parsed = self._generate_parsed(

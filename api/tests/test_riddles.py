@@ -149,6 +149,8 @@ def test_prompts_carry_the_riddle_rules() -> None:
 def test_riddle_rules_restrict_riddles_to_riddle_cues() -> None:
     assert "floor's scene cue asks for a riddle" in RIDDLE_ANSWER_RULES
     assert "do not ask a riddle" in RIDDLE_ANSWER_RULES
+    assert "include the full riddle text" in RIDDLE_ANSWER_RULES
+    assert "clever and original" in RIDDLE_ANSWER_RULES
 
 
 def test_parse_event_keeps_and_bounds_the_hidden_answer() -> None:
@@ -239,6 +241,37 @@ def test_create_event_repairs_a_riddle_without_a_quoted_question() -> None:
     assert event.riddle_answer == "map"
     assert len(model.calls) == 2
     assert json.dumps(invalid) in model.calls[1]
+
+
+def test_create_event_repairs_a_tablet_that_only_mentions_a_riddle() -> None:
+    scenario = Scenario(scenario_description="A hall.")
+    character = Character(character_description="A seeker.")
+    invalid = {
+        "description": (
+            "A carved stone tablet rests on a mossy slab, its surface etched with "
+            "a looping phrase that beckons you to solve it."
+        ),
+        "type": "text",
+        "options": [],
+        "answer": None,
+    }
+    valid = {
+        "description": (
+            'A carved stone tablet rests on a mossy slab and asks: "I show roads '
+            'and rivers on folded paper. What am I?"'
+        ),
+        "type": "text",
+        "options": [],
+        "answer": "map",
+    }
+    model = _ScriptedModel(json.dumps(invalid), json.dumps(valid))
+
+    event = DungeonMaster(model).create_event(scenario, character)
+
+    assert event.riddle_answer == "map"
+    assert len(model.calls) == 2
+    assert invalid["description"] in model.calls[1]
+    assert "quoting the question" in model.calls[1]
 
 
 def test_create_event_rejects_a_hidden_answer_without_a_question() -> None:

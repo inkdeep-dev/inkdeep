@@ -65,16 +65,14 @@ def _resolve(model: ModelClient, *, reward: Item | None = None) -> Event:
     return event
 
 
-def test_event_semicolon_is_repaired() -> None:
+def test_event_semicolon_is_normalized_without_a_repair_call() -> None:
     scenario, character = _actors()
-    bad = _event_payload(description="A hall; a door groans.")
-    good = _event_payload(description="A hall, and a door groans.")
-    model = ScriptedModel(bad, good)
+    payload = _event_payload(description="A hall; a door groans.")
+    model = ScriptedModel(payload)
     event = DungeonMaster(model).create_event(scenario, character)
 
-    assert event.event_description == "A hall, and a door groans."
-    assert len(model.calls) == 2
-    assert "semicolons" in model.calls[1]
+    assert event.event_description == "A hall. A door groans."
+    assert len(model.calls) == 1
 
 
 def test_event_repeated_opening_is_repaired() -> None:
@@ -201,3 +199,13 @@ def test_resolution_damage_number_is_repaired() -> None:
     assert event.event_outcome == "The door opens."
     assert len(model.calls) == 2
     assert "damage number" in model.calls[1]
+
+
+def test_resolution_semicolon_is_normalized_without_a_repair_call() -> None:
+    model = ScriptedModel(
+        json.dumps({"success": True, "outcome": "The door opens; light spills in."})
+    )
+    event = _resolve(model)
+
+    assert event.event_outcome == "The door opens. Light spills in."
+    assert len(model.calls) == 1

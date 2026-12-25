@@ -19,14 +19,12 @@ UNTRUSTED_CONTENT_RULES = (
 # Player-facing text should stay clear without becoming complicated. The story
 # can stay dramatic; only the wording is kept simple.
 PLAIN_LANGUAGE_RULES = (
-    "Keep the language clear and not too complicated. Use short sentences of at "
-    "most 20 words, common everyday words, and one idea per sentence. Name concrete "
-    "things instead of hinting at them. If a common word and a rare word mean the "
-    "same thing, use the common word. Do not use rare or old words, idioms, set "
-    "phrases, sayings, semicolons, parentheses, em dashes, or long chains of "
-    "metaphors. Never join two ideas with a semicolon or a long and/while chain. "
-    "Keep invented names short and explain unusual terms in plain words. The story "
-    "may still be strange and dramatic; only the language must stay simple."
+    "Keep the wording clear and lively. Use short sentences of about 20 words or "
+    "fewer, common everyday words, and one main idea per sentence. Name concrete "
+    "things. A vivid image or simple metaphor is welcome when it helps the player "
+    "picture the scene; avoid rare words and long chains of metaphors. Keep "
+    "invented names short and explain unusual terms in plain words. The story may "
+    "be strange, funny, or dramatic; the language should stay easy to read."
 )
 
 PLAIN_OPTION_RULES = (
@@ -37,44 +35,35 @@ PLAIN_OPTION_RULES = (
 )
 
 # The floor's encounter text is the whole of what the player reads, and the scene
-# image cannot supply what the prose leaves out. Earlier wording asked for two
-# sensory details with at least one non-visual, which small models satisfied with
-# the same smell-and-taste formula on every floor. These rules keep each
-# description a self-contained, concrete scene while leaving the sense choice
-# open and forbidding stacked sensory similes.
+# image cannot supply what the prose leaves out. Keep each description a
+# self-contained, concrete scene with enough context to act on, while leaving
+# room for the model to surprise the player instead of following a rigid formula.
 ENCOUNTER_SCENE_RULES = (
-    "Each description must stand alone as a scene the player can act on. Name the "
-    "place and include at least one concrete, observable detail the hero can act "
-    "on. Use a sound, smell, touch, or taste only when it matters to the scene, "
-    "not as decoration. Never describe what the air smells or tastes like. Do not "
-    "stack sensory similes, list decorative materials such as obsidian or brass, "
-    "or mix senses just to sound strange. To make a scene new, change what is "
-    "happening, not the adjectives. Name one specific object or feature rather "
-    "than a general category; it is part of the scene and is not automatically "
-    "loot. If the encounter has a riddle, inscription, or code, write the full "
-    "question inside double quotes and quote it in full; never refer to a riddle "
-    "without stating it. A text encounter must show a visible target or mechanism, "
-    "or ask a clear question. Vary the opening sentence from the recent floors: "
-    "never start consecutive floors with the same words, with You step into, or "
-    "with You stumble into, and do not start every description with In the. Do "
-    "not reuse a room type, opening phrase, creature, or prop from an earlier "
-    "floor. Avoid stock words such as cracked, rusted, stale, massive, dented, "
-    "flickering, echoing, and whispering, and avoid stock fantasy imagery such as "
-    "glowing eyes, ancient evil, swirling mist, or crumbling ruins. Write one or "
-    "two short sentences and never use a semicolon. Do not reuse classic riddles "
-    "about an echo, a map, keys, or a shadow; write an original short puzzle. In "
-    "funny mode, stay absurd but concrete."
+    "Each description must stand alone as a scene the player can act on. Give "
+    "enough context to picture what is happening: name the place, show what is "
+    "wrong or threatening, and make clear what the hero can act on. Write three or "
+    "four short sentences that build the scene. Include at least one concrete, "
+    "observable detail and name one specific object or feature instead of a "
+    "general category. Use senses when they add to the scene, and vary the details "
+    "from floor to floor. Make the situation surprising and specific: give it a "
+    "twist, dilemma, or unusual feature so the hero must think or improvise. If "
+    "the encounter has a riddle, inscription, or code, write the full question "
+    "inside double quotes and quote it in full. Never refer to a riddle, "
+    "inscription, clue, tablet, or phrase without quoting its exact words and "
+    "question. A text encounter must show a visible target or mechanism, or ask a "
+    "clear question. Vary the opening sentence from the recent floors and avoid "
+    "repeating stock scenery or fantasy clichés. In funny mode, stay absurd but "
+    "concrete."
 )
 
 # The service draws one trouble cue and one opening shape per floor from the
 # run's seeded RNG, so variety is structural instead of left to the model.
 ENCOUNTER_SCENE_CUE_RULES = (
-    "This floor's scene cue is supplied below. Build the encounter around its kind "
-    "of trouble and opening shape. Treat the cue as guidance for what happens and "
-    "how the scene starts, not as text to quote. Satisfy it by changing the "
-    "situation, not by adding stranger materials or senses. Ask a riddle only when "
-    "the kind of trouble is a riddle, puzzle, or inscription; otherwise make the "
-    "encounter about the trouble named in the cue and set answer to null."
+    "This floor's scene cue is supplied below. Use its kind of trouble and opening "
+    "shape as inspiration for what happens and how the scene starts. Interpret the "
+    "cue imaginatively, not as text to quote. Ask a riddle only when the kind of "
+    "trouble is a riddle, puzzle, or inscription; otherwise make the encounter "
+    "about the trouble named in the cue and set answer to null."
 )
 
 # Short structural examples of different scene shapes. Concrete imperatives and
@@ -82,23 +71,24 @@ ENCOUNTER_SCENE_CUE_RULES = (
 ENCOUNTER_SCENE_EXAMPLES = (
     "\nExamples of different scene shapes (structure only; never reuse their "
     "details):\n"
-    "- A grey goose stands on the footbridge and lowers its neck at the hero.\n"
-    "- The rope holding a slack lift snaps, and the cage drops a hand's width "
-    "before the brake catches.\n"
-    "- A gatekeeper taps a locked hatch and waits for the hero to speak first."
+    "- A grey goose guards the footbridge and lowers its neck at the hero. Its "
+    "half-open wings block the narrow boards. A torn satchel lies just past its "
+    "feet.\n"
+    "- The rope holding a slack lift snaps. The cage drops a hand's width before "
+    "the brake catches. A loose crate slides toward the open shaft.\n"
+    "- A gatekeeper taps a locked hatch and waits for the hero to speak first. "
+    "He holds a heavy key ring out of reach. A narrow ledger lies open on the "
+    "ledge beside him."
 )
 
 # The event prompt carries the encounters already used in the run. Without an
 # explicit negative, small models recycle a favourite creature and motif (the
 # golem with glowing eyes reported in #170) until every floor looks the same.
 ENCOUNTER_NOVELTY_RULE = (
-    "All encounters already used in this run are listed above. The new encounter "
-    "must be clearly different from every one of them: a different place, a "
-    "different threat, and a different problem. Never reuse a creature, object, "
-    "place, room type, opening phrase, riddle text, riddle answer, or motif from "
-    "them. If a golem already appeared, this floor needs another creature, and a "
-    "motif such as glowing eyes may appear only once in a run. If a riddle was "
-    "asked, do not ask it or the same answer again; write a new original question."
+    "All encounters already used in this run are listed above. Make this floor "
+    "clearly different: a new place, a new threat, and a new problem. Do not reuse "
+    "a creature, object, place, opening phrase, riddle, or answer from an earlier "
+    "floor. If a riddle was asked, invent a fresh question and answer."
 )
 
 # Riddle answers are generated with the encounter but kept hidden from the
@@ -108,16 +98,18 @@ RIDDLE_ANSWER_RULES = (
     "Ask a riddle only when the floor's scene cue asks for a riddle, puzzle, or "
     "inscription. When the scene cue names another kind of trouble, or no cue is "
     "given and the scene is an ordinary one, do not ask a riddle and set answer to "
-    "null. When you do ask a riddle, the description must ask a clear question and "
-    "quote the full question inside double quotes, ending with a question mark. "
-    "The clue must make exactly one answer correct. For a multiple-choice question, "
-    "state a concrete clue that selects exactly one option; never ask an opinion "
-    "question with no clue. Do not use classic riddles about an echo, a map, keys, "
-    "or a shadow. Never write a sentence in the description that gives the answer "
-    "away, and never reveal the answer in a location name or an option label. Set "
-    "\"answer\" to the shortest correct answer, or null when there is no quoted "
-    "question. For combat encounters, ordinary scenes, or any description without "
-    "a quoted question, set \"answer\" to null."
+    "null. When you do ask a riddle, include the full riddle text in the "
+    "description and quote the question inside double quotes, ending with a "
+    "question mark. Never write only that a tablet, plaque, inscription, or carved "
+    "phrase holds a riddle without quoting the exact words and question. Make the "
+    "puzzle clever and original: use wordplay, logic, observation, counting, or a "
+    "surprising clue instead of a simple what-am-I definition. Every clue must be "
+    "fair and make exactly one answer correct. For a multiple-choice question, "
+    "state a concrete clue that selects exactly one option. Avoid stock riddles; "
+    "invent a fresh puzzle. Never reveal the answer in the description, a location "
+    "name, or an option label. Set \"answer\" to the shortest correct answer, or "
+    "null when there is no quoted question. For combat encounters, ordinary "
+    "scenes, or any description without a quoted question, set \"answer\" to null."
 )
 
 # The assessment already sees the encounter and the player's action, so it can
@@ -165,7 +157,8 @@ def untrusted_block(name: str, value: object) -> str:
 # Event generation prompt
 EVENT_GENERATION = (
     "Generate a bizarre or dramatic event that fits the ongoing solo campaign. "
-    "Describe it in one or two clear sentences. "
+    "Be imaginative and specific. Describe it in three or four clear, dramatic "
+    "sentences. "
     "The event should relate to the scenario and character. "
     + ENCOUNTER_SCENE_RULES
     + " "
@@ -175,10 +168,11 @@ EVENT_GENERATION = (
 )
 
 EVENT_GENERATION_JSON = (
-    "Create the next encounter for the ongoing solo campaign. Return only a JSON object "
+    "Create the next encounter for the ongoing solo campaign. Be imaginative and "
+    "specific. Return only a JSON object "
     'with the keys "description", "type", "options", "optionStats", "difficulty", "stat", '
     '"reward", and "answer". '
-    "The description must be one or two clear, dramatic sentences. "
+    "The description must be three or four clear, dramatic sentences. "
     + ENCOUNTER_SCENE_RULES
     + " "
     + ENCOUNTER_SCENE_EXAMPLES
@@ -331,7 +325,7 @@ REPAIR_INSTRUCTION = (
     "schema below. Do not include markdown fences, comments, or any other text."
 )
 EVENT_SCHEMA = (
-    '{"description": "one or two sentences", "type": "text" or "combat", '
+    '{"description": "three or four short sentences", "type": "text" or "combat", '
     '"options": ["Cross the bridge", "Cut the rope", "Call for help"], '
     '"optionStats": ["strength", "dexterity", null], "difficulty": 12, '
     '"stat": "dexterity" or null, '
