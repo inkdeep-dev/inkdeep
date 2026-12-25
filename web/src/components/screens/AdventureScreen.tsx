@@ -385,6 +385,7 @@ export const AdventureScreen: React.FC = () => {
               items={gameState.shop ?? []}
               coins={gameState.coins ?? 0}
               onPurchase={purchaseItem}
+              disabled={isComplete || Boolean(gameState.isGameOver)}
               className={`${classes.panel} ${classes.text}`}
               textClassName={classes.text}
               mutedTextClassName={classes.muted}

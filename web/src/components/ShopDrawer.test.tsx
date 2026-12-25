@@ -41,11 +41,19 @@ interface Overrides {
   items?: ShopItem[];
   coins?: number;
   onPurchase?: (itemId: string) => Promise<boolean>;
+  disabled?: boolean;
 }
 
-const renderDrawer = ({ items = CATALOG, coins = 15, onPurchase }: Overrides = {}) => {
+const renderDrawer = ({
+  items = CATALOG,
+  coins = 15,
+  onPurchase,
+  disabled = false,
+}: Overrides = {}) => {
   const buy = onPurchase ?? vi.fn().mockResolvedValue(true);
-  render(<ShopDrawer items={items} coins={coins} onPurchase={buy} />);
+  render(
+    <ShopDrawer items={items} coins={coins} onPurchase={buy} disabled={disabled} />,
+  );
   fireEvent.click(screen.getByTestId("shop-trigger"));
   return { onPurchase: buy };
 };
@@ -131,6 +139,17 @@ describe("ShopDrawer", () => {
     expect(crown).toHaveAttribute("data-owned", "true");
     expect(within(crown).getByRole("button", { name: "Owned" })).toBeDisabled();
     expect(within(crown).queryByRole("button", { name: "Buy" })).not.toBeInTheDocument();
+  });
+
+  it("disables purchases once the adventure is complete", () => {
+    renderDrawer({ coins: 200, disabled: true });
+
+    const cloak = itemCard("Traveler's Cloak");
+    const buy = within(cloak).getByRole("button", {
+      name: /Buy.*adventure complete/i,
+    });
+    expect(buy).toBeDisabled();
+    expect(buy).toHaveAttribute("title", "The adventure is complete");
   });
 
   it("asks for confirmation and can be cancelled", () => {

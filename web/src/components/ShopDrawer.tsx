@@ -12,6 +12,8 @@ interface ShopDrawerProps {
   coins?: number;
   /** Buy one item. Resolves false when the server rejects the purchase. */
   onPurchase: (itemId: string) => Promise<boolean>;
+  /** Disable purchases once the run has ended. */
+  disabled?: boolean;
   /** Panel classes for the current game mode. */
   className?: string;
   /** Text classes for the current game mode. */
@@ -50,6 +52,7 @@ export const ShopDrawer: React.FC<ShopDrawerProps> = ({
   items,
   coins = 0,
   onPurchase,
+  disabled = false,
   className = '',
   textClassName = '',
   mutedTextClassName = '',
@@ -86,7 +89,7 @@ export const ShopDrawer: React.FC<ShopDrawerProps> = ({
   }, [open, close]);
 
   const buy = async (item: ShopItem) => {
-    if (pending.current) return;
+    if (pending.current || disabled) return;
     pending.current = true;
     setPendingId(item.id);
     setMessage(null);
@@ -242,13 +245,25 @@ export const ShopDrawer: React.FC<ShopDrawerProps> = ({
                             type="button"
                             variant="outline"
                             size="sm"
-                            disabled={!affordable}
-                            title={affordable ? undefined : 'Not enough coins'}
+                            disabled={disabled || !affordable}
+                            title={
+                              disabled
+                                ? 'The adventure is complete'
+                                : affordable
+                                  ? undefined
+                                  : 'Not enough coins'
+                            }
                             onClick={() => setConfirmingId(item.id)}
                             className={`rounded-sm ${actionClassName}`.trim()}
                           >
                             Buy
-                            {!affordable && <span className="sr-only"> (not enough coins)</span>}
+                            {disabled ? (
+                              <span className="sr-only"> (adventure complete)</span>
+                            ) : (
+                              !affordable && (
+                                <span className="sr-only"> (not enough coins)</span>
+                              )
+                            )}
                           </Button>
                         )}
                       </div>

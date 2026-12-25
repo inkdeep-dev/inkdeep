@@ -101,6 +101,31 @@ describe("AdventureScreen rarity badge", () => {
     expect(document.querySelector("[data-rarity]")).toBeNull();
     expect(screen.getByText("Epilogue")).toBeInTheDocument();
   });
+
+  it("disables shop purchases once the adventure is complete", () => {
+    renderScreen({
+      isGameComplete: true,
+      coins: 20,
+      shop: [
+        {
+          id: "healing-draught",
+          name: "Healing Draught",
+          description: "A bitter tonic.",
+          rarity: "common",
+          kind: "treasure",
+          price: 10,
+          unique: false,
+          owned: false,
+        },
+      ],
+    });
+
+    fireEvent.click(screen.getByTestId("shop-trigger"));
+
+    expect(
+      screen.getByRole("button", { name: /Buy.*adventure complete/i }),
+    ).toBeDisabled();
+  });
 });
 
 describe("AdventureScreen scene art", () => {
