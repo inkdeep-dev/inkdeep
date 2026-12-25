@@ -156,6 +156,7 @@ def test_service_passes_the_inventory_into_resolution() -> None:
         dungeon_master=DungeonMaster(model),
         max_floors=2,
         max_rerolls=1,
+        rng_seed=160,
     )
     game = service.create_game("fantasy", "Mira")
     service.select_character(

@@ -38,4 +38,7 @@ def game_service(fake_model: FakeModel) -> GameService:
         dungeon_master=DungeonMaster(fake_model),
         max_floors=2,
         max_rerolls=1,
+        # Match the e2e seed, whose first two floors are non-riddle cues so the
+        # fake's floor-one bridge stays stable for older assertions.
+        rng_seed=160,
     )

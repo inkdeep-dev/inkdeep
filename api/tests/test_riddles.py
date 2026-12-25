@@ -100,6 +100,7 @@ def _service(model: FakeModel | None = None) -> GameService:
         dungeon_master=DungeonMaster(model or FakeModel()),
         max_floors=2,
         max_rerolls=1,
+        rng_seed=160,
     )
 
 
@@ -149,7 +150,8 @@ def test_prompts_carry_the_riddle_rules() -> None:
 def test_riddle_rules_restrict_riddles_to_riddle_cues() -> None:
     assert "floor's scene cue asks for a riddle" in RIDDLE_ANSWER_RULES
     assert "do not ask a riddle" in RIDDLE_ANSWER_RULES
-    assert "include the full riddle text" in RIDDLE_ANSWER_RULES
+    assert "include the actual riddle text" in RIDDLE_ANSWER_RULES
+    assert "quoted question ending with a question mark" in RIDDLE_ANSWER_RULES
     assert "clever and original" in RIDDLE_ANSWER_RULES
 
 
@@ -334,6 +336,74 @@ def test_create_event_allows_a_riddle_on_a_riddle_cue() -> None:
 
     assert event.riddle_answer == "map"
     assert len(model.calls) == 1
+
+
+def test_create_event_repairs_a_riddle_cue_that_omits_the_question() -> None:
+    scenario = Scenario(scenario_description="A hall.")
+    character = Character(character_description="A seeker.")
+    invalid = {
+        "description": (
+            "A carved stone tablet rests on a mossy slab, its surface etched with "
+            "a looping phrase that beckons you to solve it."
+        ),
+        "type": "text",
+        "options": [],
+        "answer": None,
+    }
+    valid = {
+        "description": (
+            'A carved stone tablet rests on a mossy slab and asks: "I show roads '
+            'and rivers on folded paper. What am I?"'
+        ),
+        "type": "text",
+        "options": [],
+        "answer": "map",
+    }
+    model = _ScriptedModel(json.dumps(invalid), json.dumps(valid))
+
+    event = DungeonMaster(model).create_event(
+        scenario,
+        character,
+        scene_cue=(RIDDLE_TROUBLE_CUE, "challenge: something addresses the hero"),
+    )
+
+    assert event.riddle_answer == "map"
+    assert len(model.calls) == 2
+    assert "double quotes" in model.calls[1]
+    assert "question mark" in model.calls[1]
+
+
+def test_riddle_cue_repair_keeps_the_riddle_requirement() -> None:
+    scenario = Scenario(scenario_description="A hall.")
+    character = Character(character_description="A seeker.")
+    invalid = {
+        "description": (
+            'A plaque asks: "I speak without a mouth and hear without ears. '
+            'What am I?"'
+        ),
+        "type": "text",
+        "options": [],
+        "answer": "echo",
+    }
+    valid = {
+        "description": 'A plaque asks: "I show roads and rivers on folded paper. What am I?"',
+        "type": "text",
+        "options": [],
+        "answer": "map",
+    }
+    model = _ScriptedModel(json.dumps(invalid), json.dumps(valid))
+
+    event = DungeonMaster(model).create_event(
+        scenario,
+        character,
+        scene_cue=(RIDDLE_TROUBLE_CUE, "challenge: something addresses the hero"),
+    )
+
+    assert event.riddle_answer == "map"
+    assert len(model.calls) == 2
+    assert "classic" in model.calls[1]
+    assert "fresh riddle" in model.calls[1]
+    assert "question mark" in model.calls[1]
 
 
 def test_a_negated_riddle_answer_does_not_auto_solve() -> None:

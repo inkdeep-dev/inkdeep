@@ -43,7 +43,6 @@ def test_scene_rules_demand_a_self_contained_concrete_scene() -> None:
         "stand alone",
         "one concrete, observable detail",
         "specific object",
-        "quote it in full",
         "visible target or mechanism",
         "Vary the opening sentence",
         "absurd but concrete",
@@ -51,12 +50,12 @@ def test_scene_rules_demand_a_self_contained_concrete_scene() -> None:
         assert phrase in ENCOUNTER_SCENE_RULES
 
 
-def test_scene_rules_demand_context_and_the_full_riddle() -> None:
+def test_scene_rules_demand_context_and_an_objective() -> None:
     for phrase in (
         "enough context",
         "three or four short sentences",
         "what is wrong or threatening",
-        "quoting its exact words and question",
+        "A mood or gesture without an objective is not an encounter",
     ):
         assert phrase in ENCOUNTER_SCENE_RULES
     assert "one or two short sentences" not in ENCOUNTER_SCENE_RULES
@@ -74,11 +73,7 @@ def test_scene_rules_encourage_creative_problems() -> None:
 
 
 def test_scene_rules_leave_detail_and_variety_open_to_the_model() -> None:
-    for phrase in (
-        "vary the details from floor to floor",
-        "repeating stock scenery or fantasy clichés",
-    ):
-        assert phrase in ENCOUNTER_SCENE_RULES
+    assert "repeating stock scenery or fantasy clichés" in ENCOUNTER_SCENE_RULES
     assert "Never describe what the air smells or tastes like" not in ENCOUNTER_SCENE_RULES
     assert "decorative materials" not in ENCOUNTER_SCENE_RULES
     assert "Rotate the kind of trouble" not in ENCOUNTER_SCENE_RULES

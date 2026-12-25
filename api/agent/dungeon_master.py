@@ -156,13 +156,24 @@ def _riddle_layout_problem(payload) -> str | None:
 
 
 def _scene_cue_problem(payload, scene_cue) -> str | None:
-    """Keep riddles off floors whose scenario cue asks for another trouble."""
+    """Keep each floor's encounter tied to the trouble its cue requested."""
     if not scene_cue:
         return None
     trouble = scene_cue[0]
-    if trouble == RIDDLE_TROUBLE_CUE:
-        return None
     description = payload.description or ""
+    if trouble == RIDDLE_TROUBLE_CUE:
+        if (
+            payload.event_type != "text"
+            or not payload.riddle_answer
+            or not _QUOTED_QUESTION_RE.search(description)
+        ):
+            return (
+                "this floor's kind of trouble is a riddle, puzzle, or inscription; "
+                "use a text encounter whose description includes the riddle in "
+                "double quotes ending with a question mark (like \"... What am "
+                "I?\") and set answer"
+            )
+        return None
     if (
         payload.riddle_answer
         or _QUOTED_QUESTION_RE.search(description)
@@ -461,16 +472,47 @@ class DungeonMaster:
             f"\nOpening shape: {shape}."
         )
 
+    def _event_parser(self, *, history=None, items=None, scene_cue=None):
+        """Parse strictly first, then accept quality leftovers after one repair."""
+        attempts = 0
+
+        def parse(text: str):
+            nonlocal attempts
+            attempts += 1
+            return self._parse_event_payload(
+                text,
+                history=history,
+                items=items,
+                scene_cue=scene_cue,
+                skip_quality_checks=attempts > 1,
+            )
+
+        return parse
+
     def _parse_event_payload(
-        self, text: str, *, history=None, items=None, scene_cue=None
+        self,
+        text: str,
+        *,
+        history=None,
+        items=None,
+        scene_cue=None,
+        skip_quality_checks: bool = False,
     ):
         payload = parse_event(text)
-        problem = (
-            _scene_cue_problem(payload, scene_cue)
-            or _riddle_layout_problem(payload)
-            or _event_validation_problem(payload, history, items)
-        )
+        cue_problem = _scene_cue_problem(payload, scene_cue)
+        problem = cue_problem or _riddle_layout_problem(payload)
+        if problem is None and not skip_quality_checks:
+            problem = _event_validation_problem(payload, history, items)
         if problem:
+            if (
+                not cue_problem
+                and scene_cue
+                and scene_cue[0] == RIDDLE_TROUBLE_CUE
+            ):
+                problem += (
+                    "; this floor needs a fresh riddle with the question in double "
+                    "quotes ending with a question mark and an answer"
+                )
             raise ValueError(f"Invalid encounter: {problem}")
         return payload
 
@@ -580,8 +622,8 @@ class DungeonMaster:
         payload = self._generate_parsed(
             prompt,
             phase="event",
-            parser=lambda text: self._parse_event_payload(
-                text, history=history, items=items, scene_cue=scene_cue
+            parser=self._event_parser(
+                history=history, items=items, scene_cue=scene_cue
             ),
             schema=EVENT_SCHEMA,
         )

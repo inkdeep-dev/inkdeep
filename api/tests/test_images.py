@@ -377,6 +377,7 @@ def test_service_attaches_a_matched_scene_and_survives_a_round_trip(
         dungeon_master=DungeonMaster(FakeModel()),
         max_floors=2,
         max_rerolls=1,
+        rng_seed=160,
         image_matcher=_matcher(library, embedder),
     )
     game = service.create_game("fantasy", "Mira")
@@ -409,6 +410,7 @@ def test_service_offers_a_request_url_when_no_scene_matches(tmp_path: Path) -> N
         dungeon_master=DungeonMaster(FakeModel()),
         max_floors=2,
         max_rerolls=1,
+        rng_seed=160,
         image_matcher=_matcher(library, embedder),
     )
     game = service.create_game("fantasy", "Mira")
@@ -435,6 +437,7 @@ def test_api_response_exposes_nullable_camel_case_image_fields() -> None:
         dungeon_master=DungeonMaster(FakeModel()),
         max_floors=2,
         max_rerolls=1,
+        rng_seed=160,
     )
     app.dependency_overrides[get_game_service] = lambda: service
     try:

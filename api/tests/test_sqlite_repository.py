@@ -25,6 +25,7 @@ def _build_service(path, fake_model) -> GameService:
         dungeon_master=DungeonMaster(fake_model),
         max_floors=2,
         max_rerolls=1,
+        rng_seed=160,
     )
 
 
@@ -107,6 +108,7 @@ def test_concurrent_mutations_share_lock_and_persist(tmp_path, fake_model):
         dungeon_master=service.dungeon_master,
         max_floors=2,
         max_rerolls=1,
+        rng_seed=160,
     )
     game = service.create_game("fantasy", "Mira")
     service.select_character(

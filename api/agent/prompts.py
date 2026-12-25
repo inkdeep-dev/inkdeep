@@ -42,28 +42,21 @@ ENCOUNTER_SCENE_RULES = (
     "Each description must stand alone as a scene the player can act on. Give "
     "enough context to picture what is happening: name the place, show what is "
     "wrong or threatening, and make clear what the hero can act on. Write three or "
-    "four short sentences that build the scene. Include at least one concrete, "
-    "observable detail and name one specific object or feature instead of a "
-    "general category. Use senses when they add to the scene, and vary the details "
-    "from floor to floor. Make the situation surprising and specific: give it a "
-    "twist, dilemma, or unusual feature so the hero must think or improvise. If "
-    "the encounter has a riddle, inscription, or code, write the full question "
-    "inside double quotes and quote it in full. Never refer to a riddle, "
-    "inscription, clue, tablet, or phrase without quoting its exact words and "
-    "question. A text encounter must show a visible target or mechanism, or ask a "
-    "clear question. Vary the opening sentence from the recent floors and avoid "
-    "repeating stock scenery or fantasy clichés. In funny mode, stay absurd but "
-    "concrete."
+    "four short sentences. Include at least one concrete, observable detail and "
+    "name one specific object or feature. Make the situation surprising and "
+    "specific: give it a twist, dilemma, or unusual feature so the hero must think "
+    "or improvise. A mood or gesture without an objective is not an encounter. A "
+    "text encounter must show a visible target or mechanism, or ask a clear "
+    "question. Vary the opening sentence from recent floors and avoid repeating "
+    "stock scenery or fantasy clichés. In funny mode, stay absurd but concrete."
 )
 
 # The service draws one trouble cue and one opening shape per floor from the
 # run's seeded RNG, so variety is structural instead of left to the model.
 ENCOUNTER_SCENE_CUE_RULES = (
     "This floor's scene cue is supplied below. Use its kind of trouble and opening "
-    "shape as inspiration for what happens and how the scene starts. Interpret the "
-    "cue imaginatively, not as text to quote. Ask a riddle only when the kind of "
-    "trouble is a riddle, puzzle, or inscription; otherwise make the encounter "
-    "about the trouble named in the cue and set answer to null."
+    "shape as inspiration. Interpret the cue imaginatively and make the encounter "
+    "about that kind of trouble."
 )
 
 # Short structural examples of different scene shapes. Concrete imperatives and
@@ -88,7 +81,7 @@ ENCOUNTER_NOVELTY_RULE = (
     "All encounters already used in this run are listed above. Make this floor "
     "clearly different: a new place, a new threat, and a new problem. Do not reuse "
     "a creature, object, place, opening phrase, riddle, or answer from an earlier "
-    "floor. If a riddle was asked, invent a fresh question and answer."
+    "floor."
 )
 
 # Riddle answers are generated with the encounter but kept hidden from the
@@ -96,20 +89,15 @@ ENCOUNTER_NOVELTY_RULE = (
 # separately instead of being implied by the dice.
 RIDDLE_ANSWER_RULES = (
     "Ask a riddle only when the floor's scene cue asks for a riddle, puzzle, or "
-    "inscription. When the scene cue names another kind of trouble, or no cue is "
-    "given and the scene is an ordinary one, do not ask a riddle and set answer to "
-    "null. When you do ask a riddle, include the full riddle text in the "
-    "description and quote the question inside double quotes, ending with a "
-    "question mark. Never write only that a tablet, plaque, inscription, or carved "
-    "phrase holds a riddle without quoting the exact words and question. Make the "
-    "puzzle clever and original: use wordplay, logic, observation, counting, or a "
-    "surprising clue instead of a simple what-am-I definition. Every clue must be "
-    "fair and make exactly one answer correct. For a multiple-choice question, "
-    "state a concrete clue that selects exactly one option. Avoid stock riddles; "
-    "invent a fresh puzzle. Never reveal the answer in the description, a location "
-    "name, or an option label. Set \"answer\" to the shortest correct answer, or "
-    "null when there is no quoted question. For combat encounters, ordinary "
-    "scenes, or any description without a quoted question, set \"answer\" to null."
+    "inscription. On that floor, include the actual riddle text and a quoted "
+    "question ending with a question mark, not just a character asking the hero "
+    "to answer one, then set \"answer\" to its shortest correct answer. On any "
+    "other floor, do not ask a riddle and set \"answer\" to null. Make the puzzle "
+    "clever and original, with clues that make exactly one answer fair. Avoid "
+    "stock riddles about echoes, maps, keys, or shadows. Never mention a riddle or "
+    "inscription without quoting the question, and never reveal the answer in the "
+    "description, an option, or a location name. For combat or other non-riddle "
+    "encounters, set \"answer\" to null."
 )
 
 # The assessment already sees the encounter and the player's action, so it can
