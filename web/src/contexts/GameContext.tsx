@@ -8,8 +8,15 @@ import {
   GameState,
   ProviderId,
   RateLimitNotice,
+  RecentRun,
 } from '../types/game';
 import { ApiError, gameApi } from '../utils/api';
+import {
+  isValidRunId,
+  readRecentRuns,
+  rememberRun,
+  removeRecentRun,
+} from '../utils/recentRuns';
 import { toast } from '@/hooks/use-toast';
 
 const GAME_ID_STORAGE_KEY = 'inkdeep.gameId';
@@ -183,6 +190,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [byokRemembered, setByokRememberedState] = useState<boolean>(
     () => readStoredByok() !== null
   );
+  const [recentRuns, setRecentRuns] = useState<RecentRun[]>(() => readRecentRuns());
   // Action callbacks stay stable while still seeing the latest credential.
   const byokRef = useRef<ByokSettings | null>(byok);
   byokRef.current = byok;
@@ -219,6 +227,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const applyGameState = useCallback((next: GameState | null) => {
     setGameState(next);
+    if (next) setRecentRuns(rememberRun(next));
   }, []);
 
   const handleRateLimit = useCallback((error: unknown, fallback: GameContextType['currentScreen']) => {
@@ -342,6 +351,52 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return 'failed';
     }
   }, [applyGameState]);
+
+  const forgetRun = useCallback((uuid: string) => {
+    setRecentRuns(removeRecentRun(uuid));
+  }, []);
+
+  const continueRun = useCallback(async (uuid: string) => {
+    if (!isValidRunId(uuid)) {
+      forgetRun(uuid);
+      toast({
+        title: 'Saved adventure cleared',
+        description: 'That run reference was invalid and was removed from recent runs.'
+      });
+      return false;
+    }
+    const generation = ++gameGeneration.current;
+    setCurrentScreen('loading');
+    try {
+      const restoredState = await gameApi.getGame(uuid, 5_000, byokRef.current);
+      if (generation !== gameGeneration.current) return false;
+      applyGameState(restoredState);
+      setGameMode(restoredState.mode);
+      setCurrentScreen(screenForGameState(restoredState));
+      saveGameId(restoredState.uuid);
+      setRateLimitedUntil(null);
+      setQuotaNotice(null);
+      return true;
+    } catch (error) {
+      if (generation !== gameGeneration.current) return false;
+      console.error('Failed to resume recent run:', error);
+      if (isNotFound(error)) {
+        forgetRun(uuid);
+        setCurrentScreen('landing');
+        toast({
+          title: 'Saved adventure not found',
+          description: 'That run is no longer available and was removed from recent runs.'
+        });
+        return false;
+      }
+      setCurrentScreen('landing');
+      toast({
+        title: 'Could not resume adventure',
+        description: 'The game server could not be reached. Try again from the landing screen.'
+      });
+      return false;
+    }
+  }, [applyGameState, forgetRun]);
 
   const startGame = useCallback(async (options: GameOptions) => {
     if (isRateLimitActive()) return;
@@ -589,6 +644,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     quotaNotice,
     byok,
     byokRemembered,
+    recentRuns,
     setGameMode,
     setCurrentScreen,
     setByok,
@@ -602,6 +658,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     rerollCheck,
     purchaseItem,
     useItem,
+    continueRun,
+    forgetRun,
     startOver
   };
 

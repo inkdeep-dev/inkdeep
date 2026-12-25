@@ -17,7 +17,16 @@ import releaseData from '../../generated/releases.json';
  * identity in both modes; only the committed art changes behind it.
  */
 export const LandingScreen: React.FC = () => {
-  const { gameMode, rateLimitedUntil, quotaNotice, byok, setCurrentScreen } = useGame();
+  const {
+    gameMode,
+    rateLimitedUntil,
+    quotaNotice,
+    byok,
+    recentRuns,
+    setCurrentScreen,
+    continueRun,
+    forgetRun,
+  } = useGame();
   const budgetRead = useSharedBudget(rateLimitedUntil);
   const { budget } = budgetRead;
   const [providerMode, setProviderMode] = useState<ProviderMode>('free');
@@ -93,6 +102,57 @@ export const LandingScreen: React.FC = () => {
             </span>
           </Button>
         </div>
+
+        {recentRuns.length > 0 && (
+          <section
+            aria-label="Recent runs"
+            className={`mx-auto max-w-md rounded-sm p-3 text-left ${classes.panel}`}
+          >
+            <p className={`text-[10px] font-medium uppercase tracking-[0.22em] ${classes.accent}`}>
+              Recent runs
+            </p>
+            <ul className="mt-2">
+              {recentRuns.map((run) => (
+                <li
+                  key={run.uuid}
+                  className={`flex items-center justify-between gap-3 border-b py-2 last:border-b-0 last:pb-0 ${classes.divider}`}
+                >
+                  <div className="min-w-0">
+                    <p className={`break-words text-sm leading-snug ${classes.text}`}>
+                      {run.heroName}
+                    </p>
+                    <p className={`text-[11px] ${classes.muted}`}>
+                      {run.mode === 'fun' ? 'Fun' : 'Fantasy'} · Floor {run.currentFloor} of{' '}
+                      {run.maxFloors}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void continueRun(run.uuid)}
+                      aria-label={`Continue ${run.heroName}'s run`}
+                      className={`h-auto rounded-sm border bg-transparent px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.14em] ${classes.cta}`}
+                    >
+                      Continue
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => forgetRun(run.uuid)}
+                      aria-label={`Forget ${run.heroName}'s run`}
+                      className={`h-auto rounded-sm px-2 py-1 text-[10px] font-medium uppercase tracking-[0.14em] ${classes.link}`}
+                    >
+                      Forget
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {showDemoStatus && (
           <DemoVigil read={budgetRead} theme={classes} className="mx-auto max-w-md" />

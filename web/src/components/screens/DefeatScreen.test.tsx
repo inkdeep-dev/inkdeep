@@ -53,6 +53,9 @@ const makeContext = (overrides: Partial<GameContextType> = {}): GameContextType 
   nextFloor: vi.fn().mockResolvedValue(true),
   purchaseItem: vi.fn().mockResolvedValue(true),
   useItem: vi.fn().mockResolvedValue(true),
+  recentRuns: [],
+  continueRun: vi.fn().mockResolvedValue(true),
+  forgetRun: vi.fn(),
   startOver: vi.fn(),
   ...overrides,
 });

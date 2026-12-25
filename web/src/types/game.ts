@@ -185,6 +185,16 @@ export interface GameState {
   encounterImageRequestUrl?: string | null;
 }
 
+/** A compact local reference to a run that can be continued from landing. */
+export interface RecentRun {
+  uuid: string;
+  heroName: string;
+  mode: GameMode;
+  currentFloor: number;
+  maxFloors: number;
+  updatedAt: number;
+}
+
 /** A 429 that comes from an exhausted quota rather than a short burst limit. */
 export interface RateLimitNotice {
   scope: string;
@@ -205,6 +215,8 @@ export interface GameContextType {
   byok: ByokSettings | null;
   /** True when the credential is kept in this tab's session storage. */
   byokRemembered: boolean;
+  /** Local recent-run references, newest first, capped at five. */
+  recentRuns: RecentRun[];
   setGameMode: (mode: GameMode) => void;
   setCurrentScreen: (screen: GameContextType['currentScreen']) => void;
   setByok: (settings: ByokSettings | null) => void;
@@ -221,5 +233,9 @@ export interface GameContextType {
   purchaseItem: (itemId: string) => Promise<boolean>;
   /** Use an owned item by its id; resolves false when the use is rejected. */
   useItem: (itemId: string) => Promise<boolean>;
+  /** Resume a local recent run through GET /api/games/{id}. */
+  continueRun: (uuid: string) => Promise<boolean>;
+  /** Forget one local recent run without touching the server. */
+  forgetRun: (uuid: string) => void;
   startOver: () => void;
 }
