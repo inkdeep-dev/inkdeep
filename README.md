@@ -11,8 +11,9 @@
 # About
 
 Inkdeep is a solo text adventure with an LLM as the dungeon master. Name a hero, pick a classic
-archetype, and descend a fixed fifteen-floor dungeon. You can take a suggested action or type
-whatever you want to try, and the dungeon writes the encounters, evaluates outcomes based on your actions, generates random items and loot, all while keeping your adventure coherent and fun. 
+archetype, and descend a fixed dungeon. You can take a suggested action or type whatever you want to
+try, and the dungeon writes the encounters, evaluates outcomes based on your actions, and grants
+loot, while keeping your adventure coherent and fun.
 
 ## Public demo
 
@@ -20,10 +21,13 @@ The free demo is live at <https://inkdeep-dev.github.io/inkdeep/>: the frontend 
 
 ## How a run works
 
-1. Pick **Fantasy** or **Fun** mode and name your hero.
+1. Pick **Fantasy** or **Fun** mode, name your hero, and optionally set a content tone and boundaries.
 2. Choose one of three classic archetypes, each with its own ability scores.
-3. Resolve encounters with a suggested action or your own words. A dice roll in the background combined with the dungeon masters evaluation of your action decides the outcome.
-4. Collect loot, spend coins, build Flair (earned by creative actions), and reach the stories outcome for an epilogue on the final floor.
+3. Resolve encounters with a suggested action or your own words. A dice roll plus the dungeon master's
+   evaluation decides the outcome; failures cost health, and each run has a small reroll budget.
+4. Collect loot, spend coins in the shop, use items such as the Healing Draught, and build Flair for
+   free-text improvisation. Reaching zero health ends the run in defeat; surviving to the final floor
+   produces an epilogue and completion summary.
 
 ## Screenshots
 

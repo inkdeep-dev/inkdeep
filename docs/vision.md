@@ -27,10 +27,10 @@ Inkdeep is a zero-prep, AI-run solo dungeon crawler. A player names a hero, pick
 
 ## Experience loop
 
-1. Pick Fantasy or Fun mode and enter a hero name.
+1. Pick Fantasy or Fun mode, name a hero, and optionally choose a content tone and boundaries.
 2. Choose one of three classic hero archetypes.
-3. Resolve encounters across the configured number of floors, using suggested actions or free-form input. A failed check can be rerolled a limited number of times, and the new result stands.
-4. Read the generated epilogue after the final floor.
+3. Resolve encounters across the configured number of floors, using suggested actions or free-form input. Failed checks cost health and can be rerolled a limited number of times; the new result stands. Flair and coins come from fitting free text, the shop sells items, and the Healing Draught can be used from the hero sheet.
+4. A run ends in defeat when health reaches zero, or in an epilogue with a completion summary and legend title after the final floor. An end-of-run recap with achievements is still open (#34).
 
 ## Current non-goals
 
@@ -38,7 +38,7 @@ Inkdeep is a zero-prep, AI-run solo dungeon crawler. A player names a hero, pick
 - Production-scale storage or deployment.
 - Native mobile clients.
 - Monetization, moderation systems, or enterprise controls.
-- Asset-heavy art, audio, or animation pipelines.
+- Asset-heavy generation pipelines for art, audio, or animation. A fixed, small, curated image or audio library is separate, and tracked in [#8](https://github.com/inkdeep-dev/inkdeep/issues/8) and [#3](https://github.com/inkdeep-dev/inkdeep/issues/3).
 - A fixed multi-agent role hierarchy for development.
 
 ## Success signals
@@ -51,4 +51,12 @@ Inkdeep is a zero-prep, AI-run solo dungeon crawler. A player names a hero, pick
 
 ## Direction
 
-Near-term work is organized around the open backlog: language selection, items and character stats, random events, frontend layout fixes, icons and images, background music, and Playwright system tests. New work should strengthen the core loop or remove a concrete player-facing obstacle before adding a new surface area.
+The backlog is tracked in GitHub Issues. In priority order, the next player-facing work is:
+
+1. Let players choose a short or standard run length ([#74](https://github.com/inkdeep-dev/inkdeep/issues/74)).
+2. Add an end-of-run recap with achievements and sharing ([#34](https://github.com/inkdeep-dev/inkdeep/issues/34)).
+3. Add an adventure journal with full event history ([#31](https://github.com/inkdeep-dev/inkdeep/issues/31)).
+4. Add a daily seeded challenge ([#33](https://github.com/inkdeep-dev/inkdeep/issues/33)) and language selection ([#1](https://github.com/inkdeep-dev/inkdeep/issues/1)).
+5. Explore deeper run systems such as a tutorial ([#90](https://github.com/inkdeep-dev/inkdeep/issues/90)), signature archetype abilities ([#194](https://github.com/inkdeep-dev/inkdeep/issues/194)), boons and banes ([#193](https://github.com/inkdeep-dev/inkdeep/issues/193)), quests ([#199](https://github.com/inkdeep-dev/inkdeep/issues/199)), companions ([#197](https://github.com/inkdeep-dev/inkdeep/issues/197)), and a final nemesis ([#196](https://github.com/inkdeep-dev/inkdeep/issues/196)).
+
+New work should strengthen the core loop or remove a concrete player-facing obstacle before adding a new surface area.
