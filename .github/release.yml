@@ -1,0 +1,14 @@
+changelog:
+  exclude:
+    labels:
+      - dependencies
+      - docker
+      - github_actions
+      - python:uv
+      - javascript
+      - no-changelog
+    authors:
+      - dependabot[bot]
+  categories:
+    - title: What's Changed
+      labels: ["*"]
