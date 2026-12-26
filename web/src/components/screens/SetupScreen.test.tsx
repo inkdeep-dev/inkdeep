@@ -145,15 +145,24 @@ describe("SetupScreen hero name", () => {
     });
   });
 
-  it("sends chosen content boundaries", () => {
+  it("keeps content boundary fields behind a settings dialog", () => {
     const game = renderScreen();
 
+    expect(screen.queryByLabelText("Tone")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Boundary note (optional)")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Content settings" }));
+    const dialog = screen.getByRole("alertdialog", { name: "Content settings" });
+    expect(dialog).toBeVisible();
     fireEvent.change(screen.getByLabelText("Tone"), { target: { value: "family-friendly" } });
     fireEvent.click(screen.getByLabelText("Horror"));
     fireEvent.click(screen.getByLabelText("Romance"));
     fireEvent.change(screen.getByLabelText("Boundary note (optional)"), {
       target: { value: "  no spiders  " },
     });
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+
     fireEvent.click(screen.getByRole("button", { name: "Embark on Adventure" }));
 
     expect(game.startGame).toHaveBeenCalledWith({

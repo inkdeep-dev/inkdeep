@@ -7,18 +7,13 @@ import { useGame } from '../../contexts/GameContext';
 import { ContentOptOut, ContentTone, GameMode, GameOptions } from '../../types/game';
 import { StaticScreenBackground } from '../StaticScreenBackground';
 import { ByokPanel } from '../ByokPanel';
+import { ContentSettingsDialog } from '../ContentSettingsDialog';
 import { RulesDialog } from '../RulesDialog';
 import { useSharedBudget } from '../../hooks/useSharedBudget';
 import { gameTheme } from '../../theme/gameTheme';
 
 /** Name used when the player does not care to type one of their own. */
 const DEFAULT_HERO_NAME = 'Hero';
-const OPT_OUT_OPTIONS: { id: ContentOptOut; label: string }[] = [
-  { id: 'graphic-violence', label: 'Graphic violence' },
-  { id: 'horror', label: 'Horror' },
-  { id: 'romance', label: 'Romance' },
-];
-const MAX_BOUNDARY_NOTE_LENGTH = 200;
 
 export const SetupScreen: React.FC = () => {
   const { startGame, gameMode, setGameMode, rateLimitedUntil, quotaNotice, byok } = useGame();
@@ -67,12 +62,6 @@ export const SetupScreen: React.FC = () => {
     };
     
     startGame(options);
-  };
-
-  const toggleOptOut = (id: ContentOptOut) => {
-    setOptOuts((current) =>
-      current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id]
-    );
   };
 
   const classes = gameTheme(gameMode);
@@ -147,70 +136,17 @@ export const SetupScreen: React.FC = () => {
               className={`h-11 rounded-sm border-2 focus:ring-2 ${classes.field}`}
               maxLength={30}
             />
-            <div className="flex justify-end">
-              <RulesDialog theme={classes} />
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            <h3 className={`text-[10px] font-medium uppercase tracking-[0.22em] ${classes.muted}`}>
-              Content Boundaries
-            </h3>
-            <div className="space-y-1.5">
-              <label
-                htmlFor="content-tone"
-                className={`text-[10px] font-medium uppercase tracking-[0.2em] ${classes.muted}`}
-              >
-                Tone
-              </label>
-              <select
-                id="content-tone"
-                value={tone}
-                onChange={(event) => setTone(event.target.value as ContentTone)}
-                className={`h-10 w-full rounded-sm border-2 px-3 text-sm focus:outline-none focus:ring-2 ${classes.field}`}
-              >
-                <option value="family-friendly">Family-friendly</option>
-                <option value="standard">Standard</option>
-                <option value="dark">Dark</option>
-              </select>
-            </div>
-            <fieldset>
-              <legend className={`text-[10px] font-medium uppercase tracking-[0.2em] ${classes.muted}`}>
-                Keep out
-              </legend>
-              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
-                {OPT_OUT_OPTIONS.map((option) => (
-                  <label
-                    key={option.id}
-                    className={`flex items-center gap-2 text-xs ${classes.text}`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={optOuts.includes(option.id)}
-                      onChange={() => toggleOptOut(option.id)}
-                      className="h-3.5 w-3.5 accent-current"
-                    />
-                    <span>{option.label}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <div className="space-y-1.5">
-              <label
-                htmlFor="boundary-note"
-                className={`text-[10px] font-medium uppercase tracking-[0.2em] ${classes.muted}`}
-              >
-                Boundary note (optional)
-              </label>
-              <Input
-                id="boundary-note"
-                type="text"
-                placeholder="Anything to keep off-limits..."
-                value={customBoundary}
-                onChange={(event) => setCustomBoundary(event.target.value)}
-                maxLength={MAX_BOUNDARY_NOTE_LENGTH}
-                className={`h-10 rounded-sm border-2 focus:ring-2 ${classes.field}`}
+            <div className="flex flex-wrap items-center justify-end gap-x-2">
+              <ContentSettingsDialog
+                theme={classes}
+                tone={tone}
+                optOuts={optOuts}
+                custom={customBoundary}
+                onToneChange={setTone}
+                onOptOutsChange={setOptOuts}
+                onCustomChange={setCustomBoundary}
               />
+              <RulesDialog theme={classes} />
             </div>
           </div>
 
