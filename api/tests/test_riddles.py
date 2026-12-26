@@ -320,6 +320,27 @@ def test_create_event_repairs_a_riddle_on_a_non_riddle_cue() -> None:
     assert "not a riddle" in model.calls[1]
 
 
+def test_persistent_non_riddle_cue_riddle_is_accepted_after_repair() -> None:
+    scenario = Scenario(scenario_description="A hall.")
+    character = Character(character_description="A seeker.")
+    payload = {
+        "description": 'A plaque asks: "I show roads and rivers on folded paper. What am I?"',
+        "type": "text",
+        "options": [],
+        "answer": "map",
+    }
+    model = _ScriptedModel(json.dumps(payload), json.dumps(payload))
+
+    event = DungeonMaster(model).create_event(
+        scenario,
+        character,
+        scene_cue=("a trap or mechanical hazard", "arrival: the hero comes upon the scene"),
+    )
+
+    assert event.riddle_answer == "map"
+    assert len(model.calls) == 2
+
+
 def test_create_event_allows_a_riddle_on_a_riddle_cue() -> None:
     scenario = Scenario(scenario_description="A hall.")
     character = Character(character_description="A seeker.")

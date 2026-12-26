@@ -814,10 +814,17 @@ class DungeonMaster:
         skip_quality_checks: bool = False,
     ):
         payload = parse_event(text)
-        cue_problem = _scene_cue_problem(payload, scene_cue)
-        problem = cue_problem or _riddle_layout_problem(payload)
-        if problem is None and not skip_quality_checks:
-            problem = _event_validation_problem(payload, history, items)
+        riddle_problem = _riddle_layout_problem(payload)
+        cue_problem = None
+        if skip_quality_checks:
+            problem = riddle_problem
+        else:
+            cue_problem = _scene_cue_problem(payload, scene_cue)
+            problem = (
+                cue_problem
+                or riddle_problem
+                or _event_validation_problem(payload, history, items)
+            )
         if problem:
             if (
                 not cue_problem

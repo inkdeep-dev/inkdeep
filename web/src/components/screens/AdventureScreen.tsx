@@ -520,17 +520,20 @@ export const AdventureScreen: React.FC = () => {
             >
               {gameState.characterDescription}
             </p>
-            {boundaryLabels && (
-              <p
-                data-testid="content-boundaries"
-                className={`mt-2 break-words text-[11px] leading-relaxed ${classes.muted}`}
-              >
-                Tone: {boundaryLabels.tone}
-                {boundaryLabels.optOuts.length > 0 &&
-                  ` · Avoiding: ${boundaryLabels.optOuts.join(', ')}`}
-                {boundaryLabels.custom && ` · Note: ${boundaryLabels.custom}`}
-              </p>
-            )}
+            {boundaryLabels &&
+              (gameState.boundaries?.tone !== 'standard' ||
+                boundaryLabels.optOuts.length > 0 ||
+                boundaryLabels.custom) && (
+                <p
+                  data-testid="content-boundaries"
+                  className={`mt-2 break-words text-[11px] leading-relaxed ${classes.muted}`}
+                >
+                  Tone: {boundaryLabels.tone}
+                  {boundaryLabels.optOuts.length > 0 &&
+                    ` · Avoiding: ${boundaryLabels.optOuts.join(', ')}`}
+                  {boundaryLabels.custom && ` · Note: ${boundaryLabels.custom}`}
+                </p>
+              )}
           </section>
           <HeroSheet
             stats={gameState.stats}
