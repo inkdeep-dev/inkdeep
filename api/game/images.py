@@ -31,7 +31,7 @@ DEFAULT_EMBEDDINGS_PATH = (
 DEFAULT_EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 DEFAULT_EMBEDDING_DIMENSIONS = 384
 DEFAULT_MATCH_THRESHOLD = 0.45
-DEFAULT_MATCH_MARGIN = 0.05
+DEFAULT_MATCH_MARGIN = 0.03
 DEFAULT_MISS_LOG_PATH = Path(__file__).resolve().parents[1] / "asset_misses.jsonl"
 ASSET_ISSUE_REPO = "inkdeep-dev/assets"
 

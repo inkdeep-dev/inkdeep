@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "library_version": "generated-2026-11-25",
+  "library_version": "generated-2026-12-26",
   "entries": [
     {
       "id": "an-ash-wyrm-uncoils-from-24d17fab",
@@ -495,7 +495,7 @@
     {
       "id": "a-narrow-records-room-corridor-0443613c",
       "file": "scenes/a-narrow-records-room-corridor-0443613c.webp",
-      "name": "A narrow records-room corridor with beige carpet tiles, a low acoustic ceiling, ",
+      "name": "A narrow records-room corridor with beige carpet tiles, a low acoustic ceiling,",
       "description": "A brass-bound treasure chest blocks the corridor with a tiny picket sign: ON STRIKE — NO LOOT UNTIL BREAK. Behind it, the wall hums the chorus of a song you almost know, which is somehow worse than the strike.",
       "kind": "encounter",
       "license": "generated (flux-1-schnell)",
@@ -518,12 +518,12 @@
       "tags": [],
       "scene": "A narrow flooded side corridor of slick grey flagstones and low barrel-vaulted stone, lit by a faint greenish gleam from the standing water; rusted iron tracks are set into the masonry along both walls.",
       "mode": "fantasy",
-      "alt": "A narrow flooded side corridor of slick grey flagstones and low barrel-vaulted stone, lit by a faint greenish gleam from the standing water; rusted iron tracks "
+      "alt": "A narrow flooded side corridor of slick grey flagstones and low barrel-vaulted stone, lit by a faint greenish gleam from the standing water; rusted iron tracks"
     },
     {
       "id": "a-narrow-underground-corridor-of-aba493a7",
       "file": "scenes/a-narrow-underground-corridor-of-aba493a7.webp",
-      "name": "A narrow underground corridor of rough-hewn grey stone, its damp walls streaked ",
+      "name": "A narrow underground corridor of rough-hewn grey stone, its damp walls streaked",
       "description": "A knot of gaunt cave rats spills from a crack in the Undermarch wall, teeth bared and eyes bright with hunger. They fan out to nip at your heels, more nuisance than menace but quick enough to draw blood.",
       "kind": "encounter",
       "license": "generated (flux-1-schnell)",
@@ -546,7 +546,7 @@
       "tags": [],
       "scene": "A narrow underground tunnel of rough grey stone, its low walls stained with damp and its floor coated in stale dust. A broken niche opens in one wall beneath a faint, cold draft, and the only light is a dim seepage from beyond the bend.",
       "mode": "fantasy",
-      "alt": "A narrow underground tunnel of rough grey stone, its low walls stained with damp and its floor coated in stale dust. A broken niche opens in one wall beneath a "
+      "alt": "A narrow underground tunnel of rough grey stone, its low walls stained with damp and its floor coated in stale dust. A broken niche opens in one wall beneath a"
     },
     {
       "id": "a-narrow-stone-stairwell-descend-4c08e220",
@@ -616,7 +616,7 @@
       "tags": [],
       "scene": "A narrow stone corridor with a low vaulted ceiling, its grey flagstone floor worn smooth and its walls stained by damp and age. Dim amber light seeps from iron sconces along the walls, revealing chalky dust and faint cracks in the masonry.",
       "mode": "fantasy",
-      "alt": "A narrow stone corridor with a low vaulted ceiling, its grey flagstone floor worn smooth and its walls stained by damp and age. Dim amber light seeps from iron "
+      "alt": "A narrow stone corridor with a low vaulted ceiling, its grey flagstone floor worn smooth and its walls stained by damp and age. Dim amber light seeps from iron"
     },
     {
       "id": "a-narrow-stone-drainage-corridor-0642d203",
@@ -691,7 +691,7 @@
     {
       "id": "a-narrow-supply-corridor-with-a18ae8a3",
       "file": "scenes/a-narrow-supply-corridor-with-a18ae8a3.webp",
-      "name": "A narrow supply corridor with beige linoleum flooring, scuffed cream walls, and ",
+      "name": "A narrow supply corridor with beige linoleum flooring, scuffed cream walls, and",
       "description": "A mop-bucket golem clanks out of a supply closet, blocking the corridor and demanding you fill out Form 27-B before it will let you pass. It sloshes with gray water and has clearly been practicing its intimidating stance in a mirror.",
       "kind": "encounter",
       "license": "generated (flux-1-schnell)",
@@ -714,7 +714,7 @@
       "tags": [],
       "scene": "A narrow stone gate corridor with a low vaulted ceiling, its worn flagstones slick with damp and its walls darkened by moss and old mortar. A rusted portcullis hangs in a heavy archway at the far end, while cold grey light falls through high arrow slits onto the wet stone.",
       "mode": "fantasy",
-      "alt": "A narrow stone gate corridor with a low vaulted ceiling, its worn flagstones slick with damp and its walls darkened by moss and old mortar. A rusted portcullis "
+      "alt": "A narrow stone gate corridor with a low vaulted ceiling, its worn flagstones slick with damp and its walls darkened by moss and old mortar. A rusted portcullis"
     },
     {
       "id": "a-narrow-side-passage-of-b1bc140a",
@@ -728,7 +728,7 @@
       "tags": [],
       "scene": "A narrow side passage of damp grey stone, its low barrel-vaulted ceiling stained with seepage and its floor worn smooth beneath a faint greenish gloom. A heavy iron portcullis is set into the far archway, flanked by rust-streaked hinges and rough-cut blocks.",
       "mode": "fantasy",
-      "alt": "A narrow side passage of damp grey stone, its low barrel-vaulted ceiling stained with seepage and its floor worn smooth beneath a faint greenish gloom. A heavy "
+      "alt": "A narrow side passage of damp grey stone, its low barrel-vaulted ceiling stained with seepage and its floor worn smooth beneath a faint greenish gloom. A heavy"
     },
     {
       "id": "a-low-crypt-passage-of-d7411ffe",
@@ -747,7 +747,7 @@
     {
       "id": "a-beige-office-stairwell-with-b1e94ca4",
       "file": "scenes/a-beige-office-stairwell-with-b1e94ca4.webp",
-      "name": "A beige office stairwell with scuffed linoleum steps, grey steel handrails, and ",
+      "name": "A beige office stairwell with scuffed linoleum steps, grey steel handrails, and",
       "description": "A laminated sign on the dungeon wall reads 'STAIRWAY OUT OF ORDER — PLEASE USE ALTERNATE VERTICALITY,' while the steps beneath you quietly rearrange themselves into a modest complaint form. The humming in the walls stops, expectantly.",
       "kind": "encounter",
       "license": "generated (flux-1-schnell)",
@@ -840,7 +840,7 @@
       "tags": [],
       "scene": "A low stone corridor of wet grey blocks, with iron floor grates and a rusted portcullis fixed at one end. Dim greenish light falls through narrow ceiling slits onto films of brackish water and moss-dark mortar.",
       "mode": "fantasy",
-      "alt": "A low stone corridor of wet grey blocks, with iron floor grates and a rusted portcullis fixed at one end. Dim greenish light falls through narrow ceiling slits "
+      "alt": "A low stone corridor of wet grey blocks, with iron floor grates and a rusted portcullis fixed at one end. Dim greenish light falls through narrow ceiling slits"
     },
     {
       "id": "a-collapsed-stone-corridor-of-2ca1e663",
@@ -896,7 +896,7 @@
       "tags": [],
       "scene": "A narrow subterranean corridor of damp grey stone, its barrel-vaulted ceiling beaded with moisture and lit by a faint greenish glow from shallow wall niches. A shallow channel runs along the worn flagstones, and a rusted iron grate sits low in one wall.",
       "mode": "fantasy",
-      "alt": "A narrow subterranean corridor of damp grey stone, its barrel-vaulted ceiling beaded with moisture and lit by a faint greenish glow from shallow wall niches. A "
+      "alt": "A narrow subterranean corridor of damp grey stone, its barrel-vaulted ceiling beaded with moisture and lit by a faint greenish glow from shallow wall niches. A"
     },
     {
       "id": "a-low-stone-gatehouse-corridor-959a6d40",
@@ -943,7 +943,7 @@
     {
       "id": "a-low-undercroft-corridor-of-d37ccf09",
       "file": "scenes/a-low-undercroft-corridor-of-d37ccf09.webp",
-      "name": "A low undercroft corridor of damp grey flagstones and soot-stained masonry, its ",
+      "name": "A low undercroft corridor of damp grey flagstones and soot-stained masonry, its",
       "description": "A slab of ceiling gives way behind you, and the dark beneath the Undermarch spills out a tide of pale cellar-rats, their eyes like wet coins. They flow around your boots, gnawing at the straps of your plate with a patience that is almost thoughtful.",
       "kind": "encounter",
       "license": "generated (flux-1-schnell)",
@@ -957,7 +957,7 @@
     {
       "id": "a-low-natural-cavern-of-d6f85ad2",
       "file": "scenes/a-low-natural-cavern-of-d6f85ad2.webp",
-      "name": "A low natural cavern of damp grey limestone, its floor uneven and its rear wall ",
+      "name": "A low natural cavern of damp grey limestone, its floor uneven and its rear wall",
       "description": "A knot of pale cave rats spills from a cracked wall, their eyes bright as wet coins and their hunger unafraid of lantern light.",
       "kind": "encounter",
       "license": "generated (flux-1-schnell)",
@@ -966,7 +966,7 @@
       "tags": [],
       "scene": "A low natural cavern of damp grey limestone, its floor uneven and its rear wall split by a narrow fissure. Dim greenish light seeps through the crack, staining the rough stone and shallow ledges in muted moss tones.",
       "mode": "fantasy",
-      "alt": "A low natural cavern of damp grey limestone, its floor uneven and its rear wall split by a narrow fissure. Dim greenish light seeps through the crack, staining "
+      "alt": "A low natural cavern of damp grey limestone, its floor uneven and its rear wall split by a narrow fissure. Dim greenish light seeps through the crack, staining"
     },
     {
       "id": "a-ruined-subterranean-corridor-o-b67e650e",
@@ -994,7 +994,7 @@
       "tags": [],
       "scene": "A low, vaulted drain-channel of slimy green-black brick, its floor split by a shallow channel of stagnant water beneath a curved ceiling. Dim, damp light seeps through narrow grates above, staining the mortar in ochre and grey.",
       "mode": "fantasy",
-      "alt": "A low, vaulted drain-channel of slimy green-black brick, its floor split by a shallow channel of stagnant water beneath a curved ceiling. Dim, damp light seeps "
+      "alt": "A low, vaulted drain-channel of slimy green-black brick, its floor split by a shallow channel of stagnant water beneath a curved ceiling. Dim, damp light seeps"
     },
     {
       "id": "a-narrow-records-room-corridor-54165d04",
@@ -1008,7 +1008,7 @@
       "tags": [],
       "scene": "A narrow records-room corridor of scuffed beige linoleum and tired municipal-green walls, with a low drop ceiling and a closed break-room door set into the far wall. Fluorescent panels cast a flat, chalky light past shallow supply-room thresholds and a framed fire-safety notice.",
       "mode": "fun",
-      "alt": "A narrow records-room corridor of scuffed beige linoleum and tired municipal-green walls, with a low drop ceiling and a closed break-room door set into the far "
+      "alt": "A narrow records-room corridor of scuffed beige linoleum and tired municipal-green walls, with a low drop ceiling and a closed break-room door set into the far"
     },
     {
       "id": "a-narrow-stone-corridor-of-560831e6",
@@ -1036,12 +1036,12 @@
       "tags": [],
       "scene": "A narrow stone stairway descends between cracked masonry walls, its worn steps fading into cold grey shadow. Damp stains the blocks in muted browns and greens, and a heavy timber beam crosses the ceiling at a crooked angle.",
       "mode": "fantasy",
-      "alt": "A narrow stone stairway descends between cracked masonry walls, its worn steps fading into cold grey shadow. Damp stains the blocks in muted browns and greens, "
+      "alt": "A narrow stone stairway descends between cracked masonry walls, its worn steps fading into cold grey shadow. Damp stains the blocks in muted browns and greens,"
     },
     {
       "id": "a-flooded-stone-stairway-landing-21c3236e",
       "file": "scenes/a-flooded-stone-stairway-landing-21c3236e.webp",
-      "name": "A flooded stone stairway landing, its worn flagstones submerged beneath shallow ",
+      "name": "A flooded stone stairway landing, its worn flagstones submerged beneath shallow",
       "description": "The stair spills onto a flooded landing where a cracked bronze bell hangs from a single rusted chain, and as your lantern light touches the water, something beneath it knocks the bell once — politely, deliberately, like a host announcing a guest.",
       "kind": "encounter",
       "license": "generated (flux-1-schnell)",
@@ -1050,12 +1050,12 @@
       "tags": [],
       "scene": "A flooded stone stairway landing, its worn flagstones submerged beneath shallow dark water and its low vaulted ceiling built from damp grey masonry. Pale light reflects across green-black algae on the walls and mineral streaks in the wet stone.",
       "mode": "fantasy",
-      "alt": "A flooded stone stairway landing, its worn flagstones submerged beneath shallow dark water and its low vaulted ceiling built from damp grey masonry. Pale light "
+      "alt": "A flooded stone stairway landing, its worn flagstones submerged beneath shallow dark water and its low vaulted ceiling built from damp grey masonry. Pale light"
     },
     {
       "id": "a-narrow-office-corridor-with-e5776373",
       "file": "scenes/a-narrow-office-corridor-with-e5776373.webp",
-      "name": "A narrow office corridor with beige linoleum, drop-ceiling panels, and a single ",
+      "name": "A narrow office corridor with beige linoleum, drop-ceiling panels, and a single",
       "description": "A pack of mismatched office chairs rolls out of a side corridor, squeaking in formation and blocking the only dry path. Their leader has a cup holder, a bent armrest, and a very specific grievance.",
       "kind": "encounter",
       "license": "generated (flux-1-schnell)",
@@ -1176,7 +1176,7 @@
       "tags": [],
       "scene": "A narrow office corridor with beige linoleum flooring, pale green walls, and a low ceiling of stained acoustic tiles; a weak amber emergency light glows beside a closed fire door.",
       "mode": "fun",
-      "alt": "A narrow office corridor with beige linoleum flooring, pale green walls, and a low ceiling of stained acoustic tiles; a weak amber emergency light glows beside "
+      "alt": "A narrow office corridor with beige linoleum flooring, pale green walls, and a low ceiling of stained acoustic tiles; a weak amber emergency light glows beside"
     },
     {
       "id": "a-narrow-stone-corridor-of-e408f134",
@@ -1190,7 +1190,7 @@
       "tags": [],
       "scene": "A narrow stone corridor of damp grey masonry, its uneven flagstones sagging toward a dark void, with a cracked iron drain set low in one wall. Faint cold light catches the wet stone and leaves the far end in deep shadow.",
       "mode": "fantasy",
-      "alt": "A narrow stone corridor of damp grey masonry, its uneven flagstones sagging toward a dark void, with a cracked iron drain set low in one wall. Faint cold light "
+      "alt": "A narrow stone corridor of damp grey masonry, its uneven flagstones sagging toward a dark void, with a cracked iron drain set low in one wall. Faint cold light"
     },
     {
       "id": "a-moldering-fourth-floor-storero-cd427a58",
@@ -1218,7 +1218,7 @@
       "tags": [],
       "scene": "A narrow stone corridor in the Undermarch, its floor of cracked flagstones pitched toward a lower gallery beneath a low vaulted ceiling. Grey masonry walls and a faint, sourceless glow give the passage a cold, shadowed cast.",
       "mode": "fantasy",
-      "alt": "A narrow stone corridor in the Undermarch, its floor of cracked flagstones pitched toward a lower gallery beneath a low vaulted ceiling. Grey masonry walls and "
+      "alt": "A narrow stone corridor in the Undermarch, its floor of cracked flagstones pitched toward a lower gallery beneath a low vaulted ceiling. Grey masonry walls and"
     },
     {
       "id": "a-records-room-corridor-with-621a3515",
@@ -1265,7 +1265,7 @@
     {
       "id": "a-narrow-flooded-corridor-in-4a151fd9",
       "file": "scenes/a-narrow-flooded-corridor-in-4a151fd9.webp",
-      "name": "A narrow flooded corridor in the Undermarch, where wet grey stone walls rise to ",
+      "name": "A narrow flooded corridor in the Undermarch, where wet grey stone walls rise to",
       "description": "A rusted portcullis shudders loose in the Undermarch’s ceiling, shedding grit as its teeth hang over a narrow flooded passage. The old mechanism groans, one chain link from dropping.",
       "kind": "encounter",
       "license": "generated (flux-1-schnell)",
@@ -1293,7 +1293,7 @@
     {
       "id": "a-narrow-underground-corridor-of-20febd4d",
       "file": "scenes/a-narrow-underground-corridor-of-20febd4d.webp",
-      "name": "A narrow underground corridor of damp grey brick and cracked flagstones, with a ",
+      "name": "A narrow underground corridor of damp grey brick and cracked flagstones, with a",
       "description": "A slab of the ceiling gives way behind you, and from the rubble spill three lean rats the size of hounds, their fur crusted with old mortar and their teeth bared for the warmth of fresh blood.",
       "kind": "encounter",
       "license": "generated (flux-1-schnell)",
@@ -1307,7 +1307,7 @@
     {
       "id": "a-low-stone-crypt-with-eb740a9d",
       "file": "scenes/a-low-stone-crypt-with-eb740a9d.webp",
-      "name": "A low stone crypt with a floor of grey flagstones, squat pillars, and a shallow ",
+      "name": "A low stone crypt with a floor of grey flagstones, squat pillars, and a shallow",
       "description": "The flagstones split with a dry crack and a boil of pale centipedes pours out, each one as long as your forearm. They do not scatter — they spread, circling your boots with the patience of things that have eaten knights before.",
       "kind": "encounter",
       "license": "generated (flux-1-schnell)",
@@ -1317,6 +1317,286 @@
       "scene": "A low stone crypt with a floor of grey flagstones, squat pillars, and a shallow barrel-vaulted ceiling, lit by a narrow shaft of pale green light. The walls are damp-stained limestone, and the air is cold, still, and dry.",
       "mode": "fantasy",
       "alt": "A low stone crypt with a floor of grey flagstones, squat pillars, and a shallow barrel-vaulted ceiling, lit by a narrow shaft of pale green light. The walls are"
+    },
+    {
+      "id": "a-dim-low-vaulted-chamber-f541c07b",
+      "file": "scenes/a-dim-low-vaulted-chamber-f541c07b.webp",
+      "name": "A dim, low vaulted chamber of the Undermarch, its stone walls slick with moistur",
+      "description": "The cramped chamber of the Undermarch smells of damp stone and rust. A hulking cave rat claws at a broken iron chandelier that sways above a shallow pool of oily water. The chandelier's chain snaps and a heavy iron rod swings toward the hero's head. A glint of a copper coin lies at the pool's edge, barely visible beneath the grime.",
+      "kind": "encounter",
+      "license": "generated",
+      "author": "inkdeep",
+      "checksum": "sha256:5fb156c755094dbf79c2d12c036e5d518e77379b7bc64f9654ae079adbcf6541",
+      "tags": [],
+      "scene": "A dim, low vaulted chamber of the Undermarch, its stone walls slick with moisture and veined with rusted ironwork, is lit by a faint, greenish glow filtering through cracks in the ceiling. A shallow pool of oily water reflects the gloom, while a broken iron chandelier hangs crookedly from a rusted chain above, casting long shadows across the uneven stone floor.",
+      "mode": "fantasy",
+      "alt": "A dim, low vaulted chamber of the Undermarch, its stone walls slick with moisture and veined with rusted ironwork, is lit by a faint, greenish glow filtering th"
+    },
+    {
+      "id": "a-bland-office-corridor-lined-e410d11b",
+      "file": "scenes/a-bland-office-corridor-lined-e410d11b.webp",
+      "name": "A bland office corridor lined with beige carpet and fluorescent lights flickerin",
+      "description": "In the cracked marble hall of the Undermarch, a massive stone golem shudders as a loose chandelier swings above it. Its granite fists slam the floor, sending a trembling echo that rattles the nearby piles of dust. A single iron chain hangs from the chandelier, glinting like a tempting rope. The golem’s eye glows crimson, daring you to move.",
+      "kind": "encounter",
+      "license": "generated",
+      "author": "inkdeep",
+      "checksum": "sha256:af9ef5822f166290f53e536a4a6edbbb356a62c458532895299f403acf02ee71",
+      "tags": [],
+      "scene": "A bland office corridor lined with beige carpet and fluorescent lights flickering overhead, the walls painted a dull off‑white and punctuated by identical fire‑exit doors; a thin strip of daylight seeps in through a small high window, casting a faint, cold glow across the linoleum floor.",
+      "mode": "fun",
+      "alt": "A bland office corridor lined with beige carpet and fluorescent lights flickering overhead, the walls painted a dull off‑white and punctuated by identical fire‑"
+    },
+    {
+      "id": "a-narrow-dimly-lit-hallway-734a9807",
+      "file": "scenes/a-narrow-dimly-lit-hallway-734a9807.webp",
+      "name": "A narrow, dimly lit hallway of low concrete walls, lined with rust‑stained metal",
+      "description": "In the cramped Hall of Echoing Pipes, a rusted metal crate rattles violently on a slick floor. A swinging pendulum made of old washing ropes slams toward the crate each second. The stone wall behind the crate hums a half‑remembered tune that seems to vibrate the air. A lone, half‑opened bottle of oil sits near the pendulum's anchor, glinting in the dim light.",
+      "kind": "encounter",
+      "license": "generated",
+      "author": "inkdeep",
+      "checksum": "sha256:c86342f5d3c3b7cf2898078115c752cfca01a6e6d51051c2e026fa342c558020",
+      "tags": [],
+      "scene": "A narrow, dimly lit hallway of low concrete walls, lined with rust‑stained metal pipes that snake along the ceiling, its slick gray floor reflecting the weak fluorescent glow. The air is heavy with the faint smell of oil, and the space feels cramped and oddly reverberant.",
+      "mode": "fun",
+      "alt": "A narrow, dimly lit hallway of low concrete walls, lined with rust‑stained metal pipes that snake along the ceiling, its slick gray floor reflecting the weak fl"
+    },
+    {
+      "id": "a-dim-low-stone-hall-b4bbbe3a",
+      "file": "scenes/a-dim-low-stone-hall-b4bbbe3a.webp",
+      "name": "A dim, low stone hall deep beneath the earth, its walls rough-hewn from basalt a",
+      "description": "In the dim chamber of the Undermarch, a rattling cage swings from a broken iron chain, its door ajar and a snarling black ferret poised to leap out. A shattered lantern flickers on a stone pedestal, casting jittery shadows across the floor. The ferret claws at the cage, ready to pounce on anything that disturbs its cramped prison. A loose slab of basalt lies near the cage, its edge sharp enough to split the chain.",
+      "kind": "encounter",
+      "license": "generated",
+      "author": "inkdeep",
+      "checksum": "sha256:2f5e207bc836d7e843e883a52492b2efb76af4a901c9f819d78d4efabe7e8d81",
+      "tags": [],
+      "scene": "A dim, low stone hall deep beneath the earth, its walls rough-hewn from basalt and damp with a faint mist, is illuminated only by a weak, flickering lantern perched on a cracked pedestal; a rusted iron chain hangs from a cracked archway, its broken links dangling over a cold stone floor.",
+      "mode": "fantasy",
+      "alt": "A dim, low stone hall deep beneath the earth, its walls rough-hewn from basalt and damp with a faint mist, is illuminated only by a weak, flickering lantern per"
+    },
+    {
+      "id": "a-dimly-lit-basalt-corridor-55406292",
+      "file": "scenes/a-dimly-lit-basalt-corridor-55406292.webp",
+      "name": "A dimly lit basalt corridor, its vaulted walls lined with cracked marble and soo",
+      "description": "The stone chamber of the Undermarch trembles as a massive golem awakens, its basalt limbs creaking. A rusted iron mace hangs from a broken chain, swaying above a cracked marble pedestal. A shallow pool of water reflects the golem's glowing eyes, and a loose slab lies near its foot. The golem's stone fist slams the floor, sending a spray of dust toward you.",
+      "kind": "encounter",
+      "license": "generated",
+      "author": "inkdeep",
+      "checksum": "sha256:8b364b95b2853da3fa6fbeabeaf9cdf1e297c544ff42473ede77d16381068e50",
+      "tags": [],
+      "scene": "A dimly lit basalt corridor, its vaulted walls lined with cracked marble and soot‑stained stone, stretches forward beneath a low, vaulted ceiling where shafts of weak gray light filter through cracks in the rock. A shallow, stagnant pool mirrors the gloom, and a rust‑stained iron chain hangs from a broken archway, while a loose stone slab lies at the far end.",
+      "mode": "fantasy",
+      "alt": "A dimly lit basalt corridor, its vaulted walls lined with cracked marble and soot‑stained stone, stretches forward beneath a low, vaulted ceiling where shafts o"
+    },
+    {
+      "id": "the-hall-of-echoes-is-da827c98",
+      "file": "scenes/the-hall-of-echoes-is-da827c98.webp",
+      "name": "The Hall of Echoes is a vast, vaulted cavern of smooth stone, its walls lined wi",
+      "description": "The cavernous Hall of Echoes is filled with a low, resonant hum as crystal stalactites drip liquid amber onto the stone floor. A massive, pale-skinned stone golem shudders, its single glowing eye fixed on you, and a broken iron cage rattles nearby, its door ajar. A thick rope coils around a rusted lever just beyond the golem's crushing palm. The amber pool reflects the golem's silhouette like a dark mirror.",
+      "kind": "encounter",
+      "license": "generated",
+      "author": "inkdeep",
+      "checksum": "sha256:05b4fb5e85bbd10e5685f10809a8c224671e76abd84fd1ecda4a0dff05c052c9",
+      "tags": [],
+      "scene": "The Hall of Echoes is a vast, vaulted cavern of smooth stone, its walls lined with glittering crystal stalactites that drip amber liquid onto the cold floor, while faint shafts of pale light filter down through a high, cracked ceiling, casting a muted, golden glow over the surrounding darkness.",
+      "mode": "fantasy",
+      "alt": "The Hall of Echoes is a vast, vaulted cavern of smooth stone, its walls lined with glittering crystal stalactites that drip amber liquid onto the cold floor, wh"
+    },
+    {
+      "id": "a-dimly-lit-office-corridor-5637c5a5",
+      "file": "scenes/a-dimly-lit-office-corridor-5637c5a5.webp",
+      "name": "A dimly lit office corridor lined with bland, off‑white walls and flickering flu",
+      "description": "The Undermarch hallway bends into a cramped kitchen where a rusted kettle whistles on its own. A mischievous raccoon darts out, clutching a soggy napkin that reads \"Do Not Disturb\". The kettle's steam forms a faint melody that seems to compel the raccoon to dance. It pauses, eyeing the open pantry shelf where a single golden spoon glints.",
+      "kind": "encounter",
+      "license": "generated",
+      "author": "inkdeep",
+      "checksum": "sha256:d36c869087ba0b0cb4520cf20edba6cda22fded700aff725eb62374d41123b5e",
+      "tags": [],
+      "scene": "A dimly lit office corridor lined with bland, off‑white walls and flickering fluorescent lights, the carpet a muted gray‑blue and the ceiling tiles slightly warped from age. The passage narrows into a cramped kitchenette, where stainless‑steel cabinets and a single, dented sink sit beneath a low, humming vent.",
+      "mode": "fun",
+      "alt": "A dimly lit office corridor lined with bland, off‑white walls and flickering fluorescent lights, the carpet a muted gray‑blue and the ceiling tiles slightly war"
+    },
+    {
+      "id": "a-dimly-lit-underground-chamber-a8c689ea",
+      "file": "scenes/a-dimly-lit-underground-chamber-a8c689ea.webp",
+      "name": "A dimly lit underground chamber of the Undermarch, its stone walls slick with da",
+      "description": "In the dim lantern-lit chamber of the Undermarch, a massive stone basin filled with stagnant water ripples as a pale, phosphorescent fish darts across its surface. A cracked marble pedestal stands beside the basin, bearing a single tarnished silver goblet that glints with a faint inner light. The water suddenly churns, and a cold breath fogs the air as a whispering current seems to urge the goblet toward the basin's edge. A narrow stone ledge, slick with algae, offers a precarious path to retrieve the goblet without disturbing the restless water.",
+      "kind": "encounter",
+      "license": "generated",
+      "author": "inkdeep",
+      "checksum": "sha256:4c9867244825d83e17dc242f5a0631e39d0290f249315b491ea655dc5a5be8fb",
+      "tags": [],
+      "scene": "A dimly lit underground chamber of the Undermarch, its stone walls slick with damp moss and faintly illuminated by flickering lanterns casting amber shadows. A massive stone basin dominates the center, surrounded by cracked marble pedestals and a narrow algae‑slick ledge that spirals toward its edge.",
+      "mode": "fantasy",
+      "alt": "A dimly lit underground chamber of the Undermarch, its stone walls slick with damp moss and faintly illuminated by flickering lanterns casting amber shadows. A "
+    },
+    {
+      "id": "a-cracked-concrete-hallway-in-ec044f81",
+      "file": "scenes/a-cracked-concrete-hallway-in-ec044f81.webp",
+      "name": "A cracked concrete hallway in the Undermarch, dimly lit by flickering fluorescen",
+      "description": "The cracked concrete hallway of the Undermarch flickers with a low humming that matches the rhythm of a nearby vending machine. The machine, labeled \"Snack Dispenser\", is stuck half‑open, spilling a single glittering gum wrapper onto the dusty floor. A rusted pipe leaks a slow drip of neon‑green fluid onto the same spot, forming a slick circle. The humming pauses, as if waiting for someone to pick up the wrapper.",
+      "kind": "encounter",
+      "license": "generated",
+      "author": "inkdeep",
+      "checksum": "sha256:a9937d4d6695d0ab153083f62cf734e9f88cbf251349a366eac0591f23da274f",
+      "tags": [],
+      "scene": "A cracked concrete hallway in the Undermarch, dimly lit by flickering fluorescent tubes that cast a sickly yellow glow over the dusty floor, with rusted metal pipes running along the walls and a single, battered service door at the far end.",
+      "mode": "fun",
+      "alt": "A cracked concrete hallway in the Undermarch, dimly lit by flickering fluorescent tubes that cast a sickly yellow glow over the dusty floor, with rusted metal p"
+    },
+    {
+      "id": "a-dim-stone-carved-chamber-10234f8c",
+      "file": "scenes/a-dim-stone-carved-chamber-10234f8c.webp",
+      "name": "A dim, stone‑carved chamber deep beneath the earth, its walls rough and damp, il",
+      "description": "A dim chamber in the Undermarch holds a bubbling pool of acidic slime covering the floor. A massive cracked stone column leans over, its top precariously balanced on a rusted iron hook. A glint of metal lies half‑sunken in the liquid, just beyond the slime. The slime bubbles faster as the column trembles, threatening to spill onto you.",
+      "kind": "encounter",
+      "license": "generated",
+      "author": "inkdeep",
+      "checksum": "sha256:338dc5ae6ffd10f307b10aacbdcd58a4f605ead0bf2a6c280f634dc640736754",
+      "tags": [],
+      "scene": "A dim, stone‑carved chamber deep beneath the earth, its walls rough and damp, illuminated only by a faint, greenish glow that seeps from the bubbling acidic pool spreading across the floor; a massive, cracked column of dark granite leans precariously over the slick surface, its base stained with rust‑colored iron.",
+      "mode": "fantasy",
+      "alt": "A dim, stone‑carved chamber deep beneath the earth, its walls rough and damp, illuminated only by a faint, greenish glow that seeps from the bubbling acidic poo"
+    },
+    {
+      "id": "a-narrow-stone-corridor-opens-fca9f681",
+      "file": "scenes/a-narrow-stone-corridor-opens-fca9f681.webp",
+      "name": "A narrow stone corridor opens into a dimly lit alcove, its walls of weathered li",
+      "description": "The stone corridor opens into a dim lantern-lit alcove where a cracked mosaic floor forms a spiral of missing tiles. In the center, a brass lever rests against a rusted iron barrel, its rod slick with oil. A faint hissing sound rises from the barrel as a thin plume of steam curls upward, hinting at hidden pressure. The missing tiles seem to conceal a shallow pit that could swallow an unwary foot.",
+      "kind": "encounter",
+      "license": "generated",
+      "author": "inkdeep",
+      "checksum": "sha256:c67f51bb0ab4173e6ff7abbc3805317f7da32f18884e8ba8bdf39f3114956ae5",
+      "tags": [],
+      "scene": "A narrow stone corridor opens into a dimly lit alcove, its walls of weathered limestone bathed in the amber glow of a lone lantern, while a cracked mosaic floor spirals outward in muted earth tones. The space is framed by rough pillars and a rusted iron barrel set against the far wall, casting long shadows across the uneven stone.",
+      "mode": "fantasy",
+      "alt": "A narrow stone corridor opens into a dimly lit alcove, its walls of weathered limestone bathed in the amber glow of a lone lantern, while a cracked mosaic floor"
+    },
+    {
+      "id": "stone-chamber-a-vaulted-undergro-4ac36704",
+      "file": "scenes/stone-chamber-a-vaulted-undergro-4ac36704.webp",
+      "name": "Stone chamber: a vaulted underground hall of rough gray stone, dimly lit by a si",
+      "description": "The stone chamber of the Undermarch hums with a low, echoing wind. A cracked crystal lantern hangs from a rusted iron hook, its flame flickering erratically. Beneath the lantern, a shallow pool of black water reflects the ceiling, but a thin layer of oil spreads across its surface, forming a glossy mirror. As you approach, a sudden clatter reveals a loose stone slab sliding aside, exposing a narrow, dark tunnel that smells of sulphur.",
+      "kind": "encounter",
+      "license": "generated",
+      "author": "inkdeep",
+      "checksum": "sha256:a1744fe1ec33fcb83a59499361a420fc5c1f0b6d8304aeea5dd3d909b77f0ebe",
+      "tags": [],
+      "scene": "Stone chamber: a vaulted underground hall of rough gray stone, dimly lit by a single flickering lantern that casts wavering amber light across a shallow, oily black pool; the air is cool, the walls damp, and a narrow tunnel yawns darkly beyond a cracked slab.",
+      "mode": "fantasy",
+      "alt": "Stone chamber: a vaulted underground hall of rough gray stone, dimly lit by a single flickering lantern that casts wavering amber light across a shallow, oily b"
+    },
+    {
+      "id": "a-dim-vaulted-cavern-of-e986d068",
+      "file": "scenes/a-dim-vaulted-cavern-of-e986d068.webp",
+      "name": "A dim, vaulted cavern of damp stone, its walls slick with constant drips that fe",
+      "description": "A damp chamber walls drip into a shallow pool, and a cracked stone altar sits in the center. From a fissure in the altar erupts a hissing swarm of black cave beetles, their shells clacking like tiny shields. A pulsating violet crystal rests on a nearby pedestal, casting eerie light across the floor. The beetles rush toward the hero, intent on protecting their dark nest.",
+      "kind": "encounter",
+      "license": "generated",
+      "author": "inkdeep",
+      "checksum": "sha256:03117a9260abbd7cff0b812cd2d5e7ad89a5f2e3a663ce609597844151af9f6c",
+      "tags": [],
+      "scene": "A dim, vaulted cavern of damp stone, its walls slick with constant drips that feed a shallow, dark pool at the floor; in the centre stands a cracked altar of rough granite beneath a weak violet glow that flickers across the wet ground.",
+      "mode": "fantasy",
+      "alt": "A dim, vaulted cavern of damp stone, its walls slick with constant drips that feed a shallow, dark pool at the floor; in the centre stands a cracked altar of ro"
+    },
+    {
+      "id": "a-vaulted-stone-gallery-deep-55d395cb",
+      "file": "scenes/a-vaulted-stone-gallery-deep-55d395cb.webp",
+      "name": "A vaulted stone gallery deep beneath the earth, its cracked walls lined with wea",
+      "description": "The cracked stone gallery of the Undermarch glows with a single floating lantern sputtering orange light. A marble statue of a guard suddenly steps off its pedestal, its eyes flashing runic fire. Glyphs erupt from the floor in a bright arc toward the hero's feet. The lantern sways, casting shadows that reveal a loose iron chain hanging from the ceiling.",
+      "kind": "encounter",
+      "license": "generated",
+      "author": "inkdeep",
+      "checksum": "sha256:df012f111b79f4b5c3ad28d36d1440fe3b26d1c6c6b63544fb74579a1b879e4b",
+      "tags": [],
+      "scene": "A vaulted stone gallery deep beneath the earth, its cracked walls lined with weathered marble pillars and a single floating lantern casting a warm orange glow; faint glyphs flicker across the floor beneath a rusted iron chain that hangs from the ceiling.",
+      "mode": "fantasy",
+      "alt": "A vaulted stone gallery deep beneath the earth, its cracked walls lined with weathered marble pillars and a single floating lantern casting a warm orange glow; "
+    },
+    {
+      "id": "a-dim-vaulted-hall-of-7247c300",
+      "file": "scenes/a-dim-vaulted-hall-of-7247c300.webp",
+      "name": "A dim, vaulted hall of cold stone, its arches stained with soot and draped in fl",
+      "description": "The Hall of Echoing Chains thrums with a low metallic clang as a massive iron golem lumbers toward you, its joints clanking. A rusted chain hangs from its forearm, swaying like a pendulum above a cracked stone floor. Sparks fly from a loose bolt on its chest, lighting the dust in the air. The golem's eye glows red, fixing on you as it raises its hammer.",
+      "kind": "encounter",
+      "license": "generated",
+      "author": "inkdeep",
+      "checksum": "sha256:4b6630357f3032586d77be2b2aa87366764de211ffe55ba18e114621c7873798",
+      "tags": [],
+      "scene": "A dim, vaulted hall of cold stone, its arches stained with soot and draped in flickering shadows; rusted iron chains hang from the high ceiling, and a cracked floor glints with occasional sparks of red light.",
+      "mode": "fantasy",
+      "alt": "A dim, vaulted hall of cold stone, its arches stained with soot and draped in flickering shadows; rusted iron chains hang from the high ceiling, and a cracked f"
+    },
+    {
+      "id": "the-gloomspire-echoes-is-a-42751db6",
+      "file": "scenes/the-gloomspire-echoes-is-a-42751db6.webp",
+      "name": "The Gloomspire Echoes is a vaulted stone hall, its walls hewn from jagged basalt",
+      "description": "The stone chamber of the Gloomspire Echoes trembles as a massive iron golem lurches into view, its joints grinding against the mossy floor. Its right arm clutches a cracked granite pedestal that holds a flickering blue rune, pulsing with unknown power. The golem's eyes glow crimson, and a low hiss warns that it will crush anything that moves near the pedestal. A loose slab of slate lies just beyond the golem's left foot, glinting faintly in the dim light.",
+      "kind": "encounter",
+      "license": "generated",
+      "author": "inkdeep",
+      "checksum": "sha256:a8941f55dd46b4b7ae83d3d3657cb93bb1284c223211b5d053e41f54e596511f",
+      "tags": [],
+      "scene": "The Gloomspire Echoes is a vaulted stone hall, its walls hewn from jagged basalt and draped with creeping moss, while shafts of pale, filtered light slice through narrow fissures in the ceiling, casting a cold, bluish glow over the slick, slate‑gray floor.",
+      "mode": "fantasy",
+      "alt": "The Gloomspire Echoes is a vaulted stone hall, its walls hewn from jagged basalt and draped with creeping moss, while shafts of pale, filtered light slice throu"
+    },
+    {
+      "id": "a-dimly-lit-pantry-corridor-15cb6fde",
+      "file": "scenes/a-dimly-lit-pantry-corridor-15cb6fde.webp",
+      "name": "A dimly lit pantry corridor of the Undermarch, walls lined with faded yellow she",
+      "description": "The pantry of the Undermarch smells of stale popcorn and rusted metal. A giant mechanical hamster wheel creaks as a sack of flour teeters on its edge, ready to spill. A tiny brass sign reads \"Do Not Shake\" but the wheel spins faster each second. The hero must decide whether to stop the wheel or rescue the sack before it erupts in a cloud of powder.",
+      "kind": "encounter",
+      "license": "generated",
+      "author": "inkdeep",
+      "checksum": "sha256:e928124bfc5f33c71c4ac440038d90d71a1a349015c80a9601b97903d9fefbc2",
+      "tags": [],
+      "scene": "A dimly lit pantry corridor of the Undermarch, walls lined with faded yellow shelving and cracked concrete floor, while a single flickering fluorescent tube casts a pallid green glow over the stale air. The narrow passage is cramped, its only fixtures a rust‑stained metal door at one end and a battered wooden pallet against the opposite wall.",
+      "mode": "fun",
+      "alt": "A dimly lit pantry corridor of the Undermarch, walls lined with faded yellow shelving and cracked concrete floor, while a single flickering fluorescent tube cas"
+    },
+    {
+      "id": "a-vast-circular-hall-of-deaf13aa",
+      "file": "scenes/a-vast-circular-hall-of-deaf13aa.webp",
+      "name": "A vast, circular hall of smooth marble arches arches upward, its vaulted ceiling",
+      "description": "In the dimly lit Rotunda of Echoing Stones, a massive marble statue of a silent monk suddenly tilts, revealing a shallow pool of dark water behind it. A single brass lantern flickers on the edge of the pool, its light reflected in ripples that form a faint, moving pattern. The water level rises rapidly, threatening to spill onto the stone tiles and flood the chamber. A cracked mosaic tile lies half‑exposed beside the lantern, its surface etched with a strange, half‑visible sigil.",
+      "kind": "encounter",
+      "license": "generated",
+      "author": "inkdeep",
+      "checksum": "sha256:ebc7ce2bc4d907ee1b1619e93c1769346a7f885861a0dbbe891e2c0ad7a3a1c3",
+      "tags": [],
+      "scene": "A vast, circular hall of smooth marble arches arches upward, its vaulted ceiling dimly illuminated by shafts of waning moonlight that filter through a high, grated skylight, casting silvery bands across the cool stone floor. The space is dominated by a central pedestal and surrounding columns, their surfaces veined with faint gray tones, while the air is still and carries a faint chill.",
+      "mode": "fantasy",
+      "alt": "A vast, circular hall of smooth marble arches arches upward, its vaulted ceiling dimly illuminated by shafts of waning moonlight that filter through a high, gra"
+    },
+    {
+      "id": "a-narrow-office-corridor-lined-9bde6875",
+      "file": "scenes/a-narrow-office-corridor-lined-9bde6875.webp",
+      "name": "A narrow office corridor lined with beige drywall and flickering fluorescent lig",
+      "description": "In the humming corridor of the Undermarch, a cracked porcelain mug sits on a dented metal tray, wobbling slightly with each vibration. A flickering neon sign above reads \"Rest Area\" in garish green letters, though no beds are in sight. A sudden gust pushes the tray toward the edge of a shallow, slick pit that smells faintly of stale coffee. The mug teeters, threatening to plunge into the dark opening.",
+      "kind": "encounter",
+      "license": "generated",
+      "author": "inkdeep",
+      "checksum": "sha256:f48fc5939242e045c6f172786d33690d480c92fc003295bab0af1586b031da28",
+      "tags": [],
+      "scene": "A narrow office corridor lined with beige drywall and flickering fluorescent lights, its carpet a dull gray‑blue that stretches over a shallow, slick concrete trench. A dented metal tray rests on a low metal platform near a garish green neon sign that reads “Rest Area.”",
+      "mode": "fun",
+      "alt": "A narrow office corridor lined with beige drywall and flickering fluorescent lights, its carpet a dull gray‑blue that stretches over a shallow, slick concrete t"
+    },
+    {
+      "id": "a-bland-fluorescent-lit-breakroo-e60bce1f",
+      "file": "scenes/a-bland-fluorescent-lit-breakroo-e60bce1f.webp",
+      "name": "A bland, fluorescent-lit breakroom with beige linoleum floor, dull gray walls, a",
+      "description": "The Glimmering Breakroom smells of stale coffee and a faint ozone tang. A vending machine sputters, its tray jammed with a single half‑cracked snack bar that wobbles on the edge. The fluorescent lights flicker in a rhythm that matches the humming in the walls, as if the whole room is holding its breath. A broken chair leans against the wall, its backrest pointing toward the jammed tray like an invitation.",
+      "kind": "encounter",
+      "license": "generated",
+      "author": "inkdeep",
+      "checksum": "sha256:b5423dea299674765236ec3a751be52a22f7c5cd5e3687eefb55a5012e5eb037",
+      "tags": [],
+      "scene": "A bland, fluorescent-lit breakroom with beige linoleum floor, dull gray walls, and a low ceiling lined with flickering white tubes; a single vending machine stands against the far side, its metal surface reflecting the muted light.",
+      "mode": "fun",
+      "alt": "A bland, fluorescent-lit breakroom with beige linoleum floor, dull gray walls, and a low ceiling lined with flickering white tubes; a single vending machine sta"
     }
   ]
 }

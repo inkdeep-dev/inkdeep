@@ -276,7 +276,7 @@ The API image installs base dependencies only, so scene images stay off in Docke
 | `INK_DEEP_IMAGE_EMBEDDING_DIMENSIONS` | `384` | Must match the committed vectors |
 | `INK_DEEP_IMAGE_EMBEDDING_CACHE` | unset | Model cache directory; must be pre-populated, requests never download |
 | `INK_DEEP_IMAGE_MATCH_THRESHOLD` | `0.45` | Minimum cosine score for a match |
-| `INK_DEEP_IMAGE_MATCH_MARGIN` | `0.05` | Minimum gap over the runner-up |
+| `INK_DEEP_IMAGE_MATCH_MARGIN` | `0.03` | Minimum gap over the runner-up |
 | `INK_DEEP_IMAGE_MISS_LOG` | `api/asset_misses.jsonl` | Privacy-safe local miss log; empty disables it |
 
 The API returns `503` when neither provider key is configured and `INK_DEEP_MODEL` is not `fake`.
